@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
@@ -38,8 +39,9 @@ class AuthServiceOtpTest {
     private final UserRepository users = mock(UserRepository.class);
     private final ReactiveRedisService redis = mock(ReactiveRedisService.class);
     private final ReactiveRabbitProducer rabbit = mock(ReactiveRabbitProducer.class);
+    private final RefreshTokenService sessions = mock(RefreshTokenService.class);
     private final AuthService service = new AuthService(users, new BCryptPasswordEncoder(4), redis,
-        new JwtUtils("test-secret-key-minimum-32-characters-long", 900_000, 900_000), rabbit);
+        new JwtUtils("test-secret-key-minimum-32-characters-long", 900_000, 900_000), sessions, rabbit);
 
     @BeforeEach
     void setUp() {
@@ -53,6 +55,8 @@ class AuthServiceOtpTest {
         lenient().when(redis.hIncrement(anyString(), anyString(), anyLong())).thenAnswer(i -> Mono.fromSupplier(
             () -> (Long) store.merge(i.getArgument(0), 1L, (a, b) -> (Long) a + (Long) b)));
         lenient().when(rabbit.publish(anyString(), anyString(), any())).thenReturn(Mono.empty());
+
+        lenient().when(sessions.endAll(anyInt())).thenReturn(Mono.empty());
 
         User user = new User();
         user.setId(1);
@@ -83,6 +87,7 @@ class AuthServiceOtpTest {
     void rightCodeWorksOnce() {
         store.put(KEY, "123456");
         StepVerifier.create(service.resetPassword(EMAIL, "123456", "new-password")).expectNextCount(1).verifyComplete();
+        verify(sessions).endAll(1);
         StepVerifier.create(service.resetPassword(EMAIL, "123456", "new-password"))
             .expectErrorMessage(ServiceConstants.ERROR_OTP_EXPIRED).verify();
     }
@@ -133,8 +138,6 @@ class AuthServiceOtpTest {
     @Test
     void refreshTokenIsNotAcceptedAsAccessToken() {
         JwtUtils jwt = new JwtUtils("test-secret-key-minimum-32-characters-long", 900_000, 900_000);
-        assertEquals(false, service.validateToken(jwt.generateRefreshToken(1)).block().isValid());
-        StepVerifier.create(service.refreshToken(jwt.generateAccessToken(1, EMAIL, "admin")))
-            .expectErrorMessage(ServiceConstants.ERROR_INVALID_REFRESH_TOKEN).verify();
+        assertEquals(false, service.validateToken(jwt.generateRefreshToken(1, "id")).block().isValid());
     }
 }

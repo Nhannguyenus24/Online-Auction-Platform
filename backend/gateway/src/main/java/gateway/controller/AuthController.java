@@ -212,6 +212,8 @@ public class AuthController {
                         AuthResponseDto result = new AuthResponseDto();
                         result.setAccessToken(refreshResponse.getAccessToken());
                         result.setExpiresIn((int) refreshResponse.getAccessTokenExpiresIn());
+                        // The token that was just sent works only once
+                        setRefreshTokenCookie(response, refreshResponse.getRefreshToken());
 
                         log.info("Token refreshed successfully");
                         return ResponseBuilder.<AuthResponseDto>ok("Token refreshed successfully", result);
@@ -235,11 +237,18 @@ public class AuthController {
         log.info("Logout request received");
 
         try {
-            // Clear refresh token cookie
             clearRefreshTokenCookie(response);
 
-            log.info("Logout successful");
-            return ResponseBuilder.<Void>monoOk("Logged out successfully", null);
+            String refreshToken = getRefreshTokenFromCookie(request);
+            if (refreshToken == null) {
+                return ResponseBuilder.<Void>monoOk("Logged out successfully", null);
+            }
+            return userGrpcClient.logout(LogoutRequest.newBuilder().setRefreshToken(refreshToken).build())
+                    .then(ResponseBuilder.<Void>monoOk("Logged out successfully", null))
+                    .onErrorResume(e -> {
+                        log.error("Could not revoke the refresh token: {}", e.getMessage());
+                        return ResponseBuilder.<Void>monoInternalServerError("Logout failed, please try again");
+                    });
         } catch (Exception e) {
             log.error("Unexpected error during logout: {}", e.getMessage(), e);
             return ResponseBuilder.<Void>monoInternalServerError("An unexpected error occurred during logout");

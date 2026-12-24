@@ -1,58 +1,34 @@
 package gateway.grpc;
 
-import java.util.concurrent.TimeUnit;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import com.auction.proto.auth.*;
 
 import io.grpc.ManagedChannel;
-import io.grpc.ManagedChannelBuilder;
-import jakarta.annotation.PostConstruct;
-import jakarta.annotation.PreDestroy;
 import reactor.core.publisher.Mono;
 
 @Component
 public class UserGrpcClient {
     private static final Logger log = LoggerFactory.getLogger(UserGrpcClient.class);
-    @Value("${grpc.user-service.host:localhost}")
-    private String userServiceHost;
+    private final ReactorAuthServiceGrpc.ReactorAuthServiceStub authServiceStub;
 
-    @Value("${grpc.user-service.port:9090}")
-    private int userServicePort;
-
-    private ManagedChannel channel;
-    private ReactorAuthServiceGrpc.ReactorAuthServiceStub authServiceStub;
-
-    @PostConstruct
-    public void init() {
-        channel = ManagedChannelBuilder
-                .forAddress(userServiceHost, userServicePort)
-                .usePlaintext()
-                .keepAliveTime(10, TimeUnit.SECONDS)
-                .keepAliveTimeout(10, TimeUnit.SECONDS)
-                .build();
-        
+    public UserGrpcClient(@Qualifier("userChannel") ManagedChannel channel) {
         authServiceStub = ReactorAuthServiceGrpc.newReactorStub(channel);
-        
-        log.info("gRPC User Service client initialized: {}:{}", userServiceHost, userServicePort);
-    }
-
-    @PreDestroy
-    public void shutdown() {
-        if (channel != null && !channel.isShutdown()) {
-            channel.shutdown();
-            log.info("gRPC channel shutdown");
-        }
     }
 
     // Register
     public Mono<RegisterResponse> register(RegisterRequest request) {
         log.debug("gRPC register request");
         return authServiceStub.register(Mono.just(request));
+    }
+
+    // Logout
+    public Mono<LogoutResponse> logout(LogoutRequest request) {
+        return authServiceStub.logout(Mono.just(request));
     }
 
     // Login

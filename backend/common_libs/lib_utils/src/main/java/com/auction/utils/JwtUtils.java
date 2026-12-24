@@ -75,14 +75,16 @@ public class JwtUtils {
 
     /**
      * Generate refresh token (7 days)
+     * @param tokenId identifies the token, so the issuer can revoke it
      */
-    public String generateRefreshToken(Integer userId) {
+    public String generateRefreshToken(Integer userId, String tokenId) {
         try {
             Instant now = Instant.now();
             Instant expiryDate = now.plusMillis(refreshTokenExpirationMs);
 
             JWTClaimsSet claimsSet = new JWTClaimsSet.Builder()
                     .subject(String.valueOf(userId))
+                    .jwtID(tokenId)
                     .claim(TYPE_CLAIM, TYPE_REFRESH)
                     .issueTime(Date.from(now))
                     .expirationTime(Date.from(expiryDate))
@@ -139,11 +141,17 @@ public class JwtUtils {
     }
 
     /**
-     * Validate a refresh token and return the user ID it was issued to
+     * Validate a refresh token. Only the issuer knows whether it was revoked.
      */
-    public Integer getUserIdFromRefreshToken(String token) {
-        return Integer.valueOf(validateToken(token, TYPE_REFRESH).getSubject());
+    public RefreshClaims validateRefreshToken(String token) {
+        JWTClaimsSet claims = validateToken(token, TYPE_REFRESH);
+        if (claims.getJWTID() == null) {
+            throw new RuntimeException("Token has no id");
+        }
+        return new RefreshClaims(Integer.parseInt(claims.getSubject()), claims.getJWTID());
     }
+
+    public record RefreshClaims(int userId, String tokenId) {}
 
     private JWTClaimsSet validateToken(String token, String expectedType) {
         try {

@@ -44,9 +44,9 @@ class JwtUtilsTest {
     @Test
     @DisplayName("a refresh token identifies the user")
     void refreshTokenIdentifiesTheUser() {
-        String token = jwtUtils.generateRefreshToken(7);
+        String token = jwtUtils.generateRefreshToken(7, "id");
 
-        assertEquals(7, jwtUtils.getUserIdFromRefreshToken(token));
+        assertEquals(new JwtUtils.RefreshClaims(7, "id"), jwtUtils.validateRefreshToken(token));
     }
 
     @Test
@@ -88,19 +88,19 @@ class JwtUtilsTest {
     @Test
     @DisplayName("access and refresh tokens are distinct")
     void accessAndRefreshTokensDiffer() {
-        assertNotEquals(jwtUtils.generateAccessToken(1, "a@b.co", "admin"), jwtUtils.generateRefreshToken(1));
+        assertNotEquals(jwtUtils.generateAccessToken(1, "a@b.co", "admin"), jwtUtils.generateRefreshToken(1, "id"));
     }
 
     @Test
     @DisplayName("a refresh token is not accepted as an access token, nor the other way round")
     void tokenTypesAreNotInterchangeable() {
         String access = jwtUtils.generateAccessToken(1, "a@b.co", "admin");
-        String refresh = jwtUtils.generateRefreshToken(1);
+        String refresh = jwtUtils.generateRefreshToken(1, "id");
         String emailVerification = jwtUtils.generateEmailVerificationToken(1);
 
         assertThrows(RuntimeException.class, () -> jwtUtils.validateAccessToken(refresh));
         assertThrows(RuntimeException.class, () -> jwtUtils.validateAccessToken(emailVerification));
-        assertThrows(RuntimeException.class, () -> jwtUtils.getUserIdFromRefreshToken(access));
+        assertThrows(RuntimeException.class, () -> jwtUtils.validateRefreshToken(access));
     }
 
     @Test

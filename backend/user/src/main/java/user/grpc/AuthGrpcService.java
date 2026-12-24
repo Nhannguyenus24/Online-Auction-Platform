@@ -123,6 +123,14 @@ public class AuthGrpcService extends ReactorAuthServiceGrpc.AuthServiceImplBase 
     }
 
     @Override
+    public Mono<LogoutResponse> logout(Mono<LogoutRequest> request) {
+        return request
+            .flatMap(req -> authService.logout(req.getRefreshToken()))
+            .thenReturn(LogoutResponse.getDefaultInstance())
+            .onErrorMap(RuntimeException.class, e -> GrpcErrorHandler.handleException(e, SERVICE_NAME + ".logout"));
+    }
+
+    @Override
     public Mono<RefreshTokenResponse> refreshToken(Mono<RefreshTokenRequest> request) {
         return request
             .timeout(java.time.Duration.ofMillis(GrpcConstants.AUTH_TIMEOUT_MS))

@@ -18,6 +18,9 @@ service AuthService {
   // 3. Cấp lại Access Token mới bằng Refresh Token
   rpc RefreshToken (RefreshTokenRequest) returns (RefreshTokenResponse);
 
+  // 4. Đăng xuất: thu hồi refresh token
+  rpc Logout (LogoutRequest) returns (LogoutResponse);
+
   // 5. Kiểm tra Token hợp lệ (Dùng cho Gateway hoặc Service khác gọi internal)
   rpc ValidateToken (ValidateTokenRequest) returns (ValidateTokenResponse);
 
@@ -99,6 +102,12 @@ message RefreshTokenResponse {
   string message = 3;
   int64 access_token_expires_in = 4;
 }
+
+message LogoutRequest {
+  string refresh_token = 1;
+}
+
+message LogoutResponse {}
 
 message ValidateTokenRequest {
   string access_token = 1;

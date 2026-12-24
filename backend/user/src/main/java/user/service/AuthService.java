@@ -41,6 +41,7 @@ public class AuthService {
     private final BCryptPasswordEncoder passwordEncoder;
     private final ReactiveRedisService redisClient;
     private final JwtUtils jwtUtils;
+    private final RefreshTokenService refreshTokens;
     private final ReactiveRabbitProducer rabbitProducer;
 
     public AuthService(
@@ -48,12 +49,14 @@ public class AuthService {
             BCryptPasswordEncoder passwordEncoder,
             ReactiveRedisService redisClient,
             JwtUtils jwtUtils,
+            RefreshTokenService refreshTokens,
             ReactiveRabbitProducer rabbitProducer
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.redisClient = redisClient;
         this.jwtUtils = jwtUtils;
+        this.refreshTokens = refreshTokens;
         this.rabbitProducer = rabbitProducer;
     }
 
@@ -200,54 +203,43 @@ public class AuthService {
                         return ServiceExceptionUtils.emailNotVerified();
                     }
 
-                    String accessToken = jwtUtils.generateAccessToken(user.getId(), user.getEmail(), user.getRole());
-                    String refreshToken = jwtUtils.generateRefreshToken(user.getId());
-
                     log.info("Login successful for userId: {}, email: {}", user.getId(), email);
 
-                    return Mono.just(new LoginResult(
-                            accessToken,
-                            refreshToken,
-                            user.getId(),
-                            user.getEmail(),
-                            user.getFullName(),
-                            user.getRole()
-                    ));
+                    return startSession(user);
                 })
                 .doOnError(e -> log.error("Error during login for email={}: {}", email, e.getMessage(), e));
     }
 
+    private Mono<LoginResult> startSession(User user) {
+        return refreshTokens.start(user.getId())
+                .map(refreshToken -> new LoginResult(
+                        jwtUtils.generateAccessToken(user.getId(), user.getEmail(), user.getRole()),
+                        refreshToken,
+                        user.getId(),
+                        user.getEmail(),
+                        user.getFullName(),
+                        user.getRole()
+                ));
+    }
+
     /**
-     * Refresh access token (validate refresh token from cookie)
+     * Exchange a refresh token for a new pair. The old one stops working.
      */
     public Mono<RefreshResult> refreshToken(String refreshToken) {
-        try {
-            Integer userId = jwtUtils.getUserIdFromRefreshToken(refreshToken);
-            log.debug("Refreshing token for userId: {}", userId);
+        return refreshTokens.renew(refreshToken)
+                .flatMap(renewed -> userRepository.findById(renewed.userId())
+                        .switchIfEmpty(ServiceExceptionUtils.invalidRefreshToken())
+                        .map(user -> new RefreshResult(
+                                // The role is read again, so a changed role takes effect here
+                                jwtUtils.generateAccessToken(user.getId(), user.getEmail(), user.getRole()),
+                                renewed.refreshToken())));
+    }
 
-            return userRepository.findById(userId)
-                    .switchIfEmpty(Mono.defer(() -> {
-                        log.warn("Token refresh failed - user not found for userId: {}", userId);
-                        return ServiceExceptionUtils.userNotFound(userId);
-                    }))
-                    .flatMap(user -> {
-                        String newAccessToken = jwtUtils.generateAccessToken(
-                                user.getId(),
-                                user.getEmail(),
-                                user.getRole()
-                        );
-
-                        String newRefreshToken = jwtUtils.generateRefreshToken(user.getId());
-
-                        log.info("Token refreshed successfully for userId: {}", userId);
-
-                        return Mono.just(new RefreshResult(newAccessToken, newRefreshToken));
-                    })
-                    .doOnError(e -> log.error("Error refreshing token for userId={}: {}", userId, e.getMessage(), e));
-        } catch (Exception e) {
-            log.warn("Invalid or expired refresh token: {}", e.getMessage());
-            return ServiceExceptionUtils.invalidRefreshToken();
-        }
+    /**
+     * Log out: the refresh token and everything issued from it stop working
+     */
+    public Mono<Void> logout(String refreshToken) {
+        return refreshTokens.end(refreshToken);
     }
 
     /**
@@ -347,7 +339,7 @@ public class AuthService {
                     user.setPasswordHash(passwordEncoder.encode(newPassword));
                     return userRepository.save(user);
                 })
-                .flatMap(user -> redisClient.delete(key))
+                .flatMap(user -> refreshTokens.endAll(user.getId()).then(redisClient.delete(key)))
                 .thenReturn(ServiceConstants.SUCCESS_PASSWORD_RESET)
                 .doOnSuccess(v -> log.info("Password reset successfully for email: {}", email))
                 .doOnError(e -> log.warn("Password reset failed for email={}: {}", email, e.getMessage()));
@@ -389,6 +381,8 @@ public class AuthService {
                     user.setUpdatedAt(TimeUtils.now());
 
                     return userRepository.save(user)
+                            // Whoever knew the old password must not stay logged in
+                            .then(refreshTokens.endAll(userId))
                             .then(Mono.just(ServiceConstants.SUCCESS_PASSWORD_CHANGED))
                             .doOnSuccess(v -> log.info("Password changed successfully for userId: {}", userId));
                 })
@@ -503,19 +497,9 @@ public class AuthService {
                     })
                 )
                 .flatMap(user -> {
-                    String accessToken = jwtUtils.generateAccessToken(user.getId(), user.getEmail(), user.getRole());
-                    String refreshToken = jwtUtils.generateRefreshToken(user.getId());
-
                     log.info("Google login successful for userId: {}, email: {}", user.getId(), email);
 
-                    return Mono.just(new LoginResult(
-                            accessToken,
-                            refreshToken,
-                            user.getId(),
-                            user.getEmail(),
-                            user.getFullName(),
-                            user.getRole()
-                    ));
+                    return startSession(user);
                 })
                 .doOnError(e -> log.error("Error during Google login for email={}: {}", email, e.getMessage(), e));
     }
