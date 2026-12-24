@@ -124,6 +124,7 @@ notification service starts, are in [docs/SYSTEM.md](docs/SYSTEM.md#8-chạy-ở
 - [System documentation](docs/SYSTEM.md): architecture, flows, data, configuration, operations (Vietnamese)
 - [Improvement plan](docs/IMPROVEMENT_PLAN.md): known issues and roadmap (Vietnamese)
 - [CI and frontend releases](.github/CI.md)
+- [Contributing](CONTRIBUTING.md) and [security policy](SECURITY.md)
 
 ## 📚 API Documentation
 
