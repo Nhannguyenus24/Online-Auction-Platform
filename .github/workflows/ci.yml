@@ -247,6 +247,7 @@ jobs:
 
     # Spring context tests boot against real infrastructure, mirroring
     # docker-compose.yml so the defaults in application.properties just work.
+    # Concurrency tests start their own containers (Testcontainers).
     services:
       mysql:
         image: mysql:8.0
@@ -310,23 +311,15 @@ jobs:
           cache: maven
 
       - name: Load the database schema
-        working-directory: .
+        # products runs these migrations itself on startup, on its own database
+        if: matrix.module != 'products'
         run: |
           set -euo pipefail
-          docker run --rm --network host -v "$PWD/docs:/sql:ro" mysql:8.0 \
-            sh -c 'mysql -h 127.0.0.1 -P 3306 -uroot -proot123 mydb < /sql/mysqldb.sql'
-          echo "Schema loaded into mydb"
-
-      - name: Declare the notification queue
-        run: |
-          set -euo pipefail
-          # The consumer subscribes on startup, so the queue has to exist before
-          # a context test boots or the subscription fails.
-          curl -sS -u admin:admin123 -X PUT \
-            -H 'content-type: application/json' \
-            -d '{"durable": true}' \
-            http://localhost:15672/api/queues/%2F/dev
-          echo "Declared queue 'dev'"
+          for file in $(printf '%s\n' products/src/main/resources/db/migration/V*.sql | sort -V); do
+            echo "$file"
+            docker run --rm -i --network host mysql:8.0 \
+              mysql -h 127.0.0.1 -P 3306 -uroot -proot123 mydb < "$file"
+          done
 
       - name: Compile the module and its dependencies
         run: mvn -pl "$MODULE" -am -DskipTests clean install
