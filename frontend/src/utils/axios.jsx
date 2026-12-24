@@ -10,17 +10,8 @@ const axiosInstance = axios.create({
 
 axiosInstance.interceptors.request.use(
   (config) => {
-    // For FormData, let browser set Content-Type with boundary
-    // Otherwise, set to application/json
-    if (!(config.data instanceof FormData)) {
-      config.headers = {
-        "Content-Type": "application/json",
-      };
-    } else {
-      // For FormData, don't set Content-Type - browser will set it with boundary
-      config.headers = config.headers || {};
-    }
-
+    // axios sets the content type: JSON for objects, multipart with its boundary for FormData.
+    // Never replace config.headers here, a call may have put its own headers in it.
     const accessToken = localStorage.getItem("accessToken");
     if (accessToken) {
       config.headers.Authorization = `Bearer ${accessToken}`;
