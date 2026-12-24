@@ -1,0 +1,36 @@
+# promtool test rules alerts.test.yml
+rule_files: [alerts.yml]
+evaluation_interval: 15s
+tests:
+  - interval: 15s
+    input_series:
+      - {series: 'auction_overdue{instance="a"}', values: '0x8 2x20'}
+      - {series: 'outbox_oldest_age_seconds{instance="a"}', values: '0+15x40'}
+      - {series: 'rabbitmq_queue_messages{queue="notification.mail.dead"}', values: '0x8 3x20'}
+      - {series: 'rabbitmq_queue_messages{queue="notification.mail"}', values: '50x40'}
+      - {series: 'up{instance="products:8081"}', values: '1x8 0x20'}
+      - {series: 'auction_bid_seconds_count{outcome="refused"}', values: '0+100x40'}
+      - {series: 'auction_bid_seconds_count{outcome="error"}', values: '0x40'}
+    alert_rule_test:
+      - {eval_time: 2m, alertname: AuctionsNotClosing}
+      - eval_time: 4m
+        alertname: AuctionsNotClosing
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: 2 auctions ended but were not closed
+              action: Look for "Failed to close auction" in the products log.
+      - {eval_time: 2m, alertname: EventsStuckInOutbox}
+      - eval_time: 4m
+        alertname: EmailsFailed
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: 3 emails could not be sent
+              action: Fix the cause in the notification log, then move the messages back to notification.mail.
+      - eval_time: 4m
+        alertname: ServiceDown
+        exp_alerts:
+          - exp_labels: {severity: critical, instance: "products:8081"}
+            exp_annotations: {summary: "products:8081 does not answer"}
+      - {eval_time: 8m, alertname: BidsFailing}

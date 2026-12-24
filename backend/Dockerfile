@@ -1,38 +1,28 @@
-# Multi-stage build for Spring Boot microservices
-FROM maven:3.9.6-eclipse-temurin-21 AS builder
-
+# One image per service: docker build --build-arg SERVICE_NAME=products -t auction-products .
+FROM maven:3.9-eclipse-temurin-21 AS builder
+ARG SERVICE_NAME
 WORKDIR /app
-
-# Copy entire backend directory
 COPY . .
+# A cache mount keeps the downloaded dependencies between builds
+RUN --mount=type=cache,target=/root/.m2 \
+    mvn -q -B -ntp -pl "${SERVICE_NAME:?build with --build-arg SERVICE_NAME=...}" -am -Dmaven.test.skip=true package \
+    && mv "${SERVICE_NAME}/target/${SERVICE_NAME}-service-1.0.0.jar" app.jar \
+    && java -Djarmode=tools -jar app.jar extract --layers --launcher --destination layers
 
-# Build with Maven
-RUN mvn clean package -DskipTests
-
-# Runtime stage
 FROM eclipse-temurin:21-jre
-
+RUN apt-get update && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/* && useradd --system --uid 10001 appuser
 WORKDIR /app
-
-# Install curl for health checks
-RUN apt-get update && apt-get install -y curl && rm -rf /var/lib/apt/lists/*
-
-# Accept service name as build argument
-ARG SERVICE_NAME=gateway
-
-# Copy built artifact from builder
-COPY --from=builder /app/${SERVICE_NAME}/target/${SERVICE_NAME}-*.jar app.jar
-
-# Create non-root user for security
-RUN useradd -m -u 1000 appuser && chown -R appuser:appuser /app
+# Dependencies change rarely, so a release only ships the last, small layer
+COPY --from=builder /app/layers/dependencies/ ./
+COPY --from=builder /app/layers/spring-boot-loader/ ./
+COPY --from=builder /app/layers/snapshot-dependencies/ ./
+COPY --from=builder /app/layers/application/ ./
 USER appuser
 
-# Expose port (default for gateway, override as needed)
-EXPOSE 8080
+# Health and metrics, on the same port in every image. Do not publish it
+ENV MANAGEMENT_PORT=8081 SPRING_PROFILES_ACTIVE=prod
+HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=3 \
+    CMD curl -fsS "http://localhost:${MANAGEMENT_PORT}/actuator/health/readiness" > /dev/null || exit 1
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
-    CMD curl -f http://localhost:8080/actuator/health || exit 1
-
-# Run the application
-ENTRYPOINT ["java", "-XX:+UseG1GC", "-XX:MaxRAMPercentage=75.0", "-XX:InitialRAMPercentage=50.0", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-XX:+ExitOnOutOfMemoryError", "org.springframework.boot.loader.launch.JarLauncher"]
