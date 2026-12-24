@@ -713,84 +713,10 @@ public ResponseEntity<?> handleGrpcError(StatusRuntimeException ex) {
 
 ## Rate Limiting Behavior
 
-### Configuration
-
-```yaml
-# application.yml
-rate-limit:
-  enabled: true
-  global:
-    requests: 1000
-    period: 60  # seconds
-  per-user:
-    requests: 100
-    period: 60
-  endpoints:
-    /api/auth/register:
-      requests: 5
-      period: 3600  # 5 per hour
-    /api/bidder/products/*/bid:
-      requests: 50
-      period: 60
-```
-
-### Rate Limit Headers
-
-```http
-HTTP/1.1 200 OK
-X-RateLimit-Limit: 1000
-X-RateLimit-Remaining: 999
-X-RateLimit-Reset: 1694086400
-```
-
-### Rate Limit Exceeded Response
-
-```json
-{
-  "success": false,
-  "statusCode": 429,
-  "message": "Rate limit exceeded",
-  "error": "Too Many Requests",
-  "retryAfter": 60
-}
-```
-
-### Implementation
-
-```java
-@Component
-public class RateLimitInterceptor implements HandlerInterceptor {
-    
-    private final Bucket4j bucket4j;
-    
-    @Override
-    public boolean preHandle(HttpServletRequest request,
-                            HttpServletResponse response,
-                            Object handler) throws Exception {
-        
-        String clientKey = getClientKey(request);  // IP or user ID
-        Bucket bucket = bucket4j.resolveBucket(clientKey);
-        
-        if (!bucket.tryConsume(1)) {
-            long waitFor = bucket.estimateAbilityToConsume(1).getRoundedSecondsToWait();
-            
-            response.setStatus(429);
-            response.setContentType("application/json");
-            response.addHeader("X-RateLimit-Retry-After-Seconds", String.valueOf(waitFor));
-            response.getWriter().write(objectMapper.writeValueAsString(
-                new RateLimitExceeded(waitFor)
-            ));
-            
-            return false;
-        }
-        
-        response.addHeader("X-RateLimit-Remaining",
-            String.valueOf(bucket.getAvailableTokens()));
-        
-        return true;
-    }
-}
-```
+Limits, how clients are counted and how to change them:
+[docs/SYSTEM.md](../docs/SYSTEM.md#giới-hạn-tốc-độ). Answers carry
+`X-Rate-Limit-Remaining`. Over the limit the answer is 429 with `Retry-After` in
+seconds and the usual envelope.
 
 ## Pagination Standards
 

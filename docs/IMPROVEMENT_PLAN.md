@@ -3,7 +3,7 @@
 Mục tiêu: đặt giá đúng và công bằng trong mọi tình huống, bịt các lỗ hổng đang
 khai thác được, rồi mới nâng nền tảng lên mức enterprise.
 
-> **Trạng thái:** giai đoạn 0 và 1 đã làm xong trong code. Các bảng ở mục 2 mô tả tình
+> **Trạng thái:** giai đoạn 0, 1 và 2 đã làm xong trong code. Các bảng ở mục 2 mô tả tình
 > trạng **trước** khi vá, tại commit `0dfb489`; phần còn lại xem mục 6.
 >
 > **Lưu ý:** repo này đang công khai. Chỉ push file này cùng lúc hoặc sau khi bản
@@ -334,11 +334,33 @@ chỗ khác với thiết kế ở mục 3:
 
 ### Giai đoạn 2: sẵn sàng production
 
-Cấu hình và health check (OPS-1, 2, 3), CI bước 1 tới 5, refresh token xoay vòng,
-gRPC có xác thực (SEC-7), rate limit chung và tài khoản DB riêng (SEC-8), metrics
-và cảnh báo.
+**Đã làm xong phần code.** Tiêu chí "triển khai staging từ tag" còn chờ một máy chủ.
+Thay cho nó, CI dựng cả hệ thống từ image đúng như production rồi chạy trọn một
+phiên đấu giá ([`smoke-test.sh`](../backend/deploy/smoke-test.sh)).
 
-**Xong khi:** triển khai staging từ tag, rollback được, cảnh báo đã được thử.
+| Việc | Mã | Kết quả |
+| --- | --- | --- |
+| Cấu hình và health check | OPS-1, 2, 3 | Mọi địa chỉ lấy từ môi trường, profile `prod` không có mặc định, mỗi service có cổng quản lý riêng |
+| Refresh token | SEC-2 | Lưu hash, xoay vòng, phát hiện dùng lại, thu hồi khi đăng xuất và đổi mật khẩu |
+| gRPC | SEC-7 | Token nội bộ, deadline cho mọi lời gọi, chờ kết nối lại khi service khởi động lại |
+| Rate limit | SEC-8 | Dùng chung qua Redis, theo tài khoản hoặc IP |
+| Tài khoản DB | SEC-8 | Mỗi service một tài khoản. Không tài khoản nào sửa được `bids`, chỉ `user` đọc được hash mật khẩu |
+| Metrics và cảnh báo | | Prometheus cho cả năm service, 7 cảnh báo có test |
+| CI bước 1 tới 5 | OPS-3, 5, 6, 7 | Bảo vệ `main`, quét secret và lỗ hổng, Vitest, Playwright, coverage 80% cho code đấu giá, phát hành image kèm SBOM |
+
+Khác với thiết kế ban đầu:
+
+- Backend dùng **một** phiên bản `backend-v*` cho cả năm service, không phải mỗi
+  service một tag, vì chúng chung hợp đồng gRPC và schema.
+- Image có SBOM và provenance nhưng chưa ký bằng khoá riêng.
+
+Chưa làm: mTLS, trace xuyên service, circuit breaker, ký token bằng RS256, chuyển
+access token khỏi `localStorage`, đưa chat ra sau gateway, máy trạng thái đơn hàng.
+Cần thêm từ bên ngoài: máy chủ staging, nơi nhận cảnh báo, sao lưu MySQL.
+
+Phát hiện thêm: frontend gọi `/api/{bidder,seller}/profile/ratings/{received,given,pending}`
+nhưng backend chưa bao giờ có các đường dẫn này, nên phần đánh giá trong trang hồ
+sơ luôn trống.
 
 ### Giai đoạn 3: mở rộng
 

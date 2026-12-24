@@ -29,7 +29,7 @@ flowchart LR
     NOTI["notification<br/>consumer"]
     DB[("MySQL 8<br/>mydb")]
     REDIS[("Redis")]
-    MQ[["RabbitMQ<br/>queue dev"]]
+    MQ[["RabbitMQ<br/>auction.events"]]
     EXT["Stripe, Cloudinary,<br/>Google OAuth"]
     SMTP["SMTP"]
 
@@ -38,8 +38,9 @@ flowchart LR
     GW -->|gRPC| USER
     GW -->|gRPC| PROD
     GW --> EXT
+    GW --> REDIS
     USER --> DB & REDIS
-    PROD --> DB & REDIS
+    PROD --> DB
     USER --> MQ
     PROD --> MQ
     MQ --> NOTI
@@ -48,15 +49,18 @@ flowchart LR
 ```
 
 Tất cả service dùng chung một database `mydb`. Ví dụ `products` ghi thẳng vào
-bảng `conversations` của chat và đọc bảng `users`.
+bảng `conversations` của chat và đọc bảng `users`. Trong bộ cài production, mỗi
+service có tài khoản MySQL riêng, chỉ có quyền nó cần
+([`db-accounts.sh`](../backend/deploy/db-accounts.sh)); ví dụ không tài khoản nào
+sửa hay xoá được bảng `bids`.
 
 | Lớp | Công nghệ |
 | --- | --- |
-| Backend | Java 21, Spring Boot 3.5.7, Maven multi-module, Reactor, R2DBC (chat dùng JPA) |
+| Backend | Java 21, Spring Boot 3.5, Maven multi-module, Reactor, R2DBC (chat dùng JPA) |
 | Giao tiếp | REST, gRPC (protobuf), STOMP/SockJS, RabbitMQ |
 | Lưu trữ | MySQL 8.0, Redis 7 |
 | Frontend | React 19, Vite 7, MUI 7, React Router 7, axios |
-| Quan sát | Loki + Grafana, Actuator/Micrometer (chỉ gateway) |
+| Quan sát | Loki + Grafana cho log, Actuator + Prometheus cho metrics và cảnh báo |
 
 ## 2. Các service
 
@@ -66,7 +70,7 @@ bảng `conversations` của chat và đọc bảng `users`.
 | `user` | 9090 gRPC | Đăng ký, OTP, đăng nhập, phát JWT, hồ sơ, đánh giá, quản trị người dùng |
 | `products` | 9091 gRPC | Danh mục, sản phẩm, đấu giá, buy-now, kết thúc phiên, đơn hàng, watchlist, hỏi đáp |
 | `chat` | 8085 HTTP/WS | Hội thoại seller và bidder theo đơn hàng |
-| `notification` | không mở cổng | Đọc queue `notification.mail`, gửi email theo template Thymeleaf |
+| `notification` | chỉ cổng quản lý | Đọc queue `notification.mail`, gửi email theo template Thymeleaf |
 
 Thư viện dùng chung trong `backend/common_libs`:
 
@@ -185,7 +189,7 @@ chưa huỷ; câu truy vấn để tìm nằm ngay trong file.
 
 | Nhóm | Bảng |
 | --- | --- |
-| Người dùng | `users`, `upgrade_requests`, `reviews` |
+| Người dùng | `users`, `refresh_tokens` (chỉ lưu hash), `upgrade_requests`, `reviews` |
 | Đấu giá | `categories`, `products`, `product_images`, `bids` (chỉ thêm), `proxy_bids`, `product_bans`, `watchlists`, `questions` |
 | Sau đấu giá | `orders`, `conversations`, `messages` |
 | Thông báo | `notifications`, `outbox_events`, `processed_events` |
@@ -199,7 +203,9 @@ chưa huỷ; câu truy vấn để tìm nằm ngay trong file.
 | `<key OTP>:attempts` | hash | Số lần thử, tối đa 5 mỗi mã | 10 phút |
 | `<key OTP>:sends:{giờ}` | hash | Số lần yêu cầu gửi lại, tối đa 5 mỗi giờ | 1 giờ |
 
-Chỉ `user` dùng Redis. Các key `auction:*` và `profile:*` của bản cũ không còn
+| `ratelimit:*` | string | Bộ đếm request của gateway | 1 phút |
+
+Chỉ `user` và `gateway` dùng Redis. Các key `auction:*` và `profile:*` của bản cũ không còn
 được đọc, có thể xoá.
 
 ### RabbitMQ
@@ -227,7 +233,11 @@ code, luôn dùng `TimeUtils`, không dùng `LocalDateTime.now()`.
 
 - Access token: JWT HS256, chứa `sub` (userId), `email`, `role`. SPA lưu trong
   `localStorage`. Thời hạn 15 phút; SPA tự làm mới khi gặp 401.
-- Refresh token: JWT 7 ngày trong cookie `refresh_token` (HttpOnly, Secure).
+- Refresh token: JWT 7 ngày trong cookie `refresh_token` (HttpOnly, Secure). Mỗi
+  lần làm mới sinh token mới và token cũ hết hiệu lực. Dùng lại token cũ sau 30
+  giây bị coi là token bị đánh cắp: cả phiên đăng nhập đó bị huỷ. Đăng xuất huỷ
+  phiên hiện tại; đổi hoặc đặt lại mật khẩu huỷ mọi phiên. Access token đã phát
+  vẫn dùng được tới khi hết 15 phút.
 - Claim `type` phân biệt access và refresh, loại này không dùng thay loại kia được.
 - `gateway`, `user` và `chat` phải dùng cùng `JWT_SECRET`.
 - Chat: REST cần header `Authorization`, STOMP cần header đó ở frame CONNECT. Chỉ
@@ -243,8 +253,23 @@ code, luôn dùng `TimeUtils`, không dùng `LocalDateTime.now()`.
 | `POST /api/webhooks/stripe` | chữ ký của Stripe |
 | còn lại, gồm thanh toán và `/actuator/**` | đã đăng nhập |
 
-Service gRPC không tự xác thực mà tin `user_id` trong request. Chat không xác
-thực. Vì vậy cổng 9090, 9091 và 8085 **không được mở ra ngoài** mạng nội bộ.
+Service gRPC tin `user_id` trong request, nhưng chỉ nhận request có header
+`x-internal-token` đúng bằng `GRPC_INTERNAL_TOKEN`. gRPC không mã hoá, nên cổng
+9090, 9091 và các cổng quản lý vẫn **không được mở ra ngoài** mạng nội bộ.
+
+### Giới hạn tốc độ
+
+Gateway đếm theo phút trong Redis, chung cho mọi bản gateway. Mất Redis thì mỗi
+bản tự đếm. Vượt giới hạn trả 429 kèm `Retry-After`.
+
+| Nhóm | Mỗi phút | Đếm theo |
+| --- | --- | --- |
+| Đăng nhập, đăng ký, OTP, mật khẩu | 20 | địa chỉ IP |
+| Đặt giá, mua ngay | 30 | tài khoản |
+| Còn lại | 600 | tài khoản, hoặc IP nếu chưa đăng nhập |
+
+Đổi bằng `rate-limit.{credentials,bidding,default}-per-minute`. Gateway chỉ tin
+`X-Forwarded-For` khi request đến từ mạng nội bộ, và chỉ lấy địa chỉ cuối cùng.
 
 ## 6. API
 
@@ -269,15 +294,23 @@ không tự đọc file `.env`, phải nạp vào môi trường của shell.
 | Biến | Dùng bởi |
 | --- | --- |
 | `JWT_SECRET` | gateway, user, chat. **Bắt buộc**, tối thiểu 32 ký tự. Thiếu, quá ngắn hoặc dùng giá trị mẫu trong repo thì service không khởi động. Tạo bằng `openssl rand -hex 32` |
+| `GRPC_INTERNAL_TOKEN` | gateway, user, products. **Bắt buộc**, cùng một giá trị, tối thiểu 32 ký tự |
 | `MYSQL_URL`, `MYSQL_USER`, `MYSQL_PASSWORD` | user, products, notification |
 | `MYSQL_JDBC_URL` | products, để chạy Flyway. Phải trỏ cùng database với `MYSQL_URL` |
-| `CHAT_DB_HOST`, `CHAT_DB_PORT`, `CHAT_DB_USER`, `CHAT_DB_PASSWORD`, `CHAT_SERVICE_PORT` | chat |
-| `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | user |
+| `CHAT_DB_HOST`, `CHAT_DB_PORT`, `CHAT_DB_NAME`, `CHAT_DB_USER`, `CHAT_DB_PASSWORD`, `CHAT_SERVICE_PORT` | chat |
+| `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | user, gateway |
 | `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USER`, `RABBITMQ_PASSWORD` | user, products, notification |
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` | notification |
 | `FRONTEND_URL` | notification, địa chỉ của link trong email |
+| `USER_SERVICE_HOST`, `PRODUCT_SERVICE_HOST` | gateway, địa chỉ của hai service gRPC |
+| `GATEWAY_URL` | gateway, địa chỉ công khai của chính nó |
+| `CORS_ALLOWED_ORIGINS` | gateway, chat. Các origin được gọi, cách nhau bằng dấu phẩy |
+| `MANAGEMENT_PORT`, `LOKI_URL` | mọi service |
 | `STRIPE_WEBHOOK_SECRET` | gateway. Thiếu thì webhook trả 503 |
 | `CLOUDINARY_*`, `STRIPE_SECRET_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | gateway |
+
+Mặc định ở trên là cho máy cá nhân. Với `SPRING_PROFILES_ACTIVE=prod`, địa chỉ và
+mật khẩu không có mặc định: thiếu biến nào thì service dừng ngay khi khởi động.
 
 Frontend đọc các biến sau **lúc build** từ `frontend/.env`. Chúng nằm trong
 bundle nên không được chứa bí mật:
@@ -299,8 +332,9 @@ docker compose up -d
 
 # 2. Backend. Chạy products trước vì service này tạo schema
 cd backend && mvn clean install -DskipTests
-# mỗi lệnh một terminal, trong thư mục backend/, cùng một JWT_SECRET
+# mỗi lệnh một terminal, trong thư mục backend/, cùng hai giá trị sau
 export JWT_SECRET=<kết quả của: openssl rand -hex 32>
+export GRPC_INTERNAL_TOKEN=<một kết quả khác của lệnh đó>
 mvn -f products/pom.xml spring-boot:run
 mvn -f user/pom.xml spring-boot:run
 mvn -f notification/pom.xml spring-boot:run
@@ -314,8 +348,8 @@ docker exec -i mysql mysql -uroot -proot123 mydb < docs/sample_data.sql
 cd frontend && npm ci --legacy-peer-deps && npm run dev
 ```
 
-Không dùng `--spring.profiles.active=dev` hay `prod` cho gateway: cả hai đang
-làm ứng dụng dừng ngay khi khởi động (`OPS-1`).
+Muốn chạy đúng như production từ image, hoặc kiểm tra cả hệ thống bằng một lệnh:
+`backend/deploy/smoke-test.sh`. Xem [DEPLOYMENT.md](../backend/DEPLOYMENT.md).
 
 ## 9. Vận hành
 
@@ -327,7 +361,21 @@ làm ứng dụng dừng ngay khi khởi động (`OPS-1`).
 | Email không gửi | Xem `notification.mail` và `notification.mail.dead` tại `http://localhost:15672`. Event chưa gửi tới broker: `SELECT COUNT(*) FROM outbox_events WHERE published_at IS NULL;` |
 | Xem log | Grafana `http://localhost:3000`, xem [LOKI_GRAFANA_GUIDE.md](LOKI_GRAFANA_GUIDE.md) |
 
-CI và cách phát hành frontend: [`.github/CI.md`](../.github/CI.md).
+### Health và metrics
+
+Mỗi service có một cổng quản lý riêng: `/actuator/health/{liveness,readiness}` và
+`/actuator/prometheus`, không cần đăng nhập. Trong image, cổng này luôn là 8081.
+
+| Service | gateway | user | products | notification | chat |
+| --- | --- | --- | --- | --- | --- |
+| Cổng khi chạy local | 8081 | 9190 | 9191 | 9192 | 8086 |
+
+Cảnh báo nằm ở [`alerts.yml`](../monitoring/prometheus/alerts.yml), có test chạy
+trong CI. Quan trọng nhất: `auction_overdue` (phiên đã hết giờ chưa đóng),
+`outbox_oldest_age_seconds` (event kẹt), số message trong `notification.mail.dead`
+và thời gian đặt giá `auction_bid_seconds`. Chưa có nơi nhận cảnh báo.
+
+CI và cách phát hành frontend, backend: [`.github/CI.md`](../.github/CI.md).
 
 ## 10. Tài liệu khác
 
@@ -337,5 +385,5 @@ CI và cách phát hành frontend: [`.github/CI.md`](../.github/CI.md).
 | [COMMIT_RULES.md](COMMIT_RULES.md), [TRUNK_BASED_COMMIT_GUIDELINES.md](TRUNK_BASED_COMMIT_GUIDELINES.md) | Quy ước commit, được CI kiểm tra |
 | [CODE_STANDARDS.md](../backend/CODE_STANDARDS.md), [API_GUIDELINES.md](../backend/API_GUIDELINES.md), [LOGGING_GUIDE.md](../backend/LOGGING_GUIDE.md) | Quy ước code backend |
 | [ARCHITECTURE.md](../backend/ARCHITECTURE.md) | Có chỗ lệch với code: Rating không phải service riêng, notification không mở cổng gRPC, chat chạy cổng 8085 |
-| [DEPLOYMENT.md](../backend/DEPLOYMENT.md) | Có chỗ lệch với code: chưa có thư mục `k8s/` |
+| [DEPLOYMENT.md](../backend/DEPLOYMENT.md) | Chạy bản phát hành trên server, nâng cấp, rollback |
 | [CHECKLIST.md](CHECKLIST.md) | Yêu cầu ban đầu, đường dẫn API không khớp bản hiện tại |

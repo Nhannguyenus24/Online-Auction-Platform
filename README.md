@@ -111,19 +111,20 @@ VITE_STRIPE_PUBLISHABLE_KEY=your-stripe-publishable-key
 
 ```bash
 export JWT_SECRET=$(openssl rand -hex 32)         # required; same value for gateway, user and chat
+export GRPC_INTERNAL_TOKEN=$(openssl rand -hex 32) # required; same value for gateway, user and products
 docker compose up -d                              # MySQL, Redis, RabbitMQ, Loki, Grafana
 cd backend && mvn clean install -DskipTests       # then start each service
 cd frontend && npm ci --legacy-peer-deps && npm run dev
 ```
 
-The complete steps, including the RabbitMQ queue that has to exist before the
-notification service starts, are in [docs/SYSTEM.md](docs/SYSTEM.md#8-chạy-ở-local).
+The complete steps are in [docs/SYSTEM.md](docs/SYSTEM.md#8-chạy-ở-local).
 
 ## 📖 Documentation
 
 - [System documentation](docs/SYSTEM.md): architecture, flows, data, configuration, operations (Vietnamese)
 - [Improvement plan](docs/IMPROVEMENT_PLAN.md): known issues and roadmap (Vietnamese)
-- [CI and frontend releases](.github/CI.md)
+- [Deployment](backend/DEPLOYMENT.md): run a release on a server
+- [CI and releases](.github/CI.md)
 - [Contributing](CONTRIBUTING.md) and [security policy](SECURITY.md)
 
 ## 📚 API Documentation
