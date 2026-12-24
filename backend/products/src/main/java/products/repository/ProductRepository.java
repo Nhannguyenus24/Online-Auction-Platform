@@ -2,6 +2,7 @@ package products.repository;
 
 import java.time.LocalDateTime;
 
+import org.springframework.data.r2dbc.repository.Modifying;
 import org.springframework.data.r2dbc.repository.Query;
 import org.springframework.data.r2dbc.repository.R2dbcRepository;
 import org.springframework.data.repository.query.Param;
@@ -33,6 +34,35 @@ public interface ProductRepository extends R2dbcRepository<Product, Integer>{
     // Update product status by id
     @Query("UPDATE products SET status = :status, updated_at = CURRENT_TIMESTAMP WHERE id = :productId")
     Mono<Void> updateStatus(@Param("productId") Integer productId, @Param("status") String status);
+
+    // Active auctions whose end time has passed, oldest first
+    @Query("SELECT id FROM products WHERE status = 'active' AND ends_at <= :now ORDER BY ends_at LIMIT :limit")
+    Flux<Integer> findDueAuctionIds(@Param("now") LocalDateTime now, @Param("limit") int limit);
+
+    /**
+     * End an auction if it is still active and due.
+     * @return 1 for the single caller that ended it, 0 if it was extended or already ended
+     */
+    @Modifying
+    @Query("UPDATE products SET status = 'ended', updated_at = CURRENT_TIMESTAMP "
+        + "WHERE id = :productId AND status = 'active' AND ends_at <= :now")
+    Mono<Integer> claimDueAuction(@Param("productId") Integer productId, @Param("now") LocalDateTime now);
+
+    /**
+     * Winner of an auction. A bidder's maximum is their latest bid; the highest
+     * maximum wins, the earliest one on a tie. Banned bidders are skipped.
+     */
+    @Query("""
+        SELECT b.bidder_id
+        FROM bids b
+        JOIN (SELECT MAX(id) AS id FROM bids WHERE product_id = :productId GROUP BY bidder_id) latest
+          ON latest.id = b.id
+        WHERE NOT EXISTS (SELECT 1 FROM product_bans pb
+                          WHERE pb.product_id = b.product_id AND pb.user_id = b.bidder_id)
+        ORDER BY b.amount DESC, b.id ASC
+        LIMIT 1
+        """)
+    Mono<Integer> findWinnerId(@Param("productId") Integer productId);
 
     // Increment product view count
     @Query("UPDATE products SET views_count = views_count + 1 WHERE id = :productId")

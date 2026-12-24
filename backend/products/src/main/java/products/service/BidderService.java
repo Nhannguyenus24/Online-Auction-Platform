@@ -12,6 +12,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.reactive.TransactionalOperator;
 
 import com.auction.constants.ServiceConstants;
 import com.auction.entities.msg.EventType;
@@ -49,7 +50,8 @@ public class BidderService {
     
     private final ProductRepository productRepository;
     private final com.auction.redis.service.ReactiveRedisService redisService;
-    private final AuctionService auctionService;
+    private final AuctionCloser auctionCloser;
+    private final TransactionalOperator transactionalOperator;
     private final products.repository.OrderRepository orderRepository;
     private final ReactiveRabbitProducer rabbitProducer;
     private final products.repository.NotificationRepository notificationRepository;
@@ -57,14 +59,16 @@ public class BidderService {
     
     public BidderService(ProductRepository productRepository, 
                         com.auction.redis.service.ReactiveRedisService redisService,
-                        AuctionService auctionService,
+                        AuctionCloser auctionCloser,
+                        TransactionalOperator transactionalOperator,
                         products.repository.OrderRepository orderRepository,
                         ReactiveRabbitProducer rabbitProducer,
                         products.repository.NotificationRepository notificationRepository,
                         ReviewRepository reviewRepository) {
         this.productRepository = productRepository;
         this.redisService = redisService;
-        this.auctionService = auctionService;
+        this.auctionCloser = auctionCloser;
+        this.transactionalOperator = transactionalOperator;
         this.orderRepository = orderRepository;
         this.rabbitProducer = rabbitProducer;
         this.notificationRepository = notificationRepository;
@@ -224,13 +228,14 @@ public class BidderService {
         return Mono.zip(
             productRepository.getProductBids(productId, limit, offset)
                 .collectList(),
-            productRepository.countProductBids(productId)
+            productRepository.countProductBids(productId),
+            productRepository.findById(productId).switchIfEmpty(ServiceExceptionUtils.productNotFound(productId))
         ).map(tuple -> {
             var bidDtos = tuple.getT1();
             int totalCount = tuple.getT2();
             
             var bids = bidDtos.stream()
-                .map(dto -> mapDtoToBid(dto, userId))
+                .map(dto -> mapDtoToBid(dto, tuple.getT3(), userId))
                 .toList();
             
             var pageInfo = PageInfo.newBuilder()
@@ -248,7 +253,11 @@ public class BidderService {
 
     @Transactional(rollbackFor = Exception.class, timeout = ServiceConstants.PLACE_BID_TIMEOUT_SECONDS)
     public Mono<PlaceBidResult> placeBid(int productId, int userId, double bidAmount) {
-        log.info("User {} placing bid {} on product {}", userId, bidAmount, productId);
+        log.info("User {} placing bid on product {}", userId, productId);
+
+        if (!Double.isFinite(bidAmount)) {
+            return ServiceExceptionUtils.customError(ServiceConstants.ERROR_INVALID_BID_AMOUNT);
+        }
 
         // Use pessimistic lock to prevent race conditions
         // Lock is automatically released when transaction commits or rolls back
@@ -265,7 +274,7 @@ public class BidderService {
                 if (now.isBefore(product.getStartsAt())) {
                     return ServiceExceptionUtils.auctionNotStarted();
                 }
-                if (now.isAfter(product.getEndsAt())) {
+                if (!now.isBefore(product.getEndsAt())) {
                     return ServiceExceptionUtils.auctionHasEnded();
                 }
 
@@ -277,17 +286,10 @@ public class BidderService {
                 }
                 
                 // Insert bid into database and fetch user info for Redis
-                return productRepository.findUserById(userId)
+                return requireEligibleBidder(product, userId)
                 .flatMap(user -> {
                     String email = user.getEmail();
                     String userName = user.getFullName();
-                    int positive = user.getPositiveReviews();
-                    int negative = user.getNegativeReviews();
-                    int total = positive + negative;
-
-                    if (total > 0 && (double) positive / total < ServiceConstants.MIN_BIDDER_RATING) {
-                        return ServiceExceptionUtils.userRatingTooLow();
-                    }
                     return productRepository.insertBid(productId, userId, bidAmount, false)
                         .then(saveBidderProfileToRedis(productId, userId, bidAmount, email, userName))
                         .then(redisService.zAdd(String.format(ServiceConstants.REDIS_KEY_AUCTION_BIDS_PATTERN, productId), String.valueOf(userId), bidAmount))
@@ -330,8 +332,7 @@ public class BidderService {
                                                 // First bidder has higher max - price is min(second + step, first max)
                                                 double secondPlusStep = secondBidderMaxAmount + product.getStepPrice().doubleValue();
                                                 newCurrentPrice = Math.min(secondPlusStep, firstBidderMaxAmount);
-                                                log.info("Auto-bid calculation for product {}: second={}, step={}, first={}, result={}", 
-                                                    productId, secondBidderMaxAmount, product.getStepPrice(), firstBidderMaxAmount, newCurrentPrice);
+                                                log.info("Auto-bid calculation for product {}: result={}", productId, newCurrentPrice);
                                             }
                                             
                                             // Update current price in database
@@ -341,9 +342,11 @@ public class BidderService {
                                     }
                                 });
                         }))
-                        .then(checkAndNotifyOutbid(productId, userId, bidAmount, product.getTitle(), product.getEndsAt()));
+                        // Announce the public price: the amount entered is the bidder's secret maximum
+                        .flatMap(newPrice -> checkAndNotifyOutbid(productId, userId, newPrice, product.getTitle(), product.getEndsAt())
+                            .thenReturn(newPrice));
                 })
-                    .then(Mono.defer(() -> {
+                    .flatMap(newPrice -> {
                         // Handle auto-extend
                         LocalDateTime newEndTime;
                         if (product.getIsAutoExtend()) {
@@ -358,185 +361,100 @@ public class BidderService {
                         } else {
                             newEndTime = product.getEndsAt();
                         }
-                        return productRepository.updateProductEndTime(productId, newEndTime)
-                                .then(Mono.fromRunnable(() -> {
-                                    // Reschedule auction end
-                                    auctionService.scheduleEndAuction(
-                                            (long) productId,
-                                            TimeUtils.toInstant(newEndTime),
-                                            () -> handleAuctionEnd(productId)
-                                    );
-                                }));
-                    }))
-                    .then(Mono.defer(() -> {
-                        double nextMinBid = bidAmount + product.getStepPrice().doubleValue();
-                        long timestamp = System.currentTimeMillis() / 1000;
-                        
-                        return Mono.just(new PlaceBidResult(0, bidAmount, nextMinBid, timestamp, true));
-                    }));
+                        return productRepository.updateProductEndTime(productId, newEndTime).thenReturn(newPrice);
+                    })
+                    // Whether this bid now leads: read back from the ranking, a higher maximum may have beaten it
+                    .flatMap(newPrice -> redisService.zRevRange(
+                            String.format(ServiceConstants.REDIS_KEY_AUCTION_BIDS_PATTERN, productId), 0, 0)
+                        .next()
+                        .map(leader -> leader.toString().equals(String.valueOf(userId)))
+                        .defaultIfEmpty(true)
+                        .map(isHighest -> new PlaceBidResult(0, newPrice,
+                            newPrice + product.getStepPrice().doubleValue(),
+                            System.currentTimeMillis() / 1000, isHighest)));
             })
-            .doOnSuccess(result -> log.info("Bid placed successfully: product={}, user={}, amount={}", 
-                productId, userId, bidAmount))
-            .doOnError(e -> log.error("Error placing bid: product={}, user={}, amount={}, error={}", 
-                productId, userId, bidAmount, e.getMessage()));
+            .doOnSuccess(result -> log.info("Bid placed successfully: product={}, user={}",
+                productId, userId))
+            .doOnError(e -> log.error("Error placing bid: product={}, user={}, error={}",
+                productId, userId, e.getMessage()));
     }
 
-    @Transactional(rollbackFor = Exception.class, timeout = ServiceConstants.BUY_NOW_TIMEOUT_SECONDS)
+    /**
+     * Load the user if they may buy this product: not its seller, not banned
+     * from it by the seller, and with a good enough rating.
+     */
+    private Mono<User> requireEligibleBidder(com.auction.entities.database.Product product, int userId) {
+        if (product.getSellerId() == userId) {
+            return ServiceExceptionUtils.customError(ServiceConstants.ERROR_SELLER_CANNOT_BID);
+        }
+        return productRepository.getBannedUserIds(product.getId())
+            .any(bannedId -> bannedId == userId)
+            .flatMap(banned -> banned
+                ? ServiceExceptionUtils.<User>customError(ServiceConstants.ERROR_BIDDER_BANNED)
+                : productRepository.findUserById(userId).switchIfEmpty(ServiceExceptionUtils.userNotFound(userId)))
+            .flatMap(user -> {
+                int positive = user.getPositiveReviews();
+                int total = positive + user.getNegativeReviews();
+                if (total > 0 && (double) positive / total < ServiceConstants.MIN_BIDDER_RATING) {
+                    return ServiceExceptionUtils.userRatingTooLow();
+                }
+                return Mono.just(user);
+            });
+    }
+
     public Mono<BuyNowResult> buyNowProduct(int productId, int userId) {
         log.info("User {} attempting to buy now product {}", userId, productId);
 
         // Use pessimistic lock to prevent race conditions
         // Lock is automatically released when transaction commits or rolls back
-        return productRepository.findByIdForUpdate(productId)
-        .switchIfEmpty(ServiceExceptionUtils.productNotFound(productId))
-        .flatMap(product -> {
+        Mono<com.auction.entities.database.Product> purchase = productRepository.findByIdForUpdate(productId)
+            .switchIfEmpty(ServiceExceptionUtils.productNotFound(productId))
+            .flatMap(product -> {
+                // Check product status
+                if (!ServiceConstants.PRODUCT_STATUS_ACTIVE.equals(product.getStatus())) {
+                    return ServiceExceptionUtils.productNotActive();
+                }
 
-            // Check product status
-            if (!ServiceConstants.PRODUCT_STATUS_ACTIVE.equals(product.getStatus())) {
-                return ServiceExceptionUtils.productNotActive();
-            }
+                // Check if buy now price is set
+                if (product.getBuyNowPrice() == null || product.getBuyNowPrice().doubleValue() <= 0) {
+                    return ServiceExceptionUtils.buyNowNotAvailable();
+                }
 
-            // Check if buy now price is set
-            if (product.getBuyNowPrice() == null || product.getBuyNowPrice().doubleValue() <= 0) {
-                return ServiceExceptionUtils.buyNowNotAvailable();
-            }
+                // Check auction time
+                LocalDateTime now = TimeUtils.now();
+                if (now.isBefore(product.getStartsAt())) {
+                    return ServiceExceptionUtils.auctionNotStarted();
+                }
+                if (!now.isBefore(product.getEndsAt())) {
+                    return ServiceExceptionUtils.auctionHasEnded();
+                }
 
-            // Check auction time
-            LocalDateTime now = TimeUtils.now();
-            if (now.isBefore(product.getStartsAt())) {
-                return ServiceExceptionUtils.auctionNotStarted();
-            }
-            if (now.isAfter(product.getEndsAt())) {
-                return ServiceExceptionUtils.auctionHasEnded();
-            }
+                double buyNowPrice = product.getBuyNowPrice().doubleValue();
+                return requireEligibleBidder(product, userId)
+                    .flatMap(user -> productRepository.updateStatus(productId, ServiceConstants.PRODUCT_STATUS_ENDED)
+                        .then(productRepository.updateProductPrice(productId, buyNowPrice))
+                        .then(orderRepository.createOrder(productId, userId, product.getSellerId(), buyNowPrice))
+                        .thenReturn(product));
+            });
 
-            double buyNowPrice = product.getBuyNowPrice().doubleValue();
-
-            // Update product status to ended
-            return productRepository.updateStatus(productId, ServiceConstants.PRODUCT_STATUS_ENDED)
-                .then(productRepository.updateProductPrice(productId, buyNowPrice))
-                .then(orderRepository.createOrder(
-                    productId,
-                    userId,
-                    product.getSellerId(),
-                    buyNowPrice
-                ))
-                .then(Mono.fromRunnable(() -> {
-                        // Reschedule auction end
-                        auctionService.scheduleEndAuction(
-                                (long) productId,
-                                TimeUtils.toInstant(LocalDateTime.now().plusMinutes(1)),
-                                () -> {}
-                        );
-                }))
-                .then(Mono.defer(() -> {
-                    log.info("Buy now successful - Order created: productId={}, buyerId={}, sellerId={}, price={}",
-                        productId, userId, product.getSellerId(), buyNowPrice);
-
-                    long timestamp = System.currentTimeMillis() / 1000;
-                    BuyNowResult result = new BuyNowResult(0, buyNowPrice, timestamp);
-
-                    // Create conversation and send notifications (fire and forget)
-                    Mono.when(
-                        createConversationForOrder(product, userId, buyNowPrice),
-                        sendBuyNowBuyerNotification(product, userId, buyNowPrice),
-                        sendBuyNowSellerNotification(product, userId, buyNowPrice)
-                    ).subscribe();
-
-                    return Mono.just(result);
-                }));
-        })
+        return transactionalOperator.transactional(purchase)
+            .timeout(Duration.ofSeconds(ServiceConstants.BUY_NOW_TIMEOUT_SECONDS))
+            .map(product -> {
+                double buyNowPrice = product.getBuyNowPrice().doubleValue();
+                // Fire and forget, after the commit: the conversation looks the new order up
+                Mono.when(
+                    auctionCloser.createConversationForOrder(product, userId, buyNowPrice),
+                    sendBuyNowBuyerNotification(product, userId, buyNowPrice),
+                    sendBuyNowSellerNotification(product, userId, buyNowPrice)
+                ).subscribe();
+                return new BuyNowResult(0, buyNowPrice, System.currentTimeMillis() / 1000);
+            })
         .doOnSuccess(result -> log.info("Buy now completed successfully: product={}, user={}",
             productId, userId))
         .doOnError(e -> log.error("Error in buy now: product={}, user={}, error={}",
             productId, userId, e.getMessage()));
     }
     
-    /**
-     * Handle auction end - called by scheduler
-     */
-    @Transactional
-    protected void handleAuctionEnd(int productId) {
-        log.info("Handling auction end for product {}", productId);
-
-        String redisKey = String.format(ServiceConstants.REDIS_KEY_AUCTION_BIDS_PATTERN, productId);
-
-        // Get banned users and top bidders in parallel
-        Mono.zip(
-            productRepository.getBannedUserIds(productId).collectList(),
-            redisService.zRevRange(redisKey, 0, ServiceConstants.TOP_BIDDERS_LIMIT - 1).collectList()
-        )
-        .flatMap(tuple -> {
-            var bannedUserIds = tuple.getT1();
-            var topBidders = tuple.getT2();
-
-            log.info("Top {} bidders for product {}: {}", ServiceConstants.TOP_BIDDERS_LIMIT, productId, topBidders);
-            log.info("Banned users for product {}: {}", productId, bannedUserIds);
-
-            // Filter out banned users from top bidders
-            var eligibleWinners = topBidders.stream()
-                .filter(bidder -> {
-                    try {
-                        int bidderId = Integer.parseInt(bidder.toString());
-                        boolean isBanned = bannedUserIds.contains(bidderId);
-                        if (isBanned) {
-                            log.warn("Bidder {} is banned from product {}", bidderId, productId);
-                        }
-                        return !isBanned;
-                    } catch (NumberFormatException e) {
-                        log.error("Invalid bidder ID format: {}", bidder);
-                        return false;
-                    }
-                })
-                .toList();
-
-            // Update product status to ended
-            return productRepository.updateStatus(productId, ServiceConstants.PRODUCT_STATUS_ENDED)
-                .then(Mono.defer(() -> {
-                    if (eligibleWinners.isEmpty()) {
-                        log.warn("No eligible winner for product {} - all top bidders are banned", productId);
-                        return Mono.empty();
-                    }
-                    
-                    int winnerId = Integer.parseInt(eligibleWinners.getFirst().toString());
-                    log.info("Winner for product {}: User ID {}", productId, winnerId);
-                    
-                    // Get winner's bid amount and product details to create order
-                    return productRepository.findById(productId)
-                                .flatMap(product -> {
-                                    log.info("Creating order for product {}: winner={}, amount={}", 
-                                        productId, winnerId, product.getCurrentPrice());
-                                    
-                                    // Create order in database
-                                    return orderRepository.createOrder(
-                                        productId,
-                                        winnerId,
-                                        product.getSellerId(),
-                                        product.getCurrentPrice().doubleValue()
-                                    )
-                                            .then(Mono.defer(() -> {
-                                                log.info("Order created successfully: productId={}, buyerId={}, sellerId={}, amount={}",
-                                                    productId, winnerId, product.getSellerId(), product.getCurrentPrice());
-                                                return productRepository.findById(productId)
-                                                    .flatMap(prod -> Mono.when(
-                                                        createConversationForOrder(product, winnerId, product.getCurrentPrice().doubleValue()),
-                                                        sendAuctionEndedWinnerNotification(product, winnerId, product.getCurrentPrice().doubleValue()),
-                                                        sendAuctionEndedSellerNotification(product, winnerId, product.getCurrentPrice().doubleValue())
-                                                    ));
-                                            }));
-                                })
-                        .switchIfEmpty(Mono.defer(() -> {
-                            log.error("Could not get winning bid amount for user {} on product {}", 
-                                winnerId, productId);
-                            return Mono.empty();
-                        }));
-                }));
-        })
-        .doOnError(e -> log.error("Error handling auction end for product {}: {}", 
-            productId, e.getMessage(), e))
-        .subscribe();
-    }
-
     /**
      * Check if previous bidder was outbid and send notification
      */
@@ -659,75 +577,6 @@ public class BidderService {
             userId, productId, e.getMessage()))
         .onErrorResume(e -> Mono.empty()) // Continue even if Redis save fails
         .then();
-    }
-    
-    /**
-     * Send notification to winner when auction ends
-     */
-    private Mono<Void> sendAuctionEndedWinnerNotification(com.auction.entities.database.Product product, int winnerId, double winningAmount) {
-        log.info("Preparing auction ended notification to winner: userId={}, productId={}, winningAmount={}",
-            winnerId, product.getId(), winningAmount);
-
-        Map<String, String> payload = new HashMap<>();
-        payload.put("recipientType", "bidder");
-        payload.put("userId", String.valueOf(winnerId));
-        payload.put("productId", String.valueOf(product.getId()));
-        payload.put("productName", product.getTitle());
-        payload.put("isWinner", "true");
-        payload.put("winningAmount", String.format("%.2f", winningAmount));
-        payload.put("yourBidAmount", String.format("%.2f", winningAmount));
-        payload.put("auctionEndTime", product.getEndsAt().toString());
-        payload.put("totalBids", String.valueOf(product.getBidsCount()));
-
-        RabbitMessage message = RabbitMessage.builder()
-            .eventType(EventType.TASK_SEND_MAIL_ENDED_AUCTION)
-            .userId(String.valueOf(winnerId))
-            .payload(payload)
-            .build();
-        
-        log.info("Sending auction ended notification to winner: userId={}, productId={}",
-            winnerId, product.getId());
-        
-        return rabbitProducer.sendToQueue(ServiceConstants.NOTIFICATION_QUEUE, message)
-            .doOnSuccess(v -> log.info("Auction ended notification sent to winner successfully: userId={}, productId={}",
-                winnerId, product.getId()))
-            .doOnError(e -> log.error("Failed to send auction ended notification to winner: userId={}, productId={}, error={}",
-                winnerId, product.getId(), e.getMessage(), e));
-    }
-    
-    /**
-     * Send notification to seller when auction ends with a winner
-     */
-    private Mono<Void> sendAuctionEndedSellerNotification(com.auction.entities.database.Product product, int winnerId, double finalPrice) {
-        log.info("Preparing auction ended notification to seller: sellerId={}, productId={}, finalPrice={}",
-            product.getSellerId(), product.getId(), finalPrice);
-            
-        Map<String, String> payload = new HashMap<>();
-        payload.put("recipientType", "seller");
-        payload.put("sellerId", String.valueOf(product.getSellerId()));
-        payload.put("productId", String.valueOf(product.getId()));
-        payload.put("productName", product.getTitle());
-        payload.put("isSold", "true");
-        payload.put("finalPrice", String.format("%.2f", finalPrice));
-        payload.put("userId", String.valueOf(winnerId));
-        payload.put("totalBids", String.valueOf(product.getBidsCount()));
-        payload.put("auctionEndTime", String.valueOf(product.getEndsAt()));
-        
-        RabbitMessage message = RabbitMessage.builder()
-            
-            .eventType(EventType.TASK_SEND_MAIL_ENDED_AUCTION)
-            .userId(String.valueOf(product.getSellerId()))
-            .payload(payload)
-            .build();
-        
-        log.info("Sending auction ended notification to seller: sellerId={}, productId={}",
-            product.getSellerId(), product.getId());
-        
-        return rabbitProducer.sendToQueue(ServiceConstants.NOTIFICATION_QUEUE, message)
-            .doOnSuccess(v -> log.info("Auction ended notification sent to seller successfully: sellerId={}, productId={}",
-                product.getSellerId(), product.getId()))
-            .doOnError(e -> log.error("Failed to send auction ended notification to seller: sellerId={}, productId={}, error={}",
-                product.getSellerId(), product.getId(), e.getMessage(), e));
     }
     
     /**
@@ -910,13 +759,27 @@ public class BidderService {
             .build();
     }
     
-    private Bid mapDtoToBid(BidRowRecord dto, int userId) {
+    /**
+     * What a viewer may see of someone's maximum bid. Only the bidder sees the
+     * real maximum; everyone else, the seller included, sees at most the
+     * current price, which is public anyway.
+     */
+    static double visibleAmount(double maxAmount, com.auction.entities.database.Product product, int bidderId, int viewerId) {
+        return bidderId == viewerId ? maxAmount : Math.min(maxAmount, product.getCurrentPrice().doubleValue());
+    }
+
+    /** The bidder's id for themselves and the seller, who needs it to reject a bidder; 0 for everyone else. */
+    static int visibleBidderId(com.auction.entities.database.Product product, int bidderId, int viewerId) {
+        return viewerId == bidderId || viewerId == product.getSellerId() ? bidderId : 0;
+    }
+
+    private Bid mapDtoToBid(BidRowRecord dto, com.auction.entities.database.Product product, int userId) {
         return Bid.newBuilder()
             .setId(dto.id())
             .setProductId(dto.productId())
-            .setBidderId(dto.bidderId())
+            .setBidderId(visibleBidderId(product, dto.bidderId(), userId))
             .setBidderNameMasked(dto.bidderNameMasked())
-            .setAmount(dto.amount())
+            .setAmount(visibleAmount(dto.amount(), product, dto.bidderId(), userId))
             .setIsAuto(dto.isAuto())
             .setCreatedAt(dto.createdAtSeconds())
             .setIsCurrentUser(dto.bidderId() == userId)
@@ -949,52 +812,6 @@ public class BidderService {
                 .build();
     }
     
-    /**
-     * Create conversation for order
-     * @param product the product
-     * @param buyerId the buyer/bidder ID
-     * @param amount the order amount
-     * @return Mono<Void>
-     */
-    private Mono<Void>  createConversationForOrder(com.auction.entities.database.Product product, int buyerId, double amount) {
-        log.info("Creating conversation for buyer={}, seller={}, product={}", buyerId, product.getSellerId(), product.getId());
-        
-        // Get buyer and seller information
-        return Mono.zip(
-            productRepository.getUserFullName(buyerId).defaultIfEmpty("Buyer"),
-            productRepository.getUserFullName(product.getSellerId()).defaultIfEmpty("Seller"),
-            productRepository.getProductImages(product.getId())
-                .filter(ImageRowRecord::is_primary)
-                .map(ImageRowRecord::url)
-                .next()
-                .defaultIfEmpty(""),
-            orderRepository.findOrderIdByProductAndUsers(product.getId(), buyerId, product.getSellerId())
-        )
-        .flatMap(userInfo -> {
-            String buyerName = userInfo.getT1();
-            String sellerName = userInfo.getT2();
-            String productImage = userInfo.getT3();
-            Integer orderId = userInfo.getT4();
-            
-            return orderRepository.createConversation(
-                String.valueOf(orderId),
-                String.valueOf(product.getSellerId()),
-                sellerName,
-                String.valueOf(buyerId),
-                buyerName,
-                product.getTitle(),
-                productImage,
-                amount
-            );
-        })
-        .doOnError(e -> log.error("Failed to create conversation for order: {}", e.getMessage(), e))
-        .onErrorResume(e -> {
-            // Log error but don't fail the order creation
-            log.warn("Continuing despite conversation creation failure for order");
-            return Mono.empty();
-        });
-    }
-
     // Helper records for return types
     public static record WatchlistResult(List<Product> products, PageInfo pageInfo) {}
     public static record QuestionResult(int questionId, long createdAt) {}
@@ -1129,7 +946,7 @@ public class BidderService {
      * - Member (key): String.valueOf(userId)
      * - Score (value): bidAmount
      */
-    public Mono<TopBiddersResult> getTopBidders(int productId, int limit) {
+    public Mono<TopBiddersResult> getTopBidders(int productId, int viewerId, int limit) {
         log.info("Getting top {} bidders for product {}", limit, productId);
 
         // Limit to max configured limit
@@ -1142,7 +959,9 @@ public class BidderService {
         String redisKey = String.format(ServiceConstants.REDIS_KEY_AUCTION_BIDS_PATTERN, productId);
         
         // Get top bidders from Redis sorted set (highest score first)
-        return redisService.zRevRange(redisKey, 0, actualLimit - 1)
+        return productRepository.findById(productId)
+            .switchIfEmpty(ServiceExceptionUtils.productNotFound(productId))
+            .flatMap(product -> redisService.zRevRange(redisKey, 0, actualLimit - 1)
             .collectList()
             .doOnNext(bidders -> log.debug("Found {} bidders in Redis for product {}", bidders.size(), productId))
             .flatMap(bidders -> {
@@ -1153,7 +972,7 @@ public class BidderService {
                 }
                 
                 return Flux.fromIterable(bidders)
-                    .flatMap(bidderObj -> {
+                    .flatMapSequential(bidderObj -> { // keep the ranking order
                         // Parse userId từ Redis key (được lưu bằng String.valueOf(userId))
                         String bidderStr = bidderObj.toString();
                         int bidderId = Integer.parseInt(bidderStr);
@@ -1163,7 +982,6 @@ public class BidderService {
                         // Get score (bid amount) for this bidder from Redis
                         return redisService.zScore(redisKey, bidderStr)
                             .flatMap(bidAmount -> {
-                                log.debug("Bidder {} has amount {} for product {}", bidderId, bidAmount, productId);
                                 
                                 // Get bidder info and last bid time from database
                                 return productRepository.findUserById(bidderId)
@@ -1171,13 +989,13 @@ public class BidderService {
                                         // Get last bid time for this bidder on this product
                                         return productRepository.getLastBidTimeForUser(productId, bidderId)
                                             .map(bidTime -> new TopBidderItem(
-                                                bidderId,
+                                                visibleBidderId(product, bidderId, viewerId),
                                                 maskEmail(user.getEmail()),
-                                                bidAmount,
+                                                visibleAmount(bidAmount, product, bidderId, viewerId),
                                                 bidTime.toEpochSecond(ZoneOffset.ofHours(7))
                                             ))
-                                            .doOnNext(item -> log.debug("Created TopBidderItem: bidderId={}, amount={}, time={}", 
-                                                item.bidderId(), item.bidAmount(), item.bidTime()));
+                                            .doOnNext(item -> log.debug("Created TopBidderItem: bidderId={}, time={}",
+                                                bidderId, item.bidTime()));
                                     })
                                     .onErrorResume(e -> {
                                         log.warn("Could not get info for bidder {} on product {}: {}", 
@@ -1191,7 +1009,7 @@ public class BidderService {
                         log.info("Successfully retrieved {} top bidders for product {}", topBidders.size(), productId);
                         return new TopBiddersResult(topBidders);
                     });
-            })
+            }))
             .defaultIfEmpty(new TopBiddersResult(java.util.Collections.emptyList()))
             .doOnError(e -> log.error("Error getting top bidders for product {}: {}", productId, e.getMessage(), e));
     }
@@ -1524,6 +1342,11 @@ public class BidderService {
                     return ServiceExceptionUtils.unauthorizedOrderUpdate();
                 }
                 
+                // A paid order must not go back to pending
+                if (ServiceConstants.PAYMENT_STATUS_COMPLETED.equals(order.getPaymentStatus())) {
+                    return ServiceExceptionUtils.customStateError(ServiceConstants.ERROR_ORDER_ALREADY_PAID);
+                }
+
                 Mono<Void> updateMono;
                 if (shippingAddress != null && !shippingAddress.trim().isEmpty()) {
                     updateMono = orderRepository.updateOrderPaymentIntentWithShipping(
