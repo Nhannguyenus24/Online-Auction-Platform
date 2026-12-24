@@ -149,6 +149,8 @@ public class WebSecurityConfig {
                 auth
                     // Allow all OPTIONS requests (CORS preflight)
                     .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                    // Authenticated by its signature, see PaymentController
+                    .requestMatchers(HttpMethod.POST, "/api/webhooks/stripe").permitAll()
 
                     // Public endpoints - no authentication required
                     .requestMatchers(

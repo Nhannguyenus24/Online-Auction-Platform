@@ -21,12 +21,14 @@ import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.auction.proto.user.ConfirmPaymentResponse;
 import com.auction.proto.user.GetOrderByIdResponse;
 import com.auction.proto.user.OrderDetail;
 import com.auction.proto.user.UpdateOrderPaymentIntentResponse;
 import com.stripe.model.PaymentIntent;
+import com.stripe.net.Webhook;
 
 import gateway.grpc.BidderGrpcClient;
 import gateway.service.StripeService;
@@ -139,5 +141,53 @@ class PaymentControllerTest {
         assertEquals(400, confirmWith(intent("succeeded", 1_500_000, "vnd", ORDER + 1, BUYER)));
         assertEquals(400, confirmWith(intent("succeeded", 1_500_000, "vnd", ORDER, BUYER + 1)));
         verify(grpc, never()).confirmPayment(any());
+    }
+
+    private int webhook(String type, String secret, long timestamp) throws Exception {
+        ReflectionTestUtils.setField(stripe, "webhookSecret", "whsec_test");
+        String payload = "{\"type\":\"" + type + "\",\"data\":{\"object\":{\"id\":\"pi_1\"}}}";
+        String signature = "t=" + timestamp + ",v1="
+            + Webhook.Util.computeHmacSha256(secret, timestamp + "." + payload);
+        return controller.stripeWebhook(payload, signature).getStatusCode().value();
+    }
+
+    private static long now() {
+        return System.currentTimeMillis() / 1000;
+    }
+
+    @Test
+    void signedWebhookMarksTheOrderPaid() throws Exception {
+        order(BUYER, "pending", "pi_1");
+        doReturn(intent("succeeded", 1_500_000, "vnd", ORDER, BUYER)).when(stripe).retrievePaymentIntent("pi_1");
+        assertEquals(200, webhook("payment_intent.succeeded", "whsec_test", now()));
+        verify(grpc).confirmPayment(any());
+    }
+
+    @Test
+    void repeatedOrMismatchedWebhookChangesNothing() throws Exception {
+        order(BUYER, "completed", "pi_1");
+        doReturn(intent("succeeded", 1_500_000, "vnd", ORDER, BUYER)).when(stripe).retrievePaymentIntent("pi_1");
+        assertEquals(200, webhook("payment_intent.succeeded", "whsec_test", now()));
+
+        order(BUYER, "pending", "pi_1");
+        doReturn(intent("succeeded", 1, "vnd", ORDER, BUYER)).when(stripe).retrievePaymentIntent("pi_1");
+        assertEquals(200, webhook("payment_intent.succeeded", "whsec_test", now()));
+        verify(grpc, never()).confirmPayment(any());
+    }
+
+    @Test
+    void forgedOldAndUnrelatedWebhooksAreNotProcessed() throws Exception {
+        assertEquals(400, webhook("payment_intent.succeeded", "whsec_guess", now()));
+        assertEquals(400, webhook("payment_intent.succeeded", "whsec_test", now() - 3600));
+        assertEquals(200, webhook("charge.refunded", "whsec_test", now()));
+        verify(grpc, never()).getOrderById(any());
+    }
+
+    @Test
+    void stripeIsAskedToRetryWhenTheOrderCannotBeUpdated() throws Exception {
+        order(BUYER, "pending", "pi_1");
+        doReturn(intent("succeeded", 1_500_000, "vnd", ORDER, BUYER)).when(stripe).retrievePaymentIntent("pi_1");
+        when(grpc.confirmPayment(any())).thenReturn(Mono.error(new IllegalStateException("products is down")));
+        assertEquals(500, webhook("payment_intent.succeeded", "whsec_test", now()));
     }
 }

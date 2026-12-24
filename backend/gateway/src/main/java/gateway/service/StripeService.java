@@ -1,6 +1,7 @@
 package gateway.service;
 
 import java.util.Map;
+import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -8,8 +9,13 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.stripe.Stripe;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.stripe.exception.SignatureVerificationException;
 import com.stripe.exception.StripeException;
 import com.stripe.model.PaymentIntent;
+import com.stripe.net.Webhook;
 import com.stripe.param.PaymentIntentCreateParams;
 
 import jakarta.annotation.PostConstruct;
@@ -22,10 +28,16 @@ public class StripeService {
      */
     public static final String CURRENCY = "vnd";
 
+    private static final long WEBHOOK_TOLERANCE_SECONDS = 300;
+    private static final ObjectMapper JSON = new ObjectMapper();
     private static final Logger log = LoggerFactory.getLogger(StripeService.class);
     
     @Value("${stripe.secret.key}")
     private String stripeSecretKey;
+
+    /** Signing secret of the webhook endpoint; without it no webhook is accepted. */
+    @Value("${stripe.webhook.secret:}")
+    private String webhookSecret;
     
     @PostConstruct
     public void init() {
@@ -85,5 +97,27 @@ public class StripeService {
     public PaymentIntent retrievePaymentIntent(String paymentIntentId) throws StripeException {
         log.info("Retrieving Stripe payment intent - paymentIntentId: {}", paymentIntentId);
         return PaymentIntent.retrieve(paymentIntentId);
+    }
+
+    /**
+     * Check that a webhook call comes from Stripe.
+     * @return the id of the payment that succeeded, or empty for any other event
+     * @throws SignatureVerificationException if it was not signed by Stripe or is too old
+     */
+    public Optional<String> verifySucceededPayment(String payload, String signature)
+            throws SignatureVerificationException {
+        if (webhookSecret == null || webhookSecret.isBlank()) {
+            throw new IllegalStateException("STRIPE_WEBHOOK_SECRET is not set");
+        }
+        Webhook.Signature.verifyHeader(payload, signature, webhookSecret, WEBHOOK_TOLERANCE_SECONDS);
+        try {
+            // Read as plain JSON: the SDK only maps events of its own API version
+            JsonNode event = JSON.readTree(payload);
+            return "payment_intent.succeeded".equals(event.path("type").asText())
+                ? Optional.of(event.at("/data/object/id").asText())
+                : Optional.empty();
+        } catch (JsonProcessingException e) {
+            throw new IllegalArgumentException("Stripe sent invalid JSON", e);
+        }
     }
 }

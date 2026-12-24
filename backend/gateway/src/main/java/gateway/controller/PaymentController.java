@@ -3,6 +3,7 @@ package gateway.controller;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -12,6 +13,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -26,6 +28,7 @@ import com.auction.constants.ServiceConstants;
 import com.auction.dto.ApiResponse;
 import com.auction.utils.ValidationUtils;
 import com.stripe.exception.InvalidRequestException;
+import com.stripe.exception.SignatureVerificationException;
 import com.stripe.exception.StripeException;
 import com.stripe.model.PaymentIntent;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -259,6 +262,70 @@ public class PaymentController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(ApiResponse.internalServerError("Failed to confirm payment: " + e.getMessage()));
         }
+    }
+
+    /**
+     * Payments confirmed by Stripe itself, so an order is marked paid even if the
+     * buyer closes the page right after paying. Stripe repeats a delivery until it
+     * gets a 2xx answer, so every step here can run more than once.
+     */
+    @PostMapping("/webhooks/stripe")
+    @Operation(summary = "Stripe webhook", description = "Called by Stripe. Authenticated by the Stripe-Signature header.")
+    public ResponseEntity<Void> stripeWebhook(@RequestBody String payload,
+                                              @RequestHeader("Stripe-Signature") String signature) {
+        Optional<String> succeededPayment;
+        try {
+            succeededPayment = stripeService.verifySucceededPayment(payload, signature);
+        } catch (SignatureVerificationException e) {
+            log.warn("Rejected a Stripe webhook: {}", e.getMessage());
+            return ResponseEntity.badRequest().build();
+        } catch (IllegalStateException e) {
+            log.error("Stripe webhook received but not configured: {}", e.getMessage());
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+        }
+        if (succeededPayment.isEmpty()) {
+            return ResponseEntity.ok().build(); // An event we do not need
+        }
+
+        try {
+            return recordWebhookPayment(succeededPayment.get())
+                ? ResponseEntity.ok().build()
+                : ResponseEntity.internalServerError().build();
+        } catch (StripeException | RuntimeException e) {
+            log.error("Stripe webhook failed, Stripe will retry [paymentIntentId={}]", succeededPayment.get(), e);
+            return ResponseEntity.internalServerError().build();
+        }
+    }
+
+    /** @return false if Stripe should send the event again */
+    private boolean recordWebhookPayment(String paymentIntentId) throws StripeException {
+        PaymentIntent paymentIntent = stripeService.retrievePaymentIntent(paymentIntentId);
+        Map<String, String> metadata = paymentIntent.getMetadata();
+        if (metadata == null || metadata.get("orderId") == null || metadata.get("userId") == null) {
+            log.warn("Ignoring a payment that is not for an order [paymentIntentId={}]", paymentIntentId);
+            return true;
+        }
+        int orderId = Integer.parseInt(metadata.get("orderId"));
+        int buyerId = Integer.parseInt(metadata.get("userId"));
+
+        GetOrderByIdResponse response = fetchOrder(orderId, buyerId);
+        if (response == null || !response.getSuccess()) {
+            return false;
+        }
+        OrderDetail order = response.getOrder();
+        if (ServiceConstants.PAYMENT_STATUS_COMPLETED.equals(order.getPaymentStatus())
+                && paymentIntentId.equals(order.getStripePaymentIntentId())) {
+            return true;
+        }
+        if (!"succeeded".equals(paymentIntent.getStatus())
+                || !paymentIntentId.equals(order.getStripePaymentIntentId())
+                || !stripeService.matchesOrder(paymentIntent, order.getAmount(), orderId, buyerId)) {
+            // Retrying cannot fix this. The money may have to be refunded by hand
+            log.error("Stripe payment does not match its order [orderId={}, paymentIntentId={}]", orderId, paymentIntentId);
+            return true;
+        }
+        ConfirmPaymentResponse confirmed = recordPayment(orderId, buyerId, paymentIntentId);
+        return confirmed != null && confirmed.getSuccess();
     }
 
     private GetOrderByIdResponse fetchOrder(int orderId, int userId) {
