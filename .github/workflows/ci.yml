@@ -8,11 +8,13 @@
 #   5. detect-changes  - work out which components the change touches
 #   6. common-libs     - unit tests for the shared libraries
 #   7. backend         - compile + test only the affected maven modules
-#   8. frontend        - lint + build the SPA when it is affected
-#   9. ci-status       - single required check that aggregates the above
+#   8. stack           - run an auction on the real images, set up like production
+#   9. frontend        - lint, test and build the SPA when it is affected
+#  10. ci-status       - single required check that aggregates the above
 #
 # The stages do not wait for each other more than they have to, so a contributor
-# sees every problem in one run. Releases are separate: see frontend-release.yml.
+# sees every problem in one run. Releases are separate: see frontend-release.yml
+# and backend-release.yml.
 name: CI
 
 on:
@@ -123,8 +125,13 @@ jobs:
       - name: Check the scripts
         run: |
           set -euo pipefail
-          shellcheck --severity=warning .github/scripts/*.sh .github/hooks/*
-          .github/scripts/test-frontend-version.sh
+          shellcheck --severity=warning .github/scripts/*.sh .github/hooks/* backend/deploy/*.sh
+          .github/scripts/test-release-version.sh
+
+      - name: Test the alert rules
+        run: >-
+          docker run --rm -v "$PWD/monitoring/prometheus:/rules:ro" --workdir /rules
+          --entrypoint promtool prom/prometheus:v3.7.3 test rules alerts.test.yml
 
   # ---------------------------------------------------------------------------
   # 4. Secrets and vulnerable dependencies
@@ -170,6 +177,7 @@ jobs:
       frontend: ${{ steps.detect.outputs.frontend }}
       common_libs: ${{ steps.detect.outputs.common_libs }}
       modules: ${{ steps.detect.outputs.modules }}
+      stack: ${{ steps.detect.outputs.stack }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -287,6 +295,7 @@ jobs:
     # Throwaway credentials of the containers above; no real secret is used.
     env:
       JWT_SECRET: ci-secret-key-minimum-32-characters-long-value
+      GRPC_INTERNAL_TOKEN: ci-internal-token-minimum-32-characters-long
       MYSQL_URL: r2dbc:mysql://localhost:3306/mydb
       MYSQL_USER: root
       MYSQL_PASSWORD: root123
@@ -325,7 +334,8 @@ jobs:
         run: mvn -pl "$MODULE" -am -DskipTests clean install
 
       - name: Run the tests
-        run: mvn -pl "$MODULE" test -Dsurefire.timeout=600
+        # verify also checks the coverage of the bidding code in products
+        run: mvn -pl "$MODULE" verify -Dsurefire.timeout=600
 
       - name: Summarise test results
         if: always()
@@ -341,22 +351,39 @@ jobs:
           if-no-files-found: ignore
 
   # ---------------------------------------------------------------------------
-  # 8. Frontend: lint and build, with the same workflow that builds releases
+  # 8. The whole backend: real images, prod profile, one database account each
+  # ---------------------------------------------------------------------------
+  stack:
+    name: 8 · Full stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: detect-changes
+    if: needs.detect-changes.outputs.stack == 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the images and run an auction on them
+        run: backend/deploy/smoke-test.sh
+
+  # ---------------------------------------------------------------------------
+  # 9. Frontend: lint, test and build, with the same workflow that builds releases
   # ---------------------------------------------------------------------------
   frontend:
-    name: 8 · Frontend
+    name: 9 · Frontend
     needs: detect-changes
     if: needs.detect-changes.outputs.frontend == 'true'
     uses: ./.github/workflows/frontend-build.yml
 
   # ---------------------------------------------------------------------------
-  # 9. Aggregate result - the one required status check
+  # 10. Aggregate result - the one required status check
   # ---------------------------------------------------------------------------
   ci-status:
     name: CI status
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [commit-lint, up-to-date, pipeline-lint, security, detect-changes, common-libs, backend, frontend]
+    needs: [commit-lint, up-to-date, pipeline-lint, security, detect-changes, common-libs, backend, stack, frontend]
     if: always()
     permissions: {}
     steps:

@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
 #
-# Work out versions, validate tags and write release notes for the frontend.
-# Git tags are the only source of truth: frontend-v<major>.<minor>.<patch>,
+# Work out versions, validate tags and write release notes for a component:
+# `frontend` or `backend`, which is also the directory its commits touch.
+# Git tags are the only source of truth: <component>-v<major>.<minor>.<patch>,
 # with an optional -rc.<n> suffix for release candidates.
 #
 # Usage:
-#   frontend-version.sh next [auto|patch|minor|major] [--rc]
+#   release-version.sh <component> next [auto|patch|minor|major] [--rc]
 #       Print the next tag for HEAD. `auto` derives the bump from the
-#       Conventional Commits that touched frontend/ since the last stable tag.
-#   frontend-version.sh check <tag>
+#       Conventional Commits that touched <component>/ since the last stable tag.
+#   release-version.sh <component> check <tag>
 #       Fail unless the tag is well formed.
-#   frontend-version.sh notes <tag> [<rev>]
+#   release-version.sh <component> notes <tag> [<rev>]
 #       Print markdown release notes for <tag>, built from <rev> (default HEAD).
 #
 # Only the result goes to stdout; diagnostics go to stderr.
@@ -18,7 +19,10 @@
 
 set -euo pipefail
 
-PREFIX='frontend-v'
+usage() { sed -n '3,19p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+
+case ${1:-} in frontend|backend) COMPONENT=$1; shift ;; *) usage ;; esac
+PREFIX="${COMPONENT}-v"
 FIRST_VERSION='0.1.0'
 NUM='(0|[1-9][0-9]*)'
 STABLE_RE="^${PREFIX}${NUM}[.]${NUM}[.]${NUM}$"
@@ -28,7 +32,7 @@ cd "$(git rev-parse --show-toplevel)"
 
 die() {
   if [ "${GITHUB_ACTIONS:-}" = 'true' ]; then
-    echo "::error title=Frontend version::$*" >&2
+    echo "::error title=${COMPONENT} version::$*" >&2
   else
     echo "error: $*" >&2
   fi
@@ -42,11 +46,11 @@ latest_tag() {
     | awk -v re="$regex" -v skip="$exclude" '$0 ~ re && $0 != skip && !found { print; found = 1 }'
 }
 
-# auto -> patch | minor | major, from the commits that touched frontend/.
+# auto -> patch | minor | major, from the commits that touched the component.
 detect_bump() {
   local range=$1 subjects bodies
-  subjects=$(git log --no-merges --format=%s "$range" -- frontend)
-  bodies=$(git log --no-merges --format=%b "$range" -- frontend)
+  subjects=$(git log --no-merges --format=%s "$range" -- "$COMPONENT")
+  bodies=$(git log --no-merges --format=%b "$range" -- "$COMPONENT")
   if grep -qE '^[a-z]+(\([^)]*\))?!:' <<< "$subjects" \
      || grep -qE '^BREAKING[ -]CHANGE:' <<< "$bodies"; then
     echo major
@@ -78,8 +82,8 @@ cmd_next() {
     major=${major:-0}; minor=${minor:-0}; patch=${patch:-0}
 
     if [ "$bump" = auto ]; then
-      if git diff --quiet "$last" HEAD -- frontend; then
-        die "frontend/ has not changed since ${last}; pick patch, minor or major to release anyway"
+      if git diff --quiet "$last" HEAD -- "$COMPONENT"; then
+        die "${COMPONENT}/ has not changed since ${last}; pick patch, minor or major to release anyway"
       fi
       bump=$(detect_bump "${last}..HEAD")
       # Before 1.0.0 a breaking change only moves the minor version. Going to
@@ -110,14 +114,14 @@ cmd_next() {
 }
 
 cmd_check() {
-  local tag=${1:?usage: frontend-version.sh check <tag>}
+  local tag=${1:?usage: release-version.sh <component> check <tag>}
   [[ $tag =~ $TAG_RE ]] \
-    || die "'${tag}' is not a valid frontend tag, expected ${PREFIX}1.2.3 or ${PREFIX}1.2.3-rc.1"
+    || die "'${tag}' is not a valid ${COMPONENT} tag, expected ${PREFIX}1.2.3 or ${PREFIX}1.2.3-rc.1"
   echo "${tag} is well formed" >&2
 }
 
 cmd_notes() {
-  local tag=${1:?usage: frontend-version.sh notes <tag> [<rev>]} rev=${2:-HEAD}
+  local tag=${1:?usage: release-version.sh <component> notes <tag> [<rev>]} rev=${2:-HEAD}
   local previous range log
   # A stable release lists everything since the previous stable release; a
   # release candidate only lists what is new since the previous tag.
@@ -127,9 +131,9 @@ cmd_notes() {
     previous=$(latest_tag "$rev" "$TAG_RE" "$tag")
   fi
   range=${previous:+${previous}..}${rev}
-  log=$(git log --no-merges --format='%s (%h)' "$range" -- frontend)
+  log=$(git log --no-merges --format='%s (%h)' "$range" -- "$COMPONENT")
 
-  if [ -n "$previous" ]; then echo "Changes since \`${previous}\`:"; else echo 'First tagged frontend release.'; fi
+  if [ -n "$previous" ]; then echo "Changes since \`${previous}\`:"; else echo "First tagged ${COMPONENT} release."; fi
   echo
 
   section() {
@@ -150,5 +154,5 @@ case $command in
   next)  cmd_next "$@" ;;
   check) cmd_check "$@" ;;
   notes) cmd_notes "$@" ;;
-  *) sed -n '3,18p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+  *) usage ;;
 esac

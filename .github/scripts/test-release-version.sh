@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 #
-# Exercise frontend-version.sh against a throwaway repository.
-# Usage: .github/scripts/test-frontend-version.sh
+# Exercise release-version.sh against a throwaway repository.
+# Usage: .github/scripts/test-release-version.sh
 set -euo pipefail
 
-script="$(cd "$(dirname "$0")" && pwd)/frontend-version.sh"
+script="$(cd "$(dirname "$0")" && pwd)/release-version.sh"
 repo=$(mktemp -d)
 trap 'rm -rf "$repo"' EXIT
 cd "$repo"
@@ -26,8 +26,8 @@ commit() { # <dir> <message> [<body>]
   git commit -q -m "$2" ${3:+-m "$3"}
 }
 expect() { # <expected> <args...>
-  local want=$1 got; shift
-  got=$("$script" "$@" 2>/dev/null) || got='<error>'
+  local want=$1 got component=${COMPONENT:-frontend}; shift
+  got=$("$script" "$component" "$@" 2>/dev/null) || got='<error>'
   if [ "$got" = "$want" ]; then
     echo "ok   $* -> $got"
   else
@@ -72,13 +72,22 @@ for bad in v1.2.3 frontend-v1.2 frontend-v01.2.3 frontend-v1.2.3-beta 'frontend-
   expect '<error>' check "$bad"
 done
 
-notes=$("$script" notes frontend-v1.10.1)
+notes=$("$script" frontend notes frontend-v1.10.1)
 if grep -q 'since `frontend-v1.10.0`' <<< "$notes" && grep -q 'tweak again' <<< "$notes" \
    && ! grep -q 'show badge' <<< "$notes"; then
   echo 'ok   notes'
 else
   echo "FAIL notes:"; echo "$notes"; failures=$((failures + 1))
 fi
+
+# The backend has its own versions, whatever the frontend did
+COMPONENT=backend
+expect backend-v0.1.0 next
+git tag backend-v0.1.0
+expect '<error>' next
+expect '<error>' check frontend-v1.2.3
+COMPONENT=other
+expect '<error>' next
 
 [ "$failures" -eq 0 ] || { echo "${failures} failure(s)"; exit 1; }
 echo 'all passed'

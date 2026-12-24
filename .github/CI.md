@@ -6,11 +6,12 @@
 | [`pr-title.yml`](workflows/pr-title.yml) | pull request opened or edited | title follows the commit rules |
 | [`codeql.yml`](workflows/codeql.yml) | pull request, `main`, weekly | static security analysis |
 | [`frontend-release.yml`](workflows/frontend-release.yml) | manual run, or a pushed `frontend-v*` tag | tag and release the frontend |
-| [`frontend-build.yml`](workflows/frontend-build.yml) | called by `ci.yml` and `frontend-release.yml` | lint and build the SPA |
+| [`backend-release.yml`](workflows/backend-release.yml) | manual run, or a pushed `backend-v*` tag | tag the backend and publish its images |
+| [`frontend-build.yml`](workflows/frontend-build.yml) | called by `ci.yml` and `frontend-release.yml` | lint, test and build the SPA |
 
 Validation and release share one build, so a release is produced by the same
-steps that validated the change. To release the frontend, jump to
-[Frontend releases](#frontend-releases).
+steps that validated the change. To release, jump to
+[Frontend releases](#frontend-releases) or [Backend releases](#backend-releases).
 
 ## Validation pipeline
 
@@ -20,13 +21,14 @@ steps that validated the change. To release the frontend, jump to
 | - | ----- | -------- | ---- |
 | 1 | `commit-lint` | Do the commit messages follow the convention? | [`validate-commit-msg.sh`](scripts/validate-commit-msg.sh) |
 | 2 | `up-to-date` | Is the branch built on the latest base and conflict free? | [`check-up-to-date.sh`](scripts/check-up-to-date.sh) |
-| 3 | `pipeline-lint` | Are the workflows and scripts valid and safe? | actionlint, zizmor, shellcheck |
+| 3 | `pipeline-lint` | Are the workflows and scripts valid and safe? | actionlint, zizmor, shellcheck, promtool |
 | 4 | `security` | Any committed secret or vulnerable new dependency? | gitleaks, dependency review |
 | 5 | `detect-changes` | Which components does the change touch? | [`detect-changes.sh`](scripts/detect-changes.sh) |
 | 6 | `common-libs` | Do the shared libraries pass their unit tests? | maven |
 | 7 | `backend` | Does the affected backend code compile and do its tests pass? | maven |
-| 8 | `frontend` | Does the SPA lint and build? | npm |
-| 9 | `ci-status` | Aggregated result, the only required check. | - |
+| 8 | `stack` | Does an auction work on the real images, set up like production? | [`smoke-test.sh`](../backend/deploy/smoke-test.sh) |
+| 9 | `frontend` | Does the SPA lint, pass its tests and build? | npm, Vitest, Playwright |
+| 10 | `ci-status` | Aggregated result, the only required check. | - |
 
 Stages 1 to 5 start together, so one run shows every problem at once. The
 project scripts are plain bash and can be run locally, exactly as CI runs them.
@@ -116,18 +118,19 @@ that must be rebuilt, so a frontend-only change never waits for a backend build.
 
 | Changed path | Effect |
 | --- | --- |
-| `backend/<service>/**` | build and test that service only |
+| `backend/<service>/**` | build and test that service, run the full stack |
 | `backend/common_libs/**` | shared code — test the libraries and build **all** services |
 | `backend/pom.xml`, `backend/Dockerfile` | build and test **all** services |
 | `.github/workflows/**`, `.github/scripts/**` | full backend and frontend build, to validate the pipeline itself |
 | `frontend/**` | lint and build the SPA |
-| `docs/**`, `*.md`, `monitoring/**`, `docker-compose.yml` | no build |
+| `backend/deploy/**`, `monitoring/prometheus/**` | run the full stack |
+| `docs/**`, `*.md`, other `monitoring/**`, `docker-compose.yml` | no build |
 
 ```bash
 .github/scripts/detect-changes.sh origin/main HEAD
 ```
 
-## 4. Compile and test (stages 6 to 8)
+## 4. Compile and test (stages 6 to 9)
 
 The shared libraries under `backend/common_libs` are unit tested on their own,
 without any infrastructure:
@@ -144,7 +147,7 @@ The backend job runs once per affected module, in parallel:
 
 ```bash
 mvn -B -ntp -pl <module> -am -DskipTests clean install   # compile module + its dependencies
-mvn -B -ntp -pl <module> test                            # run its tests
+mvn -B -ntp -pl <module> verify                          # run its tests
 ```
 
 `@SpringBootTest` context tests need real infrastructure, so the job starts
@@ -157,8 +160,16 @@ locally with nothing but Docker. Surefire reports are uploaded
 as artifacts and summarised in the job summary. `-Dsurefire.timeout=600` caps a
 hung test at ten minutes instead of letting it burn the job timeout.
 
-The frontend job runs `npm ci --legacy-peer-deps`, `npm run lint` and
-`npm run build`. `--legacy-peer-deps` is required because `react-helmet-async`
+In `products`, `verify` also requires 80% line coverage of the bidding code; the
+classes are listed in [its pom](../backend/products/pom.xml).
+
+The full stack job catches what these tests cannot: a broken image, a setting
+missing in the `prod` profile, a database account without a right it needs. Run
+it locally with `backend/deploy/smoke-test.sh`.
+
+The frontend job runs `npm ci --legacy-peer-deps`, `npm run lint`, `npm test`,
+`npm run test:e2e` and `npm run build`. The browser tests answer the API calls
+themselves ([`e2e/api.js`](../frontend/e2e/api.js)), so they need no backend. `--legacy-peer-deps` is required because `react-helmet-async`
 still declares a React 18 peer range while the app is on React 19.
 
 `npm run lint` is a gate. The 35 errors that predate it are listed in
@@ -173,7 +184,7 @@ The rules live in [`rulesets/`](rulesets) and are applied to the repository:
 | Ruleset | Effect |
 | --- | --- |
 | [`main.json`](rulesets/main.json) | `main` changes only through a pull request with a green `CI status`, an approval from the [code owner](CODEOWNERS), resolved discussions and an up-to-date branch. No force push, no deletion |
-| [`frontend-tags.json`](rulesets/frontend-tags.json) | a published `frontend-v*` tag cannot be moved or deleted |
+| [`release-tags.json`](rulesets/release-tags.json) | a published `frontend-v*` or `backend-v*` tag cannot be moved or deleted |
 
 Only the account owner, the one repository admin, can bypass them. Everyone
 else, including collaborators with write access, cannot push to `main`.
@@ -235,7 +246,7 @@ The first release is `frontend-v0.1.0`. Moving to `1.0.0` is always explicit:
 
 ```bash
 git fetch origin --tags && git switch main && git pull
-tag=$(.github/scripts/frontend-version.sh next)
+tag=$(.github/scripts/release-version.sh frontend next)
 git tag -a "$tag" -m "Release $tag" && git push origin "$tag"
 ```
 
@@ -266,22 +277,46 @@ so never put a secret there.
 
 One build therefore targets one environment.
 
-### Protect the tags
-
-Add a tag ruleset for `frontend-v*` that blocks updates and deletions, so a
-published version cannot be moved to another commit.
-
 ### Changing the version rules
 
-The logic lives in [`frontend-version.sh`](scripts/frontend-version.sh). CI runs
+The logic lives in [`release-version.sh`](scripts/release-version.sh). CI runs
 its tests on every change:
 
 ```bash
-.github/scripts/test-frontend-version.sh
+.github/scripts/test-release-version.sh
 ```
+
+## Backend releases
+
+**Actions → Backend release → Run workflow**, on `main`, or
+`gh workflow run backend-release.yml` with the same options as the frontend. The
+version works the same way, with `backend-vX.Y.Z` tags and the commits that
+touched `backend/`. All five services get one version, because they share the
+gRPC contract and the database schema.
+
+```
+1 Version  ->  2 Full stack      ->  4 Tag and release
+           ->  3 Image (each)    ->
+```
+
+The images are pushed under their commit first. They only get the version, and the
+commit its tag, when the full stack works and no image has a critical vulnerability
+with a fix (Trivy). So there is no half-finished release.
+
+A release lists its images with their digests: `ghcr.io/<owner>/auction-<service>`,
+tagged `X.Y.Z`, and `latest` unless it is a release candidate. Every image carries
+an SBOM and a record of the commit and workflow that built it:
+
+```bash
+docker buildx imagetools inspect ghcr.io/nhannguyenus24/auction-gateway:X.Y.Z --format '{{json .Provenance}}'
+```
+
+New packages on ghcr.io are private. To let a server pull them without a login,
+make each one public once, in its package settings.
+
+How to run a release: [`backend/DEPLOYMENT.md`](../backend/DEPLOYMENT.md).
 
 ## Next steps
 
-The pipeline stops at a GitHub release: nothing is deployed yet. Static analysis,
-coverage gates, container images, backend tags and deployment are ordered in
-[`docs/IMPROVEMENT_PLAN.md`](../docs/IMPROVEMENT_PLAN.md).
+Nothing is deployed automatically yet, because there is no server to deploy to.
+What is left is in [`docs/IMPROVEMENT_PLAN.md`](../docs/IMPROVEMENT_PLAN.md).

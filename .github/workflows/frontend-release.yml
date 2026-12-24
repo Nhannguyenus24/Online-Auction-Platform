@@ -70,10 +70,10 @@ jobs:
             fi
             args=("$BUMP")
             if [ "$RC" = 'true' ]; then args+=(--rc); fi
-            tag=$(.github/scripts/frontend-version.sh next "${args[@]}")
+            tag=$(.github/scripts/release-version.sh frontend next "${args[@]}")
           else
             tag=$REF_NAME
-            .github/scripts/frontend-version.sh check "$tag"
+            .github/scripts/release-version.sh frontend check "$tag"
             if ! git merge-base --is-ancestor HEAD "origin/${DEFAULT_BRANCH}"; then
               echo "::error title=Frontend release::${tag} is not on ${DEFAULT_BRANCH}; only merged code can be released"
               exit 1
@@ -89,7 +89,7 @@ jobs:
           {
             echo "### ${tag}"
             echo
-            .github/scripts/frontend-version.sh notes "$tag"
+            .github/scripts/release-version.sh frontend notes "$tag"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Warn about missing configuration
@@ -164,9 +164,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          .github/scripts/frontend-version.sh notes "$TAG" "$SHA" > notes.md
+          .github/scripts/release-version.sh frontend notes "$TAG" "$SHA" > notes.md
           args=(--verify-tag --title "$TAG" --notes-file notes.md)
-          # Backend releases may come later; do not claim repo-wide "latest".
+          # The backend has releases too; do not claim repo-wide "latest".
           args+=(--latest=false)
           if [ "$PRERELEASE" = 'true' ]; then args+=(--prerelease); fi
           gh release create "$TAG" "${TAG}.tar.gz" "${TAG}.tar.gz.sha256" "${args[@]}"

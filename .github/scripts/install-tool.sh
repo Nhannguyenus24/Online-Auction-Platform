@@ -3,7 +3,7 @@
 # Download a release binary, verify its checksum and put it on the PATH.
 # To upgrade a tool, change its version and checksum here.
 #
-# Usage: install-tool.sh actionlint|zizmor|gitleaks
+# Usage: install-tool.sh actionlint|zizmor|gitleaks|trivy
 
 set -euo pipefail
 
@@ -17,6 +17,9 @@ case ${1:?usage: install-tool.sh <tool>} in
   gitleaks)
     url=https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
     sha256=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb ;;
+  trivy)
+    url=https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
+    sha256=c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6 ;;
   *) echo "unknown tool: $1" >&2; exit 2 ;;
 esac
 
