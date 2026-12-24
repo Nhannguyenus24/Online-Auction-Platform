@@ -45,7 +45,7 @@ permissions:
 env:
   JAVA_VERSION: '21'
   JAVA_DISTRIBUTION: temurin
-  MVN_FLAGS: '-B -ntp -Dstyle.color=always'
+  MAVEN_ARGS: '-B -ntp -Dstyle.color=always'
 
 jobs:
   # ---------------------------------------------------------------------------
@@ -213,7 +213,7 @@ jobs:
           cache: maven
 
       - name: Compile and test the shared libraries
-        run: mvn $MVN_FLAGS -f common_libs/pom.xml test -Dsurefire.timeout=600
+        run: mvn -f common_libs/pom.xml test -Dsurefire.timeout=600
 
       - name: Summarise test results
         if: always()
@@ -329,10 +329,10 @@ jobs:
           echo "Declared queue 'dev'"
 
       - name: Compile the module and its dependencies
-        run: mvn $MVN_FLAGS -pl "$MODULE" -am -DskipTests clean install
+        run: mvn -pl "$MODULE" -am -DskipTests clean install
 
       - name: Run the tests
-        run: mvn $MVN_FLAGS -pl "$MODULE" test -Dsurefire.timeout=600
+        run: mvn -pl "$MODULE" test -Dsurefire.timeout=600
 
       - name: Summarise test results
         if: always()
