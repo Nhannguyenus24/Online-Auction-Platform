@@ -51,17 +51,10 @@ public final class ServiceConstants {
     public static final String PAYMENT_STATUS_FAILED = "failed";
 
     // ============================================================================
-    // RABBIT MQ QUEUES
-    // ============================================================================
-    public static final String NOTIFICATION_QUEUE = "dev";
-
-    // ============================================================================
     // REDIS KEY PATTERNS
     // ============================================================================
     public static final String REDIS_KEY_OTP_PREFIX = "otp:";
     public static final String REDIS_KEY_FORGOT_PASSWORD_PREFIX = "forgot_password:";
-    public static final String REDIS_KEY_AUCTION_BIDS_PATTERN = "auction:%d:bids";
-    public static final String REDIS_KEY_BIDDER_PROFILE_PATTERN = "profile:%d:%d";
 
     // ============================================================================
     // TIMEOUTS AND DURATIONS
@@ -69,7 +62,6 @@ public final class ServiceConstants {
     public static final int PLACE_BID_TIMEOUT_SECONDS = 10;
     public static final int BUY_NOW_TIMEOUT_SECONDS = 15;
     public static final long OTP_EXPIRY_MINUTES = 10;
-    public static final long BIDDER_PROFILE_EXPIRY_SECONDS = 86400 * 15; // 15 days
 
     // ============================================================================
     // PAGINATION LIMITS
@@ -136,12 +128,16 @@ public final class ServiceConstants {
     public static final String ERROR_USER_NOT_FOUND = "User not found with id: %d";
     public static final String ERROR_ORDER_ALREADY_PAID = "This order has already been paid";
     public static final String ERROR_INVALID_BID_AMOUNT = "Invalid bid amount";
+    public static final String ERROR_BID_TOO_HIGH = "Bids above %s are not accepted";
+    public static final String ERROR_BID_NOT_RAISED = "You are already leading. Your new maximum must be higher than %s";
+    public static final String ERROR_BID_NEEDS_CONFIRMATION = "This bid is far above the current price. Please confirm the amount.";
+    public static final String ERROR_BID_KEY_REUSED = "This request id was already used for a different bid";
     public static final String ERROR_SELLER_CANNOT_BID = "You cannot bid on or buy your own product";
     public static final String ERROR_BIDDER_BANNED = "The seller has banned you from this auction";
     public static final String ERROR_PRODUCT_NOT_ACTIVE = "Product is not active";
     public static final String ERROR_AUCTION_NOT_STARTED = "Auction has not started yet";
     public static final String ERROR_AUCTION_HAS_ENDED = "Auction has ended";
-    public static final String ERROR_BID_TOO_LOW = "Max bid amount must be at least %.2f";
+    public static final String ERROR_BID_TOO_LOW = "Max bid amount must be at least %s";
     public static final String ERROR_USER_RATING_TOO_LOW = "User rating is too low to participate in this auction";
     public static final String ERROR_BUY_NOW_NOT_AVAILABLE = "Buy now is not available for this product";
     public static final String ERROR_BIDDER_ALREADY_BANNED = "Bidder is already banned from this product";

@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import com.auction.entities.database.User;
 import com.auction.entities.msg.EventType;
 import com.auction.entities.msg.RabbitMessage;
+import com.auction.rabbitmq.config.RabbitTopology;
 import com.auction.rabbitmq.services.ReactiveRabbitProducer;
 import com.auction.redis.service.ReactiveRedisService;
 import com.auction.utils.JwtUtils;
@@ -169,9 +170,7 @@ public class AuthService {
                 .payload(emailPayload)
                 .build();
 
-        log.debug("Sending OTP email to: {} via queue: {}", email, ServiceConstants.NOTIFICATION_QUEUE);
-
-        return rabbitProducer.sendToQueue(ServiceConstants.NOTIFICATION_QUEUE, message)
+        return rabbitProducer.publish(RabbitTopology.mailKey(message.getEventType()), message.getEventId(), message)
                 .doOnSuccess(v -> log.info("OTP email sent successfully to queue for userId={}, email={}", userId, email))
                 .doOnError(e -> log.error("Failed to send OTP email to queue for userId={}, email={}, error={}", userId, email, e.getMessage(), e))
                 .onErrorResume(e -> Mono.empty()); // Fire and forget
@@ -323,7 +322,7 @@ public class AuthService {
                     log.debug("Generated reset password OTP for userId: {}", user.getId());
 
                     return storeOTP(redisKey, otp)
-                            .then(rabbitProducer.sendToQueue(ServiceConstants.NOTIFICATION_QUEUE, message)
+                            .then(rabbitProducer.publish(RabbitTopology.mailKey(message.getEventType()), message.getEventId(), message)
                                     .doOnSuccess(v -> log.info("Reset password OTP sent to queue for userId={}, email={}", user.getId(), email))
                                     .doOnError(e -> log.error("Failed to send reset password OTP for userId={}, email={}, error={}", user.getId(), email, e.getMessage(), e))
                                     .onErrorResume(e -> Mono.empty()))

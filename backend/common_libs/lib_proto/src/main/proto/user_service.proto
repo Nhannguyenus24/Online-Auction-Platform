@@ -121,6 +121,7 @@ message Product {
   bool is_user_highest_bidder = 25; // True if current user is highest bidder
   double user_max_auto_bid = 26; // User's max auto-bid amount (0 if not set)
   repeated Question questions = 27; // Recent questions and answers (limit 10)
+  double next_min_bid = 28; // Lowest amount accepted from someone who is not leading
 }
 
 // ==================== 1. Get Product Details ====================
@@ -271,7 +272,9 @@ message GetProductBidsResponse {
 message PlaceBidRequest {
   int32 product_id = 1;
   int32 user_id = 2; // Authenticated user ID (from JWT)
-  double bid_amount = 3;
+  double bid_amount = 3; // Maximum, at most 2 decimals; exact as a double up to 13 integer digits
+  string idempotency_key = 4; // Sending the same key again returns the first bid instead of bidding again
+  bool confirmed = 5; // The user confirmed an unusually high amount
 }
 
 message PlaceBidResponse {
@@ -282,6 +285,7 @@ message PlaceBidResponse {
   double next_min_bid = 5; // Minimum amount for next bid
   int64 created_at = 6;
   bool is_highest_bidder = 7;
+  bool confirmation_required = 8; // Not placed: send it again with confirmed = true
 }
 
 

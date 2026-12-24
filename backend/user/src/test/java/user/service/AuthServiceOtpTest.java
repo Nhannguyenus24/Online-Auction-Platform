@@ -52,7 +52,7 @@ class AuthServiceOtpTest {
         lenient().when(redis.expire(anyString(), any())).thenReturn(Mono.just(true));
         lenient().when(redis.hIncrement(anyString(), anyString(), anyLong())).thenAnswer(i -> Mono.fromSupplier(
             () -> (Long) store.merge(i.getArgument(0), 1L, (a, b) -> (Long) a + (Long) b)));
-        lenient().when(rabbit.sendToQueue(anyString(), any())).thenReturn(Mono.empty());
+        lenient().when(rabbit.publish(anyString(), anyString(), any())).thenReturn(Mono.empty());
 
         User user = new User();
         user.setId(1);
@@ -123,7 +123,7 @@ class AuthServiceOtpTest {
         StepVerifier.create(service.register(EMAIL, "password1", "User", "", "")).expectNextCount(1).verifyComplete();
 
         ArgumentCaptor<RabbitMessage> sent = ArgumentCaptor.forClass(RabbitMessage.class);
-        verify(rabbit).sendToQueue(anyString(), sent.capture());
+        verify(rabbit).publish(anyString(), anyString(), sent.capture());
         // The consumer drops the message if any of these is missing
         for (String field : new String[] {"email", "userName", "otp", "expiryMinutes"}) {
             assertTrue(sent.getValue().getPayload().toString().contains(field), field);
