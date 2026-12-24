@@ -1,5 +1,7 @@
 package gateway.service;
 
+import java.util.Map;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -14,6 +16,12 @@ import jakarta.annotation.PostConstruct;
 
 @Service
 public class StripeService {
+    /**
+     * Every price on the platform is in VND. Stripe treats VND as a zero-decimal
+     * currency: the amount is sent in dong, not multiplied by 100.
+     */
+    public static final String CURRENCY = "vnd";
+
     private static final Logger log = LoggerFactory.getLogger(StripeService.class);
     
     @Value("${stripe.secret.key}")
@@ -26,44 +34,48 @@ public class StripeService {
             stripeSecretKey != null ? stripeSecretKey.length() : 0);
     }
     
+    static long toStripeAmount(double amount) {
+        return Math.round(amount);
+    }
+
     /**
-     * Create a Stripe PaymentIntent
-     * @param amount the amount in dollars (will be converted to cents)
-     * @param currency the currency code (default: usd)
-     * @param orderId the order ID for metadata
-     * @param userId the user ID for metadata
+     * Create a Stripe PaymentIntent for an order
+     * @param amount the order amount in VND
+     * @param orderId the order ID, stored in the metadata
+     * @param userId the buyer's ID, stored in the metadata
      * @return the created PaymentIntent
      * @throws StripeException if Stripe API call fails
      */
-    public PaymentIntent createPaymentIntent(double amount, String currency, Integer orderId, Integer userId) 
-            throws StripeException {
-        log.info("Creating Stripe payment intent - amount: {}, currency: {}, orderId: {}, userId: {}", 
-            amount, currency, orderId, userId);
-        
-        // Convert amount to cents (Stripe uses smallest currency unit)
-        long amountInCents = Math.round(amount * 100);
-        
-        PaymentIntentCreateParams.Builder paramsBuilder = PaymentIntentCreateParams.builder()
-            .setAmount(amountInCents)
-            .setCurrency(currency.toLowerCase())
+    public PaymentIntent createPaymentIntent(double amount, int orderId, int userId) throws StripeException {
+        PaymentIntentCreateParams params = PaymentIntentCreateParams.builder()
+            .setAmount(toStripeAmount(amount))
+            .setCurrency(CURRENCY)
             .setAutomaticPaymentMethods(
                 PaymentIntentCreateParams.AutomaticPaymentMethods.builder()
                     .setEnabled(true)
                     .build())
-            .putMetadata("userId", String.valueOf(userId));
-        
-        if (orderId != null) {
-            paramsBuilder.putMetadata("orderId", String.valueOf(orderId));
-        }
-        
-        PaymentIntent paymentIntent = PaymentIntent.create(paramsBuilder.build());
-        
-        log.info("Stripe payment intent created successfully - paymentIntentId: {}, amount: {} {}", 
-            paymentIntent.getId(), amount, currency);
-        
+            .putMetadata("userId", String.valueOf(userId))
+            .putMetadata("orderId", String.valueOf(orderId))
+            .build();
+
+        PaymentIntent paymentIntent = PaymentIntent.create(params);
+
+        log.info("Stripe payment intent created - paymentIntentId: {}, orderId: {}, userId: {}, amount: {} {}",
+            paymentIntent.getId(), orderId, userId, amount, CURRENCY);
+
         return paymentIntent;
     }
-    
+
+    /** Whether a PaymentIntent is for exactly this order: same buyer, amount and currency. */
+    public boolean matchesOrder(PaymentIntent intent, double amount, int orderId, int userId) {
+        Map<String, String> metadata = intent.getMetadata();
+        return metadata != null
+            && String.valueOf(orderId).equals(metadata.get("orderId"))
+            && String.valueOf(userId).equals(metadata.get("userId"))
+            && CURRENCY.equalsIgnoreCase(intent.getCurrency())
+            && Long.valueOf(toStripeAmount(amount)).equals(intent.getAmount());
+    }
+
     /**
      * Retrieve a Stripe PaymentIntent by ID
      * @param paymentIntentId the Stripe payment intent ID
