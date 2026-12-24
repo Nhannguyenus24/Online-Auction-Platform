@@ -3,7 +3,7 @@
 Mục tiêu: đặt giá đúng và công bằng trong mọi tình huống, bịt các lỗ hổng đang
 khai thác được, rồi mới nâng nền tảng lên mức enterprise.
 
-> **Trạng thái:** giai đoạn 0 đã làm xong trong code. Các bảng ở mục 2 mô tả tình
+> **Trạng thái:** giai đoạn 0 và 1 đã làm xong trong code. Các bảng ở mục 2 mô tả tình
 > trạng **trước** khi vá, tại commit `0dfb489`; phần còn lại xem mục 6.
 >
 > **Lưu ý:** repo này đang công khai. Chỉ push file này cùng lúc hoặc sau khi bản
@@ -308,6 +308,18 @@ Còn lại từ các mã trên: thu hồi token và xoay vòng refresh token (SE
 
 ### Giai đoạn 1: đặt giá đúng
 
+**Đã làm xong**, test ở mục 3.7 chạy trên MySQL và RabbitMQ thật trong CI. Những
+chỗ khác với thiết kế ở mục 3:
+
+- Thời gian lấy từ đồng hồ của service (`TimeUtils`), không phải `NOW(3)`, vì
+  `ends_at` đang lưu theo giờ Việt Nam. Các máy chạy `products` phải đồng bộ giờ.
+- Tiền là `BigDecimal` trong mọi phép tính, nhưng vẫn là `double` trên gRPC. Với
+  VND và trần 1 tỷ thì không mất chính xác.
+- Chuyển thẳng sang `proxy_bids`, không chạy song song hai cách tính như mục 3.8.
+  Dữ liệu cũ được nạp trong migration `V2`.
+- `PRICE_CHANGED` để lại cho giai đoạn 3, vì chưa có nơi nào nhận.
+- Chưa tự huỷ đơn khi người thắng không trả tiền: cần quyết định ở mục 7.
+
 | Việc | Mã | Cỡ |
 | --- | --- | --- |
 | Đưa Flyway vào, chốt schema gốc | OPS-4 | M |
@@ -338,7 +350,7 @@ service, tự động triển khai, kiểm thử tải và diễn tập sự c�
 | Câu hỏi | Đề xuất | Ảnh hưởng |
 | --- | --- | --- |
 | Loại tiền chính thức? | Đã áp dụng VND, đúng với giao diện hiện tại | PAY-3, cách lưu tiền |
-| Bid đầu tiên tối thiểu là giá khởi điểm hay giá khởi điểm cộng một bước như hiện nay? | Giá khởi điểm | Công thức ở mục 3.3 |
+| Bid đầu tiên tối thiểu là giá khởi điểm hay giá khởi điểm cộng một bước? | Đã áp dụng giá khởi điểm | Công thức ở mục 3.3 |
 | Hiện giá tối đa sau khi phiên kết thúc? | Không, chỉ hiện giá thắng | BID-4 |
 | Người thắng không trả tiền thì sao? | Huỷ đơn sau thời hạn, seller chọn mời người thứ hai hoặc đăng lại | Khi đó ràng buộc duy nhất trên `orders` phải tính theo đơn còn hiệu lực |
 | Bidder chưa có đánh giá được đặt giá không? | Được, trừ khi seller tắt | Hiện luôn cho phép |

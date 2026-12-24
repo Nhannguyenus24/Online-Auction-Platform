@@ -74,9 +74,9 @@ cd Online-Auction-Platform
 
 ### 2. Database Setup
 
-`docker compose up -d` creates the `mydb` database and loads
-[docs/mysqldb.sql](docs/mysqldb.sql) on its first start. The sample data is
-optional and **deletes existing rows**:
+`docker compose up -d` creates an empty `mydb` database. The products service
+creates and upgrades the tables when it starts, so start it first. The sample
+data is optional and **deletes existing rows**:
 
 ```bash
 docker exec -i mysql mysql -uroot -proot123 mydb < docs/sample_data.sql

@@ -66,7 +66,7 @@ bảng `conversations` của chat và đọc bảng `users`.
 | `user` | 9090 gRPC | Đăng ký, OTP, đăng nhập, phát JWT, hồ sơ, đánh giá, quản trị người dùng |
 | `products` | 9091 gRPC | Danh mục, sản phẩm, đấu giá, buy-now, kết thúc phiên, đơn hàng, watchlist, hỏi đáp |
 | `chat` | 8085 HTTP/WS | Hội thoại seller và bidder theo đơn hàng |
-| `notification` | không mở cổng | Đọc queue `dev`, gửi email theo template Thymeleaf |
+| `notification` | không mở cổng | Đọc queue `notification.mail`, gửi email theo template Thymeleaf |
 
 Thư viện dùng chung trong `backend/common_libs`:
 
@@ -83,8 +83,9 @@ Thư viện dùng chung trong `backend/common_libs`:
 
 ### 3.1 Đặt giá
 
-Số tiền bidder nhập là **giá tối đa**, không phải giá hiện hành. Hệ thống giữ
-giá tối đa của từng người trong Redis và tính ra giá hiện hành.
+Số tiền bidder nhập là **giá tối đa**, không phải giá hiện hành. MySQL giữ giá
+tối đa của từng người trong `proxy_bids`; `PriceCalculator` tính ra giá hiện hành.
+Đặt giá không cần Redis hay RabbitMQ.
 
 ```mermaid
 sequenceDiagram
@@ -92,35 +93,37 @@ sequenceDiagram
     participant G as gateway
     participant P as products
     participant M as MySQL
-    participant R as Redis
     participant Q as RabbitMQ
-    B->>G: POST /api/bidder/products/{id}/bids
-    G->>P: gRPC placeBid(productId, userId, max)
-    P->>M: SELECT ... FOR UPDATE
-    P->>P: Kiểm tra trạng thái, thời gian, giá tối thiểu, tư cách người đặt
-    P->>M: INSERT bids (amount = giá tối đa)
-    P->>R: ZADD auction:{id}:bids
-    P->>R: Đọc 2 giá tối đa cao nhất
-    P->>M: UPDATE current_price
-    P->>Q: Báo người bị vượt giá
-    P->>M: UPDATE ends_at nếu được gia hạn
+    B->>G: POST /api/bidder/products/{id}/bids + Idempotency-Key
+    G->>P: gRPC placeBid(productId, userId, max, key)
+    rect rgb(240, 240, 240)
+    Note over P,M: Một transaction
+    P->>M: SELECT ... FOR UPDATE (khoá phiên)
+    P->>M: Key đã dùng? Trả lại kết quả cũ
+    P->>P: Kiểm tra trạng thái, thời gian, giá, tư cách người đặt
+    P->>M: Ghi bids, proxy_bids, products, outbox_events
+    end
     P-->>G: Kết quả
+    P->>Q: OutboxRelay gửi event, mỗi giây một lượt
 ```
 
-Quy tắc hiện tại (`BidderService.placeBid`):
+Quy tắc (`AuctionService.placeBid`):
 
 | Quy tắc | Giá trị |
 | --- | --- |
-| Giá tối đa hợp lệ | `>= current_price + step_price`, kể cả bid đầu tiên |
+| Giá tối thiểu | Chưa ai đặt: giá khởi điểm. Đã có người: `current_price + step_price`. API trả sẵn trong `nextMinBid` |
+| Người đang dẫn đầu | Chỉ được **nâng** giá tối đa của mình, giá hiện hành không đổi |
+| Giá hiện hành | `min(max thứ hai + bước giá, max cao nhất)`, không bao giờ giảm khi có bid mới |
+| Hai giá tối đa bằng nhau | Người đặt trước thắng |
 | Người đặt | Không phải seller của sản phẩm, không bị seller cấm (áp dụng cả mua ngay) |
 | Uy tín | Có đánh giá thì phải đạt từ 80% tích cực; chưa có đánh giá thì được phép |
-| Chỉ một bidder | giá mới = giá hiện tại + bước giá |
-| Từ hai bidder | giá mới = `min(max thứ hai + bước giá, max cao nhất)` |
-| Hai giá tối đa bằng nhau | giá mới = giá tối đa đó |
+| Trần | `auction.max-bid-amount`, mặc định 1 tỷ |
+| Giá bất thường | Gấp hơn `auction.confirm-multiple` lần (mặc định 10) thì trả 409, client hỏi lại rồi gửi `confirmed: true` |
+| Gửi lại | Cùng `Idempotency-Key` (UUID) chỉ tính một lần; cùng key khác số tiền bị từ chối |
 | Gia hạn | Còn ít hơn `auto_extend_seconds` (mặc định 600) thì `ends_at = now + auto_extend_seconds` |
 
-Khoá dòng `products` giúp các bid trên cùng sản phẩm chạy tuần tự. Redis nằm
-ngoài transaction đó (`BID-2`).
+Seller cấm một bidder thì giá tối đa của người đó bị xoá, người dẫn đầu và giá
+được tính lại trong cùng transaction.
 
 Giá tối đa là bí mật: API và email chỉ cho người khác thấy nhiều nhất bằng giá
 hiện hành. `bidderId` chỉ trả cho chính chủ và seller, người khác nhận `0`.
@@ -128,14 +131,14 @@ hiện hành. `bidderId` chỉ trả cho chính chủ và seller, người khác
 ### 3.2 Kết thúc phiên
 
 `AuctionCloser` quét MySQL mỗi giây (`auction.close-interval-ms`) để tìm phiên
-`active` đã quá `ends_at`. Mỗi phiên được giành bằng một câu `UPDATE` có điều
-kiện nên chỉ đóng đúng một lần dù chạy nhiều bản `products`, và phiên vừa được
-gia hạn sẽ không bị đóng sớm. Phiên quá hạn trong lúc service tắt được đóng ngay
-khi bật lại.
+`active` đã quá `ends_at`. Mỗi phiên được khoá rồi kiểm tra lại, nên chỉ đóng
+đúng một lần dù chạy nhiều bản `products`, và phiên vừa được gia hạn sẽ không bị
+đóng sớm. Phiên quá hạn trong lúc service tắt được đóng ngay khi bật lại.
 
-Người thắng lấy từ bảng `bids`: giá tối đa cao nhất, bằng nhau thì ai đặt trước
-thắng, bỏ qua người bị cấm. Đổi trạng thái và tạo đơn nằm trong một transaction;
-hội thoại và email chạy sau khi commit.
+Người thắng là người có giá tối đa cao nhất trong `proxy_bids`. Đổi trạng thái,
+tạo đơn, tạo hội thoại và ghi email vào outbox nằm trong một transaction: lỗi
+giữa chừng thì không có gì được ghi, lượt quét sau làm lại. Mỗi sản phẩm chỉ có
+tối đa một đơn chưa huỷ (`uq_orders_live_product`).
 
 ### 3.3 Mua ngay
 
@@ -151,8 +154,10 @@ giá bằng `buy_now_price` và tạo đơn hàng trong cùng transaction.
    `payment_status = completed` khi thanh toán đã `succeeded`, đúng đơn, đúng
    người mua, đúng số tiền và loại tiền.
 
-Chưa có webhook: nếu người mua đóng trình duyệt trước bước 3 thì đơn chỉ được ghi
-nhận khi họ mở lại trang thanh toán (`PAY-1`, giai đoạn 1).
+Nếu người mua đóng trình duyệt trước bước 3, Stripe báo cho
+`POST /api/webhooks/stripe` (event `payment_intent.succeeded`). Endpoint kiểm tra
+chữ ký bằng `STRIPE_WEBHOOK_SECRET` rồi áp dụng cùng các điều kiện như trên. Chưa
+đặt biến này thì endpoint trả 503 và không ghi nhận gì.
 
 ### 3.5 Trạng thái
 
@@ -168,38 +173,50 @@ Seller hiện có thể chuyển đơn sang bất kỳ trạng thái nào, theo 
 
 ### MySQL
 
-Schema: [mysqldb.sql](mysqldb.sql), sơ đồ: [dtb-design.png](dtb-design.png).
-Chưa có công cụ migration. Riêng chat dùng `ddl-auto=update`, tức Hibernate tự
-sửa schema khi khởi động.
+Schema là các file Flyway trong
+[`products/src/main/resources/db/migration`](../backend/products/src/main/resources/db/migration),
+do `products` chạy khi khởi động. Muốn đổi schema thì thêm file `V<số>__<tên>.sql`,
+không sửa file đã có. Chat chỉ kiểm tra schema (`ddl-auto=validate`), nên
+`products` phải chạy trước. Sơ đồ [dtb-design.png](dtb-design.png) là bản ban đầu.
+
+Database cũ, tạo từ `mysqldb.sql`, được nhận là phiên bản 1 và nâng cấp tiếp.
+**Sao lưu trước khi nâng cấp.** `V3` sẽ dừng nếu một sản phẩm đang có hai đơn
+chưa huỷ; câu truy vấn để tìm nằm ngay trong file.
 
 | Nhóm | Bảng |
 | --- | --- |
 | Người dùng | `users`, `upgrade_requests`, `reviews` |
-| Đấu giá | `categories`, `products`, `product_images`, `bids`, `product_bans`, `watchlists`, `questions` |
+| Đấu giá | `categories`, `products`, `product_images`, `bids` (chỉ thêm), `proxy_bids`, `product_bans`, `watchlists`, `questions` |
 | Sau đấu giá | `orders`, `conversations`, `messages` |
-| Thông báo | `notifications` |
-
-`GET /api/bidder/banned-products` truy vấn bảng `banned_products`, bảng này không
-có trong schema (`product_bans` mới là bảng thật), nên endpoint này sẽ lỗi.
+| Thông báo | `notifications`, `outbox_events`, `processed_events` |
 
 ### Redis
 
 | Key | Kiểu | Nội dung | Hết hạn |
 | --- | --- | --- | --- |
-| `auction:{productId}:bids` | sorted set | userId, điểm là giá tối đa | không |
-| `profile:{userId}:{productId}` | hash | email, tên, giá đã đặt | 15 ngày |
 | `otp:{email}` | string | OTP xác minh email | 10 phút |
 | `forgot_password:{email}` | string | OTP đặt lại mật khẩu | 10 phút |
 | `<key OTP>:attempts` | hash | Số lần thử, tối đa 5 mỗi mã | 10 phút |
 | `<key OTP>:sends:{giờ}` | hash | Số lần yêu cầu gửi lại, tối đa 5 mỗi giờ | 1 giờ |
 
-`auction:*:bids` vẫn dùng để tính giá hiện hành, nên **không được xem Redis là
-cache có thể xoá** khi còn phiên đang chạy (`BID-2`).
+Chỉ `user` dùng Redis. Các key `auction:*` và `profile:*` của bản cũ không còn
+được đọc, có thể xoá.
 
 ### RabbitMQ
 
-Một queue `dev`, gửi thẳng không qua exchange, consumer auto-ack. Loại message
-nằm ở trường `eventType`, xem `EventType.java`.
+`lib_rabbitmq` tự khai báo khi khởi động (`RabbitTopology`):
+
+| Tên | Loại | Vai trò |
+| --- | --- | --- |
+| `auction.events` | topic exchange | Nơi nhận mọi event |
+| `notification.mail` | queue | Email cần gửi, routing key `mail.*` |
+| `notification.mail.dead` | queue | Message vẫn lỗi sau khi thử lại, chờ xử lý tay |
+
+`products` ghi event vào `outbox_events` cùng transaction với thay đổi, rồi
+`OutboxRelay` gửi và chờ broker xác nhận. Broker tắt thì event nằm lại trong bảng.
+`notification` ack thủ công và bỏ qua `event_id` đã có trong `processed_events`.
+Một email có thể bị gửi hai lần nếu service chết đúng lúc vừa gửi xong, nhưng
+không bị mất. Email OTP do `user` gửi thẳng vào exchange, không qua outbox.
 
 ### Thời gian
 
@@ -223,6 +240,7 @@ code, luôn dùng `TimeUtils`, không dùng `LocalDateTime.now()`.
 | `/api/bidder/**` | bidder, seller hoặc admin |
 | `/api/seller/**` | seller hoặc admin |
 | `/api/admin/**` | admin |
+| `POST /api/webhooks/stripe` | chữ ký của Stripe |
 | còn lại, gồm thanh toán và `/actuator/**` | đã đăng nhập |
 
 Service gRPC không tự xác thực mà tin `user_id` trong request. Chat không xác
@@ -240,7 +258,7 @@ Swagger của gateway: `http://localhost:8080/swagger-ui.html`, của chat:
 | Bidder | `GET /api/bidder/products/{id}`, `POST .../bids`, `POST .../buy-now`, `GET /api/bidder/{bids,orders,watchlist}` |
 | Seller | `POST /api/seller/listings`, `POST /api/seller/products/{id}/reject-bidder`, `PATCH /api/seller/orders/{id}/status` |
 | Admin | `/api/admin/{statistics,users,upgrade-requests,categories,products}` |
-| Thanh toán | `POST /api/create-payment-intent`, `POST /api/confirm-payment` |
+| Thanh toán | `POST /api/create-payment-intent`, `POST /api/confirm-payment`, `POST /api/webhooks/stripe` |
 | Chat | `/api/chat/**`, STOMP `/ws-chat`, gửi tới `/app/chat.send`, nhận từ `/topic/chat.{orderId}` |
 
 ## 7. Cấu hình
@@ -252,11 +270,13 @@ không tự đọc file `.env`, phải nạp vào môi trường của shell.
 | --- | --- |
 | `JWT_SECRET` | gateway, user, chat. **Bắt buộc**, tối thiểu 32 ký tự. Thiếu, quá ngắn hoặc dùng giá trị mẫu trong repo thì service không khởi động. Tạo bằng `openssl rand -hex 32` |
 | `MYSQL_URL`, `MYSQL_USER`, `MYSQL_PASSWORD` | user, products, notification |
-| `MYSQL_DATABASE` | notification |
+| `MYSQL_JDBC_URL` | products, để chạy Flyway. Phải trỏ cùng database với `MYSQL_URL` |
 | `CHAT_DB_HOST`, `CHAT_DB_PORT`, `CHAT_DB_USER`, `CHAT_DB_PASSWORD`, `CHAT_SERVICE_PORT` | chat |
-| `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | user, products |
+| `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | user |
 | `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USER`, `RABBITMQ_PASSWORD` | user, products, notification |
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` | notification |
+| `FRONTEND_URL` | notification, địa chỉ của link trong email |
+| `STRIPE_WEBHOOK_SECRET` | gateway. Thiếu thì webhook trả 503 |
 | `CLOUDINARY_*`, `STRIPE_SECRET_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | gateway |
 
 Frontend đọc các biến sau **lúc build** từ `frontend/.env`. Chúng nằm trong
@@ -274,27 +294,23 @@ bundle nên không được chứa bí mật:
 Cần JDK 21, Maven 3.8+, Node 22, Docker.
 
 ```bash
-# 1. Hạ tầng (schema được nạp tự động ở lần chạy đầu)
+# 1. Hạ tầng
 docker compose up -d
 
-# 2. Dữ liệu mẫu. Script XOÁ dữ liệu hiện có, chỉ dùng cho local.
-docker exec -i mysql mysql -uroot -proot123 mydb < docs/sample_data.sql
-
-# 3. Queue thông báo: không service nào tự tạo queue này
-curl -u admin:admin123 -X PUT -H 'content-type: application/json' \
-  -d '{"durable": true}' http://localhost:15672/api/queues/%2F/dev
-
-# 4. Backend
+# 2. Backend. Chạy products trước vì service này tạo schema
 cd backend && mvn clean install -DskipTests
 # mỗi lệnh một terminal, trong thư mục backend/, cùng một JWT_SECRET
 export JWT_SECRET=<kết quả của: openssl rand -hex 32>
-mvn -f user/pom.xml spring-boot:run
 mvn -f products/pom.xml spring-boot:run
+mvn -f user/pom.xml spring-boot:run
 mvn -f notification/pom.xml spring-boot:run
 mvn -f chat/pom.xml spring-boot:run
 mvn -f gateway/pom.xml spring-boot:run
 
-# 5. Frontend: http://localhost:5173
+# 3. Dữ liệu mẫu, sau khi products đã chạy. Script XOÁ dữ liệu hiện có, chỉ dùng cho local.
+docker exec -i mysql mysql -uroot -proot123 mydb < docs/sample_data.sql
+
+# 4. Frontend: http://localhost:5173
 cd frontend && npm ci --legacy-peer-deps && npm run dev
 ```
 
@@ -305,10 +321,10 @@ làm ứng dụng dừng ngay khi khởi động (`OPS-1`).
 
 | Tình huống | Cần làm |
 | --- | --- |
-| Khởi động lại `products` | Lịch kết thúc bị mất. Tìm phiên quá hạn: `SELECT id, ends_at FROM products WHERE status='active' AND ends_at < NOW();`. Các phiên này không tự kết thúc |
-| Chạy nhiều bản `products` | Chưa hỗ trợ, mỗi bản giữ lịch riêng và có thể kết thúc phiên sai giờ |
-| Mất dữ liệu Redis | Mất giá tối đa, phiên có thể kết thúc mà không có người thắng. Có thể dựng lại từ `bids`: bid **mới nhất** của mỗi bidder trên mỗi sản phẩm |
-| Email không gửi | Kiểm tra queue `dev` tại `http://localhost:15672`. Message lỗi không được giữ lại |
+| Khởi động lại `products` | An toàn, phiên quá hạn được đóng ngay khi bật lại |
+| Chạy nhiều bản `products` | Hỗ trợ: đóng phiên và gửi outbox đều dùng khoá trong MySQL |
+| Mất dữ liệu Redis | Chỉ mất OTP đang chờ và bộ đếm, người dùng yêu cầu mã mới |
+| Email không gửi | Xem `notification.mail` và `notification.mail.dead` tại `http://localhost:15672`. Event chưa gửi tới broker: `SELECT COUNT(*) FROM outbox_events WHERE published_at IS NULL;` |
 | Xem log | Grafana `http://localhost:3000`, xem [LOKI_GRAFANA_GUIDE.md](LOKI_GRAFANA_GUIDE.md) |
 
 CI và cách phát hành frontend: [`.github/CI.md`](../.github/CI.md).
@@ -321,5 +337,5 @@ CI và cách phát hành frontend: [`.github/CI.md`](../.github/CI.md).
 | [COMMIT_RULES.md](COMMIT_RULES.md), [TRUNK_BASED_COMMIT_GUIDELINES.md](TRUNK_BASED_COMMIT_GUIDELINES.md) | Quy ước commit, được CI kiểm tra |
 | [CODE_STANDARDS.md](../backend/CODE_STANDARDS.md), [API_GUIDELINES.md](../backend/API_GUIDELINES.md), [LOGGING_GUIDE.md](../backend/LOGGING_GUIDE.md) | Quy ước code backend |
 | [ARCHITECTURE.md](../backend/ARCHITECTURE.md) | Có chỗ lệch với code: Rating không phải service riêng, notification không mở cổng gRPC, chat chạy cổng 8085 |
-| [DEPLOYMENT.md](../backend/DEPLOYMENT.md) | Có chỗ lệch với code: chưa có thư mục `k8s/` và chưa dùng Flyway |
+| [DEPLOYMENT.md](../backend/DEPLOYMENT.md) | Có chỗ lệch với code: chưa có thư mục `k8s/` |
 | [CHECKLIST.md](CHECKLIST.md) | Yêu cầu ban đầu, đường dẫn API không khớp bản hiện tại |
