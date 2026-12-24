@@ -106,7 +106,6 @@ public class AuthController {
                         AuthResponseDto result = new AuthResponseDto();
                         result.setEmail(response.getEmail());
                         result.setUserId(response.getUserId());
-                        result.setOtp(response.getOtp());
                         result.setOtpExpiryMinutes((int) (AppConstants.TOKEN_OTP_EXPIRY / 60)); // Convert seconds to minutes
 
                         if (response.getSuccess()) {
@@ -496,7 +495,7 @@ public class AuthController {
                     .map(profileResponse -> {
                         if (!profileResponse.getUserId().isEmpty()) {
                             AuthResponseDto result = new AuthResponseDto();
-                            result.setProfile(buildProfileMapWithReviews(profileResponse));
+                            result.setProfile(buildPublicProfileMap(profileResponse));
 
                             log.info("Public profile retrieved successfully for user ID: {}", userId);
                             return ResponseBuilder.<AuthResponseDto>ok(profileResponse.getMessage(), result);
@@ -873,6 +872,21 @@ public class AuthController {
      */
     private Map<String, Object> buildProfileMapWithReviews(GetProfileResponse profileResponse) {
         Map<String, Object> profile = buildProfileMap(profileResponse);
+        profile.put("positiveReviews", profileResponse.getPositiveReviews());
+        profile.put("negativeReviews", profileResponse.getNegativeReviews());
+        return profile;
+    }
+
+    /**
+     * Builds the profile anyone can see. Contact details stay out: this endpoint
+     * needs no login.
+     */
+    static Map<String, Object> buildPublicProfileMap(GetProfileResponse profileResponse) {
+        Map<String, Object> profile = new HashMap<>();
+        profile.put("userId", profileResponse.getUserId());
+        profile.put("fullName", profileResponse.getFullName());
+        profile.put("role", profileResponse.getRole());
+        profile.put("createdAt", profileResponse.getCreatedAt());
         profile.put("positiveReviews", profileResponse.getPositiveReviews());
         profile.put("negativeReviews", profileResponse.getNegativeReviews());
         return profile;

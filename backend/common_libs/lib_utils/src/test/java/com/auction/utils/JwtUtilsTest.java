@@ -35,7 +35,7 @@ class JwtUtilsTest {
     @Test
     @DisplayName("the access token expiry follows the configured lifetime")
     void accessTokenCarriesTheConfiguredExpiry() {
-        JWTClaimsSet claims = jwtUtils.validateToken(jwtUtils.generateAccessToken(1, "a@b.co", "admin"));
+        JWTClaimsSet claims = jwtUtils.validateAccessToken(jwtUtils.generateAccessToken(1, "a@b.co", "admin"));
 
         long lifetimeMs = claims.getExpirationTime().getTime() - claims.getIssueTime().getTime();
         assertEquals(ACCESS_TTL_MS, lifetimeMs);
@@ -46,7 +46,7 @@ class JwtUtilsTest {
     void refreshTokenIdentifiesTheUser() {
         String token = jwtUtils.generateRefreshToken(7);
 
-        assertEquals("7", jwtUtils.validateToken(token).getSubject());
+        assertEquals(7, jwtUtils.getUserIdFromRefreshToken(token));
     }
 
     @Test
@@ -55,7 +55,7 @@ class JwtUtilsTest {
         JwtUtils other = new JwtUtils("another-secret-key-at-least-32-characters", ACCESS_TTL_MS, REFRESH_TTL_MS);
         String foreignToken = other.generateAccessToken(1, "a@b.co", "admin");
 
-        assertThrows(RuntimeException.class, () -> jwtUtils.validateToken(foreignToken));
+        assertThrows(RuntimeException.class, () -> jwtUtils.validateAccessToken(foreignToken));
         assertTrue(jwtUtils.isTokenExpired(foreignToken), "an unverifiable token must not look valid");
     }
 
@@ -65,13 +65,13 @@ class JwtUtilsTest {
         String token = jwtUtils.generateAccessToken(42, "user@example.com", "bidder");
         String tampered = token.substring(0, token.lastIndexOf('.') + 1) + "not-the-signature";
 
-        assertThrows(RuntimeException.class, () -> jwtUtils.validateToken(tampered));
+        assertThrows(RuntimeException.class, () -> jwtUtils.validateAccessToken(tampered));
     }
 
     @Test
     @DisplayName("garbage is rejected rather than parsed")
     void rejectsGarbage() {
-        assertThrows(RuntimeException.class, () -> jwtUtils.validateToken("not-a-jwt"));
+        assertThrows(RuntimeException.class, () -> jwtUtils.validateAccessToken("not-a-jwt"));
         assertTrue(jwtUtils.isTokenExpired("not-a-jwt"));
     }
 
@@ -81,7 +81,7 @@ class JwtUtilsTest {
         JwtUtils shortLived = new JwtUtils(SECRET, -1_000L, REFRESH_TTL_MS);
         String expired = shortLived.generateAccessToken(42, "user@example.com", "bidder");
 
-        assertThrows(RuntimeException.class, () -> shortLived.validateToken(expired));
+        assertThrows(RuntimeException.class, () -> shortLived.validateAccessToken(expired));
         assertTrue(shortLived.isTokenExpired(expired));
     }
 
@@ -89,5 +89,25 @@ class JwtUtilsTest {
     @DisplayName("access and refresh tokens are distinct")
     void accessAndRefreshTokensDiffer() {
         assertNotEquals(jwtUtils.generateAccessToken(1, "a@b.co", "admin"), jwtUtils.generateRefreshToken(1));
+    }
+
+    @Test
+    @DisplayName("a refresh token is not accepted as an access token, nor the other way round")
+    void tokenTypesAreNotInterchangeable() {
+        String access = jwtUtils.generateAccessToken(1, "a@b.co", "admin");
+        String refresh = jwtUtils.generateRefreshToken(1);
+        String emailVerification = jwtUtils.generateEmailVerificationToken(1);
+
+        assertThrows(RuntimeException.class, () -> jwtUtils.validateAccessToken(refresh));
+        assertThrows(RuntimeException.class, () -> jwtUtils.validateAccessToken(emailVerification));
+        assertThrows(RuntimeException.class, () -> jwtUtils.getUserIdFromRefreshToken(access));
+    }
+
+    @Test
+    @DisplayName("a missing, short or published secret is refused")
+    void refusesUnsafeSecrets() {
+        for (String secret : new String[] {null, "", "too-short", "your-jwt-secret-key-minimum-32-characters-long"}) {
+            assertThrows(IllegalArgumentException.class, () -> new JwtUtils(secret, ACCESS_TTL_MS, REFRESH_TTL_MS));
+        }
     }
 }
