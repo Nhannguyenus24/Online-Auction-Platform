@@ -74,6 +74,7 @@ function ProductDetailPage() {
   const [selectedImage, setSelectedImage] = useState(0);
   const [isWatchlisted, setIsWatchlisted] = useState(false);
   const [bidAmount, setBidAmount] = useState("");
+  const bidRequest = useRef({});
   const [question, setQuestion] = useState("");
   const [openBidDialog, setOpenBidDialog] = useState(false);
   const [openBuyNowDialog, setOpenBuyNowDialog] = useState(false);
@@ -132,6 +133,8 @@ function ProductDetailPage() {
             buyNowPrice: apiProduct.buyNowPrice,
             startingPrice: apiProduct.startingPrice || 0,
             bidIncrement: apiProduct.stepPrice || 0,
+            nextMinBid: apiProduct.nextMinBid || (apiProduct.currentPrice || 0) + (apiProduct.stepPrice || 0),
+            isLeading: Boolean(apiProduct.isUserHighestBidder),
             sellerId: apiProduct.sellerId,
             seller: {
               id: apiProduct.sellerId,
@@ -484,7 +487,7 @@ function ProductDetailPage() {
     setOpenBidDialog(true);
   };
 
-  const handleConfirmBid = async () => {
+  const handleConfirmBid = async (confirmed = false) => {
     if (!productId || !bidAmount) return;
 
     const amount = Number(bidAmount);
@@ -493,8 +496,16 @@ function ProductDetailPage() {
       return;
     }
 
+    // One id per amount, kept for retries: the server recognises a bid it already has
+    if (bidRequest.current.amount !== amount) {
+      bidRequest.current = { amount, id: crypto.randomUUID() };
+    }
+
     try {
-      const response = await productApi.placeBid(productId, amount);
+      const response = await productApi.placeBid(productId, amount, {
+        requestId: bidRequest.current.id,
+        confirmed,
+      });
       if (response.success) {
         // Refresh product and bid history
         const productResponse = await productApi.getProductById(productId);
@@ -504,6 +515,8 @@ function ProductDetailPage() {
             ...prev,
             currentPrice: apiProduct.currentPrice || prev.currentPrice,
             bidCount: apiProduct.bidsCount || prev.bidCount,
+            nextMinBid: apiProduct.nextMinBid || prev.nextMinBid,
+            isLeading: Boolean(apiProduct.isUserHighestBidder),
           }));
         }
 
@@ -513,11 +526,23 @@ function ProductDetailPage() {
             setMyBidHistory((bidResponse.bids || []).filter((bid) => bid.isCurrentUser));
           }
 
+        bidRequest.current = {};
         setOpenBidDialog(false);
         setBidAmount('');
-        enqueueSnackbar(response.message || 'Bid placed successfully!', { variant: 'success' });
+        enqueueSnackbar(
+          response.isHighestBidder
+            ? 'You are the highest bidder!'
+            : 'Your bid was placed, but someone else has a higher maximum.',
+          { variant: response.isHighestBidder ? 'success' : 'warning' }
+        );
       }
     } catch (err) {
+      if (err.response?.status === 409 && !confirmed) {
+        if (window.confirm(`${formatPrice(amount)} is far above the current price. Bid this amount?`)) {
+          await handleConfirmBid(true);
+        }
+        return;
+      }
       console.error('Error placing bid:', err);
       enqueueSnackbar(err.response?.data?.message || err.message || 'Failed to place bid', { variant: 'error' });
     }
@@ -756,9 +781,9 @@ function ProductDetailPage() {
   // Calculate suggested bids
   const suggestedBids = product
     ? [
-        (product.currentPrice || 0) + (product.bidIncrement || product.stepPrice || 0),
-        (product.currentPrice || 0) + (product.bidIncrement || product.stepPrice || 0) * 2,
-        (product.currentPrice || 0) + (product.bidIncrement || product.stepPrice || 0) * 3,
+        product.nextMinBid,
+        product.nextMinBid + product.bidIncrement,
+        product.nextMinBid + product.bidIncrement * 2,
       ]
     : [];
 
@@ -1747,7 +1772,7 @@ function ProductDetailPage() {
                   <br />
                   Minimum bid:{' '}
                   <strong>
-                    {formatPrice(Math.min(product.currentPrice + product.bidIncrement, product.buyNowPrice || Infinity))}
+                    {formatPrice(Math.min(product.nextMinBid, product.buyNowPrice || Infinity))}
                   </strong>
                   {product.buyNowPrice && (
                     <>
@@ -1769,21 +1794,26 @@ function ProductDetailPage() {
                   }
                   error={
                     bidAmount &&
-                    (Number(bidAmount) < product.currentPrice + product.bidIncrement ||
+                    (Number(bidAmount) < product.nextMinBid ||
                       (product.buyNowPrice && Number(bidAmount) > product.buyNowPrice))
                   }
                   InputProps={{
                     startAdornment: <Typography sx={{ mr: 1 }}>₫</Typography>,
                   }}
                 />
+                {product.isLeading && (
+                  <Alert severity="success">
+                    You are already leading. A new bid only raises your maximum, not the current price.
+                  </Alert>
+                )}
                 {bidAmount && Number(bidAmount) > product.buyNowPrice && product.buyNowPrice && (
                   <Alert severity="error">
                     Bid amount cannot exceed Buy Now price ({formatPrice(product.buyNowPrice)}). Please use Buy Now button instead.
                   </Alert>
                 )}
-                {bidAmount && Number(bidAmount) < product.currentPrice + product.bidIncrement && (
+                {bidAmount && Number(bidAmount) < product.nextMinBid && (
                   <Alert severity="error">
-                    Bid amount must be at least {formatPrice(product.currentPrice + product.bidIncrement)}
+                    Bid amount must be at least {formatPrice(product.nextMinBid)}
                   </Alert>
                 )}
                 <Box>
@@ -1811,10 +1841,10 @@ function ProductDetailPage() {
               <Button onClick={() => setOpenBidDialog(false)}>Cancel</Button>
               <Button
                 variant="contained"
-                onClick={handleConfirmBid}
+                onClick={() => handleConfirmBid()}
                 disabled={
                   !bidAmount ||
-                  Number(bidAmount) < product.currentPrice + product.bidIncrement ||
+                  Number(bidAmount) < product.nextMinBid ||
                   (product.buyNowPrice && Number(bidAmount) > product.buyNowPrice)
                 }
               >

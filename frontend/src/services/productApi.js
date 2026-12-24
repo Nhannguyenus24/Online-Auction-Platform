@@ -346,9 +346,14 @@ export const productApi = {
    * @param {number} amount - Bid amount
    * @returns {Promise} - { success, message, bidId, currentPrice, nextMinBid, isHighestBidder, createdAt }
    */
-  placeBid: (productId, amount) => {
+  // Pass the same requestId when sending a bid again, so it can never count twice
+  placeBid: (productId, amount, { requestId, confirmed = false }) => {
     return axiosInstance
-      .post(`/api/bidder/products/${productId}/bids`, { bidAmount: amount })
+      .post(
+        `/api/bidder/products/${productId}/bids`,
+        { bidAmount: amount, confirmed },
+        { headers: { 'Idempotency-Key': requestId } }
+      )
       .then((response) => {
         if (response.data.success) {
           return {
