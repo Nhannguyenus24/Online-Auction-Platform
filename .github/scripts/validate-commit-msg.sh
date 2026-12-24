@@ -189,7 +189,7 @@ main() {
   local mode='' value='' message=''
 
   case ${1:-} in
-    --file)    mode=file;    value=${2:?--file needs a path} ;;
+    --file)    mode="file";    value=${2:?--file needs a path} ;;
     --message) mode=message; value=${2:?--message needs a string} ;;
     --rev)     mode=rev;     value=${2:?--rev needs a revision} ;;
     --range)   mode=range;   value=${2:?--range needs a revision range} ;;

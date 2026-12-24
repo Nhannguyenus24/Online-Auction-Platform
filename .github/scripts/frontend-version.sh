@@ -118,7 +118,7 @@ cmd_check() {
 
 cmd_notes() {
   local tag=${1:?usage: frontend-version.sh notes <tag> [<rev>]} rev=${2:-HEAD}
-  local previous range log section
+  local previous range log
   # A stable release lists everything since the previous stable release; a
   # release candidate only lists what is new since the previous tag.
   if [[ $tag =~ $STABLE_RE ]]; then
