@@ -1,0 +1,170 @@
+# Tag and release the frontend, independently from the backend services.
+#
+# Two ways in, one pipeline:
+#   - Run workflow (from main): works out the next version, builds, then tags.
+#   - git push origin frontend-v1.2.3: validates and releases an existing tag.
+#
+# On a manual run the tag is only created after the build succeeded, so a
+# broken build never leaves a tag behind. See .github/CI.md.
+name: Frontend release
+
+on:
+  push:
+    tags:
+      - 'frontend-v*'
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump (auto reads the commits that touched frontend/)
+        type: choice
+        options: [auto, patch, minor, major]
+        default: auto
+      release-candidate:
+        description: Tag a release candidate (-rc.N) instead of a stable version
+        type: boolean
+        default: false
+      dry-run:
+        description: Build and preview the version without tagging
+        type: boolean
+        default: false
+
+# One release at a time, never interrupted halfway.
+concurrency:
+  group: frontend-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: 1 · Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+      sha: ${{ steps.version.outputs.sha }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Work out the version
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REF_NAME: ${{ github.ref_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          BUMP: ${{ inputs.bump }}
+          RC: ${{ inputs.release-candidate }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = 'workflow_dispatch' ]; then
+            if [ "$REF" != "refs/heads/${DEFAULT_BRANCH}" ]; then
+              echo "::error title=Frontend release::Run this workflow from ${DEFAULT_BRANCH}, not ${REF_NAME}"
+              exit 1
+            fi
+            args=("$BUMP")
+            if [ "$RC" = 'true' ]; then args+=(--rc); fi
+            tag=$(.github/scripts/frontend-version.sh next "${args[@]}")
+          else
+            tag=$REF_NAME
+            .github/scripts/frontend-version.sh check "$tag"
+            if ! git merge-base --is-ancestor HEAD "origin/${DEFAULT_BRANCH}"; then
+              echo "::error title=Frontend release::${tag} is not on ${DEFAULT_BRANCH}; only merged code can be released"
+              exit 1
+            fi
+          fi
+          case $tag in *-rc.*) prerelease=true ;; *) prerelease=false ;; esac
+          {
+            echo "tag=${tag}"
+            echo "version=${tag#frontend-v}"
+            echo "sha=$(git rev-parse HEAD)"
+            echo "prerelease=${prerelease}"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### ${tag}"
+            echo
+            .github/scripts/frontend-version.sh notes "$tag"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Warn about missing configuration
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_CHAT_API_URL: ${{ vars.VITE_CHAT_API_URL }}
+          VITE_CHAT_WS_URL: ${{ vars.VITE_CHAT_WS_URL }}
+        run: |
+          for name in VITE_API_URL VITE_CHAT_API_URL VITE_CHAT_WS_URL; do
+            if [ -z "${!name}" ]; then
+              echo "::warning title=Frontend release::Repository variable ${name} is not set, the bundle will call localhost"
+            fi
+          done
+
+  build:
+    name: 2 · Build
+    needs: plan
+    uses: ./.github/workflows/frontend-build.yml
+    with:
+      ref: ${{ needs.plan.outputs.sha }}
+      version: ${{ needs.plan.outputs.version }}
+      artifact-name: frontend-dist
+
+  release:
+    name: 3 · Tag and release
+    needs: [plan, build]
+    if: ${{ !inputs.dry-run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+      SHA: ${{ needs.plan.outputs.sha }}
+      PRERELEASE: ${{ needs.plan.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.plan.outputs.sha }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: dist
+
+      - name: Package
+        run: |
+          set -euo pipefail
+          tar -czf "${TAG}.tar.gz" -C dist .
+          sha256sum "${TAG}.tar.gz" > "${TAG}.tar.gz.sha256"
+
+      - name: Create the tag
+        # A tag pushed with GITHUB_TOKEN does not start another workflow run,
+        # which is why the release happens here and not in a second run.
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          set -euo pipefail
+          if existing=$(git rev-parse --quiet --verify "refs/tags/${TAG}^{commit}"); then
+            # Re-running a run that failed after this step is fine.
+            [ "$existing" = "$SHA" ] || { echo "::error::${TAG} already points at ${existing}"; exit 1; }
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git tag -a "$TAG" -m "Release ${TAG}" "$SHA"
+          git push origin "refs/tags/${TAG}"
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          .github/scripts/frontend-version.sh notes "$TAG" "$SHA" > notes.md
+          args=(--verify-tag --title "$TAG" --notes-file notes.md)
+          # Backend releases may come later; do not claim repo-wide "latest".
+          args+=(--latest=false)
+          if [ "$PRERELEASE" = 'true' ]; then args+=(--prerelease); fi
+          gh release create "$TAG" "${TAG}.tar.gz" "${TAG}.tar.gz.sha256" "${args[@]}"
