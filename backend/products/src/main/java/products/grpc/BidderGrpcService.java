@@ -1,11 +1,14 @@
 package products.grpc;
 
+import java.math.BigDecimal;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.grpc.server.service.GrpcService;
 
 import com.auction.proto.user.*;
 
+import products.service.AuctionService;
 import products.service.BidderService;
 import reactor.core.publisher.Mono;
 
@@ -17,9 +20,16 @@ import reactor.core.publisher.Mono;
 public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBase {
     private static final Logger log = LoggerFactory.getLogger(BidderGrpcService.class);
     private final BidderService bidderService;
+    private final AuctionService auctionService;
 
-    public BidderGrpcService(BidderService bidderService) {
+    public BidderGrpcService(BidderService bidderService, AuctionService auctionService) {
         this.bidderService = bidderService;
+        this.auctionService = auctionService;
+    }
+
+    /** Exact for every amount the auction accepts; null for NaN and infinity, which it refuses. */
+    private static BigDecimal toMoney(double amount) {
+        return Double.isFinite(amount) ? BigDecimal.valueOf(amount) : null;
     }
 
     @Override
@@ -207,13 +217,14 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
     public Mono<PlaceBidResponse> placeBid(Mono<PlaceBidRequest> request) {
         return request.doOnNext(req -> log.debug("place bid request"))
                 .flatMap(req ->
-                    bidderService.placeBid(req.getProductId(), req.getUserId(), req.getBidAmount())
+                    auctionService.placeBid(new AuctionService.BidRequest(req.getProductId(), req.getUserId(),
+                            toMoney(req.getBidAmount()), req.getIdempotencyKey(), req.getConfirmed()))
                         .map(result -> PlaceBidResponse.newBuilder()
                             .setSuccess(true)
                             .setMessage("Bid placed successfully")
                             .setBidId(result.bidId())
-                            .setCurrentPrice(result.currentPrice())
-                            .setNextMinBid(result.nextMinBid())
+                            .setCurrentPrice(result.currentPrice().doubleValue())
+                            .setNextMinBid(result.nextMinBid().doubleValue())
                             .setCreatedAt(result.createdAt())
                             .setIsHighestBidder(result.isHighestBidder())
                             .build())
@@ -223,6 +234,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             return Mono.just(PlaceBidResponse.newBuilder()
                                 .setSuccess(false)
                                 .setMessage("Failed to place bid: " + e.getMessage())
+                                .setConfirmationRequired(e instanceof AuctionService.ConfirmationRequiredException)
                                 .build());
                         })
                 );
@@ -329,12 +341,12 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
     public Mono<BuyNowProductResponse> buyNowProduct(Mono<BuyNowProductRequest> request) {
         return request.doOnNext(req -> log.debug("Buy now product request"))
             .flatMap(req ->
-                bidderService.buyNowProduct(req.getProductId(), req.getUserId())
+                auctionService.buyNow(req.getProductId(), req.getUserId())
                     .map(result -> BuyNowProductResponse.newBuilder()
                         .setSuccess(true)
                         .setMessage("Product purchased successfully via Buy Now")
                         .setOrderId(result.orderId())
-                        .setPrice(result.price())
+                        .setPrice(result.price().doubleValue())
                         .setCreatedAt(result.createdAt())
                         .build())
                     .doOnNext(resp -> log.debug("Buy now product response"))
