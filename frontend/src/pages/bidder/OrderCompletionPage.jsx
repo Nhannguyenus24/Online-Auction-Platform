@@ -490,8 +490,6 @@ const BidderOrderCompletionPage = () => {
                               <Elements stripe={stripePromise}>
                                 <StripePaymentForm
                                   orderId={orderId}
-                                  amount={order.totalAmount}
-                                  currency="usd"
                                   onSuccess={handleStripePaymentSuccess}
                                   onError={handleStripePaymentError}
                                 />

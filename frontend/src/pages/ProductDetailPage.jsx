@@ -53,6 +53,7 @@ import { useAuth } from '../hooks/useAuth';
 import RichTextEditor from '../components/RichTextEditor';
 import Page from '../components/Page';
 import { formatPrice } from '../utils/formatNumber';
+import { sanitizeHtml } from '../utils/sanitizeHtml';
 import { normalizeTimestamp, fVNDateTime } from '../utils/formatTime';
 import { productApi } from '../services/productApi';
 import { watchlistApi } from '../services/watchlistApi';
@@ -207,8 +208,9 @@ function ProductDetailPage() {
         try {
           const bidResponse = await productApi.getTopBidders(productId, 5);
           if (bidResponse.success) {
-            const mappedBids = (bidResponse.topBidders || []).map((bidder) => ({
-              id: bidder.bidderId,
+            const mappedBids = (bidResponse.topBidders || []).map((bidder, index) => ({
+              // Other bidders' ids are hidden (0) unless you are the seller
+              id: bidder.bidderId || `rank-${index}`,
               bidder: bidder.bidderName || "Anonymous",
               bidderId: bidder.bidderId,
               amount: bidder.bidAmount,
@@ -319,8 +321,9 @@ function ProductDetailPage() {
       try {
           const bidResponse = await productApi.getTopBidders(productId, 5);
           if (bidResponse.success) {
-            const mappedBids = (bidResponse.topBidders || []).map((bidder) => ({
-              id: bidder.bidderId,
+            const mappedBids = (bidResponse.topBidders || []).map((bidder, index) => ({
+              // Other bidders' ids are hidden (0) unless you are the seller
+              id: bidder.bidderId || `rank-${index}`,
               bidder: bidder.bidderName || "Anonymous",
               bidderId: bidder.bidderId,
               amount: bidder.bidAmount,
@@ -507,14 +510,7 @@ function ProductDetailPage() {
         // Refresh bid history
           const bidResponse = await productApi.getProductBids(productId, 1, 20);
           if (bidResponse.success) {
-            const mappedBids = (bidResponse.bids || []).map((bidder) => ({
-              id: bidder.bidderId,
-              bidder: bidder.bidderName || "Anonymous",
-              bidderId: bidder.bidderId,
-              amount: bidder.bidAmount,
-              time: normalizeTimestamp(bidder.bidTime),
-            }));
-            setMyBidHistory(mappedBids);
+            setMyBidHistory((bidResponse.bids || []).filter((bid) => bid.isCurrentUser));
           }
 
         setOpenBidDialog(false);
@@ -1200,7 +1196,7 @@ function ProductDetailPage() {
                   "& ul, & ol": { mb: 1.5, pl: 3 },
                   "& hr": { my: 3 },
                 }}
-                dangerouslySetInnerHTML={{ __html: productDescription }}
+                dangerouslySetInnerHTML={{ __html: sanitizeHtml(productDescription) }}
               />
 
               {isSeller && (

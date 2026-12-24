@@ -17,6 +17,7 @@ import {
   Link,
   Image as ImageIcon,
 } from '@mui/icons-material';
+import { sanitizeHtml } from '../utils/sanitizeHtml';
 
 const RichTextEditor = ({ value, onChange, onBlur, error, helperText, placeholder, minHeight = 200, disabled = false }) => {
   const editorRef = useRef(null);
@@ -26,7 +27,7 @@ const RichTextEditor = ({ value, onChange, onBlur, error, helperText, placeholde
   // Set initial value on mount
   useEffect(() => {
     if (editorRef.current && !editorRef.current.innerHTML && value) {
-      editorRef.current.innerHTML = value;
+      editorRef.current.innerHTML = sanitizeHtml(value);
       lastValueRef.current = value;
     }
   }, []);
@@ -34,7 +35,7 @@ const RichTextEditor = ({ value, onChange, onBlur, error, helperText, placeholde
   // Update content only when value changes externally (not from user input)
   useEffect(() => {
     if (editorRef.current && value !== lastValueRef.current && !isFocused) {
-      editorRef.current.innerHTML = value || '';
+      editorRef.current.innerHTML = sanitizeHtml(value);
       lastValueRef.current = value || '';
     }
   }, [value, isFocused]);

@@ -199,20 +199,13 @@ export const orderApi = {
   /**
    * Create Stripe payment intent
    * Requires authentication
-   * @param {number|string|null} orderId - Order ID (optional, if provided will fetch order amount)
-   * @param {number|null} amount - Amount in dollars (required if orderId not provided)
-   * @param {string} currency - Currency code (default: 'usd')
+   * The server takes the amount and currency from the order.
+   * @param {number|string} orderId - Order ID
    * @param {string|null} shippingAddress - Shipping address (optional)
    * @returns {Promise} - { success, clientSecret, paymentIntentId, orderId, amount, currency }
    */
-  createPaymentIntent: (orderId = null, amount = null, currency = 'usd', shippingAddress = null) => {
-    const requestBody = { currency };
-    if (orderId !== null && orderId !== undefined) {
-      requestBody.orderId = orderId;
-    }
-    if (amount !== null && amount !== undefined) {
-      requestBody.amount = amount;
-    }
+  createPaymentIntent: (orderId, shippingAddress = null) => {
+    const requestBody = { orderId };
     if (shippingAddress !== null && shippingAddress !== undefined && shippingAddress.trim() !== '') {
       requestBody.shippingAddress = shippingAddress;
     }

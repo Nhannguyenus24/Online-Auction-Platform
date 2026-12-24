@@ -16,20 +16,19 @@ import { formatPrice } from '../utils/formatNumber';
  * Handles Stripe payment processing with card input
  * 
  * @param {Object} props
- * @param {number|string|null} props.orderId - Order ID (optional)
- * @param {number|null} props.amount - Amount in dollars (required if orderId not provided)
- * @param {string} props.currency - Currency code (default: 'usd')
+ * @param {number|string|null} props.orderId - Order to pay. The server decides the amount.
  * @param {string|null} props.shippingAddress - Shipping address (optional)
  * @param {Function} props.onSuccess - Callback when payment succeeds
  * @param {Function} props.onError - Callback when payment fails
  */
-const StripePaymentForm = ({ orderId = null, amount = null, currency = 'usd', shippingAddress = null, onSuccess, onError }) => {
+const StripePaymentForm = ({ orderId = null, shippingAddress = null, onSuccess, onError }) => {
   const { enqueueSnackbar } = useSnackbar();
   const stripe = useStripe();
   const elements = useElements();
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState(null);
   const [clientSecret, setClientSecret] = useState(null);
+  const [amount, setAmount] = useState(null);
   const [loading, setLoading] = useState(true);
 
   // Create payment intent when component mounts or shipping address changes
@@ -39,8 +38,9 @@ const StripePaymentForm = ({ orderId = null, amount = null, currency = 'usd', sh
         setLoading(true);
         setError(null);
         
-        const response = await orderApi.createPaymentIntent(orderId, amount, currency, shippingAddress);
+        const response = await orderApi.createPaymentIntent(orderId, shippingAddress);
         setClientSecret(response.clientSecret);
+        setAmount(response.amount);
       } catch (err) {
         const errorMessage = err.response?.data?.message || err.message || 'Failed to initialize payment';
         setError(errorMessage);
@@ -53,13 +53,13 @@ const StripePaymentForm = ({ orderId = null, amount = null, currency = 'usd', sh
       }
     };
 
-    if (orderId || amount) {
+    if (orderId) {
       initializePayment();
     } else {
-      setError('Either orderId or amount must be provided');
+      setError('orderId must be provided');
       setLoading(false);
     }
-  }, [orderId, amount, currency, shippingAddress, onError, enqueueSnackbar]);
+  }, [orderId, shippingAddress, onError, enqueueSnackbar]);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -94,31 +94,10 @@ const StripePaymentForm = ({ orderId = null, amount = null, currency = 'usd', sh
       // Payment succeeded
       if (paymentIntent && paymentIntent.status === 'succeeded') {
         // Confirm payment with backend
-        if (orderId) {
-          try {
-            await orderApi.confirmPayment(orderId, paymentIntent.id);
-            enqueueSnackbar('Payment successful!', { variant: 'success' });
-            
-            if (onSuccess) {
-              onSuccess({
-                paymentIntentId: paymentIntent.id,
-                paymentIntent,
-                orderId,
-              });
-            }
-          } catch (confirmError) {
-            // Payment succeeded but confirmation failed
-            const confirmErrorMessage = confirmError.response?.data?.message || confirmError.message || 'Payment succeeded but failed to confirm. Please contact support.';
-            setError(confirmErrorMessage);
-            enqueueSnackbar(confirmErrorMessage, { variant: 'warning' });
-            if (onError) {
-              onError(confirmError);
-            }
-            setProcessing(false);
-          }
-        } else {
-          // No orderId, just show success
+        try {
+          await orderApi.confirmPayment(orderId, paymentIntent.id);
           enqueueSnackbar('Payment successful!', { variant: 'success' });
+
           if (onSuccess) {
             onSuccess({
               paymentIntentId: paymentIntent.id,
@@ -126,6 +105,15 @@ const StripePaymentForm = ({ orderId = null, amount = null, currency = 'usd', sh
               orderId,
             });
           }
+        } catch (confirmError) {
+          // Payment succeeded but confirmation failed
+          const confirmErrorMessage = confirmError.response?.data?.message || confirmError.message || 'Payment succeeded but failed to confirm. Please contact support.';
+          setError(confirmErrorMessage);
+          enqueueSnackbar(confirmErrorMessage, { variant: 'warning' });
+          if (onError) {
+            onError(confirmError);
+          }
+          setProcessing(false);
         }
       } else {
         const errorMessage = 'Payment was not completed. Please try again.';

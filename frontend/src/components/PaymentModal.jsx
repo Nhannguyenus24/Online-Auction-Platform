@@ -254,8 +254,6 @@ const PaymentModal = ({ open, onClose, order, onSuccess, onError, userProfile })
           <Elements stripe={stripePromise}>
             <StripePaymentForm
               orderId={order.id}
-              amount={order.amount}
-              currency="usd"
               shippingAddress={shippingAddress}
               onSuccess={handlePaymentSuccess}
               onError={handlePaymentError}
