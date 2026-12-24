@@ -1,5 +1,8 @@
 package chat.config;
 
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.cors.CorsConfiguration;
@@ -10,12 +13,11 @@ import org.springframework.web.filter.CorsFilter;
 public class CorsConfig {
 
 	@Bean
-	public CorsFilter corsFilter() {
+	public CorsFilter corsFilter(@Value("${cors.allowed-origins}") List<String> allowedOrigins) {
 		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
 		CorsConfiguration config = new CorsConfiguration();
 		
-		// Allow frontend origin
-		config.addAllowedOrigin("http://localhost:5173");
+		config.setAllowedOrigins(allowedOrigins);
 		
 		// Allow common HTTP methods
 		config.addAllowedMethod("GET");

@@ -29,6 +29,7 @@ import org.springframework.transaction.reactive.TransactionalOperator;
 import com.auction.constants.ServiceConstants;
 import com.auction.utils.TimeUtils;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import products.AuctionIntegrationTest;
 import products.repository.ProductRepository;
 import products.repository.ProxyBidRepository;
@@ -45,6 +46,8 @@ class AuctionConcurrencyTest extends AuctionIntegrationTest {
     @Autowired AuctionService auctions;
     @Autowired AuctionCloser closer;
     @Autowired OutboxRelay relay;
+    @Autowired AuctionMetrics metrics;
+    @Autowired MeterRegistry registry;
     @Autowired ProductRepository products;
     @Autowired ProxyBidRepository proxies;
     @Autowired OrderPlacer orderPlacer;
@@ -300,6 +303,22 @@ class AuctionConcurrencyTest extends AuctionIntegrationTest {
         db.update(insert, ANN, "cancelled");
         db.update(insert, ANN, "pending");
         assertThrows(DuplicateKeyException.class, () -> db.update(insert, BOB, "pending"));
+    }
+
+    @Test
+    void metricsShowOverdueAuctionsStuckEventsAndBids() {
+        product(1, -3600);
+        int open = product(2, 3600);
+        bidNow(open, ANN, 200_000);
+        metrics.timeBid(bid(open, BOB, 300_000, "")).block();
+        assertRefused(metrics.timeBid(bid(1, BOB, 300_000, "")), ServiceConstants.ERROR_AUCTION_HAS_ENDED);
+        db.update("UPDATE outbox_events SET created_at = created_at - INTERVAL 10 MINUTE");
+        metrics.refresh();
+
+        assertEquals(1, registry.get("auction.overdue").gauge().value());
+        assertTrue(registry.get("outbox.oldest.age").gauge().value() >= 600);
+        assertEquals(1, registry.get("auction.bid").tag("outcome", "accepted").timer().count());
+        assertEquals(1, registry.get("auction.bid").tag("outcome", "refused").timer().count());
     }
 
     @Test

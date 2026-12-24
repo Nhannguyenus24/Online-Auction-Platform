@@ -29,6 +29,13 @@ public interface OutboxRepository extends Repository<OutboxRepository.OutboxEven
         """)
     Flux<OutboxEvent> lockUnpublished(@Param("limit") int limit);
 
+    /** Zero if there is nothing to send. */
+    @Query("""
+        SELECT COALESCE(TIMESTAMPDIFF(SECOND, MIN(created_at), CURRENT_TIMESTAMP(3)), 0)
+        FROM outbox_events WHERE published_at IS NULL
+        """)
+    Mono<Long> oldestUnpublishedAgeSeconds();
+
     @Query("UPDATE outbox_events SET published_at = CURRENT_TIMESTAMP(3) WHERE id IN (:ids)")
     Mono<Void> markPublished(@Param("ids") Collection<Long> ids);
 

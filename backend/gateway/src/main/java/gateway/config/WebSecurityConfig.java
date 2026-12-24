@@ -5,6 +5,7 @@ import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -42,13 +43,17 @@ import com.auction.config.ConfigConstants;
 public class WebSecurityConfig {
     private static final Logger log = LoggerFactory.getLogger(WebSecurityConfig.class);
 
+    @Value("${cors.allowed-origins}")
+    private List<String> allowedOrigins;
+
+    @Value("${management.server.port}")
+    private int managementPort;
+
     /**
      * Configures CORS (Cross-Origin Resource Sharing) for frontend integration.
      *
      * Allowed Origins (development):
-     * - http://localhost:3000 (React dev server)
-     * - http://localhost:5173 (Vite dev server)
-     * - http://localhost:8080 (Alternative frontend)
+     * - cors.allowed-origins (CORS_ALLOWED_ORIGINS)
      *
      * In production, configure via application properties:
      * - cors.allowed-origins=https://yourdomain.com,https://www.yourdomain.com
@@ -59,12 +64,6 @@ public class WebSecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
 
-        // Configure allowed origins (should be externalized in production)
-        List<String> allowedOrigins = Arrays.asList(
-            ConfigConstants.Cors.DEFAULT_ORIGIN_LOCALHOST_3000,
-            ConfigConstants.Cors.DEFAULT_ORIGIN_LOCALHOST_5173,
-            ConfigConstants.Cors.DEFAULT_ORIGIN_LOCALHOST_8080
-        );
         configuration.setAllowedOrigins(allowedOrigins);
         log.info("CORS allowed origins configured: {}", allowedOrigins);
 
@@ -147,6 +146,8 @@ public class WebSecurityConfig {
             .authorizeHttpRequests(auth -> {
                 log.info("Configuring authorization rules");
                 auth
+                    // Health and metrics: only on the management port, which is not reachable from outside
+                    .requestMatchers(request -> request.getLocalPort() == managementPort).permitAll()
                     // Allow all OPTIONS requests (CORS preflight)
                     .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                     // Authenticated by its signature, see PaymentController

@@ -19,6 +19,9 @@ import com.auction.utils.TimeUtils;
  */
 @SpringBootTest(properties = {
     "spring.grpc.server.port=0",
+    "server.port=0",
+    "grpc.internal-token=test-token-with-at-least-32-characters",
+    "metrics.interval-ms=86400000",
     "auction.close-interval-ms=86400000",
     "outbox.relay-interval-ms=86400000"
 })

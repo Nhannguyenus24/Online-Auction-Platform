@@ -17,7 +17,7 @@ class JwtAuthenticationFilterTest {
     @Test
     void expiredOrWrongTokensGetAPlain401() throws Exception {
         String expired = new JwtUtils(SECRET, -1_000, 60_000).generateAccessToken(1, "a@b.co", "bidder");
-        String refresh = new JwtUtils(SECRET, 60_000, 60_000).generateRefreshToken(1);
+        String refresh = new JwtUtils(SECRET, 60_000, 60_000).generateRefreshToken(1, "id");
 
         for (String token : new String[] {expired, refresh}) {
             MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/bidder/bids");

@@ -1,53 +1,24 @@
 package gateway.grpc;
 
-import java.util.concurrent.TimeUnit;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import com.auction.proto.user.*;
 
 import io.grpc.ManagedChannel;
-import io.grpc.ManagedChannelBuilder;
-import jakarta.annotation.PostConstruct;
-import jakarta.annotation.PreDestroy;
 import reactor.core.publisher.Mono;
 
 @Component
 public class BidderGrpcClient {
     private static final Logger log = LoggerFactory.getLogger(BidderGrpcClient.class);
     
-    @Value("${grpc.product-service.host:localhost}")
-    private String productServiceHost;
+    private final ReactorUserServiceGrpc.ReactorUserServiceStub userServiceStub;
 
-    @Value("${grpc.product-service.port:9091}")
-    private int productServicePort;
-
-    private ManagedChannel channel;
-    private ReactorUserServiceGrpc.ReactorUserServiceStub userServiceStub;
-
-    @PostConstruct
-    public void init() {
-        channel = ManagedChannelBuilder
-                .forAddress(productServiceHost, productServicePort)
-                .usePlaintext()
-                .keepAliveTime(10, TimeUnit.SECONDS)
-                .keepAliveTimeout(10, TimeUnit.SECONDS)
-                .build();
-        
+    public BidderGrpcClient(@Qualifier("productsChannel") ManagedChannel channel) {
         userServiceStub = ReactorUserServiceGrpc.newReactorStub(channel);
-        
-        log.info("gRPC User Product Service client initialized: {}:{}", productServiceHost, productServicePort);
-    }
-
-    @PreDestroy
-    public void shutdown() {
-        if (channel != null && !channel.isShutdown()) {
-            channel.shutdown();
-            log.info("gRPC User Product Service channel shutdown");
-        }
     }
 
     // Get Product Details

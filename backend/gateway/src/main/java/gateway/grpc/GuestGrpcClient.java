@@ -1,53 +1,24 @@
 package gateway.grpc;
 
-import java.util.concurrent.TimeUnit;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import com.auction.proto.guest.*;
 
 import io.grpc.ManagedChannel;
-import io.grpc.ManagedChannelBuilder;
-import jakarta.annotation.PostConstruct;
-import jakarta.annotation.PreDestroy;
 import reactor.core.publisher.Mono;
 
 @Component
 public class GuestGrpcClient {
     private static final Logger log = LoggerFactory.getLogger(GuestGrpcClient.class);
     
-    @Value("${grpc.product-service.host:localhost}")
-    private String productServiceHost;
+    private final ReactorGuestServiceGrpc.ReactorGuestServiceStub guestServiceStub;
 
-    @Value("${grpc.product-service.port:9091}")
-    private int productServicePort;
-
-    private ManagedChannel channel;
-    private ReactorGuestServiceGrpc.ReactorGuestServiceStub guestServiceStub;
-
-    @PostConstruct
-    public void init() {
-        channel = ManagedChannelBuilder
-                .forAddress(productServiceHost, productServicePort)
-                .usePlaintext()
-                .keepAliveTime(10, TimeUnit.SECONDS)
-                .keepAliveTimeout(10, TimeUnit.SECONDS)
-                .build();
-        
+    public GuestGrpcClient(@Qualifier("productsChannel") ManagedChannel channel) {
         guestServiceStub = ReactorGuestServiceGrpc.newReactorStub(channel);
-        
-        log.info("gRPC Guest Service client initialized: {}:{}", productServiceHost, productServicePort);
-    }
-
-    @PreDestroy
-    public void shutdown() {
-        if (channel != null && !channel.isShutdown()) {
-            channel.shutdown();
-            log.info("gRPC Guest Service channel shutdown");
-        }
     }
 
     // Get Categories

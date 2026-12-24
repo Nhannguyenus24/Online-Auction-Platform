@@ -35,6 +35,9 @@ public interface ProductRepository extends R2dbcRepository<Product, Integer>{
     @Query("UPDATE products SET status = :status, updated_at = CURRENT_TIMESTAMP WHERE id = :productId")
     Mono<Void> updateStatus(@Param("productId") Integer productId, @Param("status") String status);
 
+    @Query("SELECT COUNT(*) FROM products WHERE status = 'active' AND ends_at <= :before")
+    Mono<Long> countOverdue(@Param("before") LocalDateTime before);
+
     // Active auctions whose end time has passed, oldest first
     @Query("SELECT id FROM products WHERE status = 'active' AND ends_at <= :now ORDER BY ends_at LIMIT :limit")
     Flux<Integer> findDueAuctionIds(@Param("now") LocalDateTime now, @Param("limit") int limit);
@@ -378,8 +381,8 @@ public interface ProductRepository extends R2dbcRepository<Product, Integer>{
     @Query("SELECT email FROM users WHERE id = :userId")
     Mono<String> getUserEmail(@Param("userId") Integer userId);
 
-    // Find user by ID
-    @Query("SELECT * FROM users WHERE id = :userId")
+    // The account of this service cannot read the other columns, such as the password hash
+    @Query("SELECT id, email, full_name, role, positive_reviews, negative_reviews FROM users WHERE id = :userId")
     Mono<User> findUserById(@Param("userId") Integer userId);
     
     // Check if user already has a pending upgrade request

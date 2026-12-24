@@ -1,53 +1,24 @@
 package gateway.grpc;
 
-import java.util.concurrent.TimeUnit;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import com.auction.proto.admin.user.*;
 
 import io.grpc.ManagedChannel;
-import io.grpc.ManagedChannelBuilder;
-import jakarta.annotation.PostConstruct;
-import jakarta.annotation.PreDestroy;
 import reactor.core.publisher.Mono;
 
 @Component
 public class AdminUserGrpcClient {
     private static final Logger log = LoggerFactory.getLogger(AdminUserGrpcClient.class);
     
-    @Value("${grpc.user-service.host:localhost}")
-    private String userServiceHost;
+    private final ReactorAdminUserServiceGrpc.ReactorAdminUserServiceStub adminUserServiceStub;
 
-    @Value("${grpc.user-service.port:9090}")
-    private int userServicePort;
-
-    private ManagedChannel channel;
-    private ReactorAdminUserServiceGrpc.ReactorAdminUserServiceStub adminUserServiceStub;
-
-    @PostConstruct
-    public void init() {
-        channel = ManagedChannelBuilder
-                .forAddress(userServiceHost, userServicePort)
-                .usePlaintext()
-                .keepAliveTime(10, TimeUnit.SECONDS)
-                .keepAliveTimeout(10, TimeUnit.SECONDS)
-                .build();
-        
+    public AdminUserGrpcClient(@Qualifier("userChannel") ManagedChannel channel) {
         adminUserServiceStub = ReactorAdminUserServiceGrpc.newReactorStub(channel);
-        
-        log.info("gRPC Admin User Service client initialized: {}:{}", userServiceHost, userServicePort);
-    }
-
-    @PreDestroy
-    public void shutdown() {
-        if (channel != null && !channel.isShutdown()) {
-            channel.shutdown();
-            log.info("gRPC Admin User Service channel shutdown");
-        }
     }
 
     public Mono<UserStatisticsResponse> getUserStatistics(UserStatisticsRequest request) {

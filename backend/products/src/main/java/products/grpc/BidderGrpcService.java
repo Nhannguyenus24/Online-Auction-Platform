@@ -8,6 +8,7 @@ import org.springframework.grpc.server.service.GrpcService;
 
 import com.auction.proto.user.*;
 
+import products.service.AuctionMetrics;
 import products.service.AuctionService;
 import products.service.BidderService;
 import reactor.core.publisher.Mono;
@@ -21,10 +22,13 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
     private static final Logger log = LoggerFactory.getLogger(BidderGrpcService.class);
     private final BidderService bidderService;
     private final AuctionService auctionService;
+    private final AuctionMetrics metrics;
 
-    public BidderGrpcService(BidderService bidderService, AuctionService auctionService) {
+    public BidderGrpcService(BidderService bidderService, AuctionService auctionService,
+                             AuctionMetrics metrics) {
         this.bidderService = bidderService;
         this.auctionService = auctionService;
+        this.metrics = metrics;
     }
 
     /** Exact for every amount the auction accepts; null for NaN and infinity, which it refuses. */
@@ -217,8 +221,8 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
     public Mono<PlaceBidResponse> placeBid(Mono<PlaceBidRequest> request) {
         return request.doOnNext(req -> log.debug("place bid request"))
                 .flatMap(req ->
-                    auctionService.placeBid(new AuctionService.BidRequest(req.getProductId(), req.getUserId(),
-                            toMoney(req.getBidAmount()), req.getIdempotencyKey(), req.getConfirmed()))
+                    metrics.timeBid(auctionService.placeBid(new AuctionService.BidRequest(req.getProductId(), req.getUserId(),
+                            toMoney(req.getBidAmount()), req.getIdempotencyKey(), req.getConfirmed())))
                         .map(result -> PlaceBidResponse.newBuilder()
                             .setSuccess(true)
                             .setMessage("Bid placed successfully")
