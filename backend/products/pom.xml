@@ -31,6 +31,7 @@
 		<!-- 1.21.4 is the first 1.x that works with Docker 29 -->
 		<testcontainers.version>1.21.4</testcontainers.version>
 		<grpc.version>1.76.0</grpc.version>
+        <skipTests>false</skipTests>
         <spring-grpc.version>0.12.0</spring-grpc.version>
 	</properties>
     <dependencyManagement>
@@ -194,6 +195,7 @@
 						<phase>verify</phase>
 						<goals><goal>report</goal><goal>check</goal></goals>
 						<configuration>
+							<skip>${skipTests}</skip>
 							<rules>
 								<rule>
 									<element>CLASS</element>

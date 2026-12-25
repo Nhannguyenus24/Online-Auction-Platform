@@ -39,7 +39,7 @@ case ${1:-} in
     account auction_products "${DB_PRODUCTS_PASSWORD:?}"
     # A bid is a record of what happened: nobody may change or delete one
     grant auction_products 'SELECT, INSERT' bids upgrade_requests
-    grant auction_products 'SELECT, INSERT, UPDATE' conversations products orders questions notifications
+    grant auction_products 'SELECT, INSERT, UPDATE' products orders questions notifications
     grant auction_products 'SELECT, INSERT, UPDATE, DELETE' categories product_images product_bans watchlists \
       proxy_bids outbox_events
     grant auction_products 'SELECT' reviews

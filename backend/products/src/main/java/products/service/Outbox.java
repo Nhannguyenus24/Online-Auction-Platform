@@ -1,6 +1,7 @@
 package products.service;
 
 import java.util.Map;
+import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
@@ -37,6 +38,11 @@ public class Outbox {
             .payload(payload)
             .build();
         return add(message.getEventId(), RabbitTopology.mailKey(type), message);
+    }
+
+    /** Queue an event for other services. */
+    Mono<Void> event(String routingKey, Object event) {
+        return add(UUID.randomUUID().toString(), routingKey, event);
     }
 
     private Mono<Void> add(String eventId, String routingKey, Object message) {

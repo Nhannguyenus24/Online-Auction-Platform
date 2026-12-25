@@ -46,6 +46,7 @@ import java.util.concurrent.TimeUnit;
 /** Runs the real server; only the database is replaced. Order 9 is between seller 2 and bidder 3. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
 	"jwt.secret=" + ChatSecurityTest.SECRET,
+	"spring.rabbitmq.listener.simple.auto-startup=false",
 	"management.endpoint.health.validate-group-membership=false",
 	"spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration,"
 		+ "org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration,"

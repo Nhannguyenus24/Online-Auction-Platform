@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useCallback, useState, useRef, useEffect } from "react";
 import {
   Box,
   Container,
@@ -56,6 +56,7 @@ import { formatPrice } from '../utils/formatNumber';
 import { sanitizeHtml } from '../utils/sanitizeHtml';
 import { normalizeTimestamp, fVNDateTime } from '../utils/formatTime';
 import { productApi } from '../services/productApi';
+import useLivePrice from '../hooks/useLivePrice';
 import { watchlistApi } from '../services/watchlistApi';
 
 
@@ -316,34 +317,62 @@ function ProductDetailPage() {
     return () => clearInterval(interval);
   }, [productId]);
 
-  // Polling for top bidders if product is active
-  useEffect(() => {
-    if (!productId || !product || product.status !== "ACTIVE") return;
-
-    const interval = setInterval(async () => {
+  // The top bidders after a price change. At most one request at a time, and not
+  // all watchers at the same moment
+  const refreshTimer = useRef(null);
+  const refreshStanding = useCallback((withProduct) => {
+    if (refreshTimer.current) return;
+    refreshTimer.current = setTimeout(async () => {
+      refreshTimer.current = null;
       try {
-          const bidResponse = await productApi.getTopBidders(productId, 5);
-          if (bidResponse.success) {
-            const mappedBids = (bidResponse.topBidders || []).map((bidder, index) => ({
-              // Other bidders' ids are hidden (0) unless you are the seller
-              id: bidder.bidderId || `rank-${index}`,
-              bidder: bidder.bidderName || "Anonymous",
-              bidderId: bidder.bidderId,
-              amount: bidder.bidAmount,
-              time: normalizeTimestamp(bidder.bidTime),
-            }));
-            setBidHistory(mappedBids);
+        const [bidders, latest] = await Promise.all([
+          productApi.getTopBidders(productId, 5),
+          withProduct ? productApi.getProductById(productId) : null,
+        ]);
+        setBidHistory((bidders.topBidders || []).map((bidder, index) => ({
+          // Other bidders' ids are hidden (0) unless you are the seller
+          id: bidder.bidderId || `rank-${index}`,
+          bidder: bidder.bidderName || "Anonymous",
+          bidderId: bidder.bidderId,
+          amount: bidder.bidAmount,
+          time: normalizeTimestamp(bidder.bidTime),
+        })));
+        if (latest?.product) {
+          setProduct((prev) => prev && {
+            ...prev,
+            currentPrice: latest.product.currentPrice,
+            nextMinBid: latest.product.nextMinBid || prev.nextMinBid,
+            bidCount: latest.product.bidsCount ?? prev.bidCount,
+            isLeading: Boolean(latest.product.isUserHighestBidder),
+            status: latest.product.status || prev.status,
+            endTime: latest.product.endsAt ? normalizeTimestamp(latest.product.endsAt) : prev.endTime,
+          });
         }
       } catch (err) {
-        // Silently handle 403 in polling (endpoint may not be implemented)
-        if (err.response?.status !== 403) {
-          console.error("Error polling top bidders:", err);
-        }
+        console.error("Error refreshing the standing:", err);
       }
-    }, 5000); // Poll every 5 seconds
+    }, Math.random() * 1000);
+  }, [productId]);
+  useEffect(() => () => {
+    clearTimeout(refreshTimer.current);
+    refreshTimer.current = null;
+  }, [productId]);
 
-    return () => clearInterval(interval);
-  }, [productId, product]);
+  useLivePrice(productId, {
+    onChange: (change) => {
+      setProduct((prev) => prev && {
+        ...prev,
+        currentPrice: change.currentPrice,
+        nextMinBid: change.nextMinBid,
+        bidCount: change.bidsCount,
+        endTime: normalizeTimestamp(change.endsAt),
+        status: change.status,
+      });
+      // Whether you lead is private, so it is not part of the event
+      refreshStanding(isAuthenticated);
+    },
+    onReconnect: () => refreshStanding(true),
+  });
 
   // Update countdown timer every second
   useEffect(() => {

@@ -41,11 +41,13 @@ public class AuctionService {
     private final SellerRepository sellerRepository;
     private final OrderPlacer orderPlacer;
     private final AuctionMails mails;
+    private final AuctionEvents events;
     private final BigDecimal maxBidAmount;
     private final BigDecimal confirmMultiple;
 
     public AuctionService(ProductRepository productRepository, ProxyBidRepository proxyBidRepository,
                           SellerRepository sellerRepository, OrderPlacer orderPlacer, AuctionMails mails,
+                          AuctionEvents events,
                           @Value("${auction.max-bid-amount:1000000000}") BigDecimal maxBidAmount,
                           @Value("${auction.confirm-multiple:10}") BigDecimal confirmMultiple) {
         this.productRepository = productRepository;
@@ -53,6 +55,7 @@ public class AuctionService {
         this.sellerRepository = sellerRepository;
         this.orderPlacer = orderPlacer;
         this.mails = mails;
+        this.events = events;
         this.maxBidAmount = maxBidAmount;
         this.confirmMultiple = confirmMultiple;
     }
@@ -132,6 +135,7 @@ public class AuctionService {
                     .flatMap(bidId -> proxyBidRepository
                         .saveMaximum(product.getId(), bidderId, request.amount(), bidId)
                         .then(proxyBidRepository.updateStanding(product.getId(), after.price(), after.leaderId(), endsAt, 1))
+                        .then(events.priceChanged(product, after, product.getBidsCount() + 1, endsAt))
                         .then(notifyOutbid(product, before, after, ranking, endsAt))
                         .thenReturn(result(bidId, bidderId, after, product)));
             });
@@ -151,6 +155,7 @@ public class AuctionService {
                 .then(Mono.defer(() -> productRepository.updateStatus(productId, ServiceConstants.PRODUCT_STATUS_ENDED)))
                 .then(Mono.defer(() -> proxyBidRepository.updateStanding(productId, product.getBuyNowPrice(), userId,
                     product.getEndsAt(), 0)))
+                .then(Mono.defer(() -> events.ended(product, product.getBuyNowPrice())))
                 .then(Mono.defer(() -> orderPlacer.place(product, userId, product.getBuyNowPrice())))
                 .flatMap(orderId -> mails.boughtNow(product, userId)
                     .thenReturn(new BuyNowResult(orderId, product.getBuyNowPrice(), epochSecond()))))
@@ -187,7 +192,8 @@ public class AuctionService {
                 Standing after = PriceCalculator.afterRemoval(standingOf(product), product.getStartingPrice(),
                     product.getStepPrice(), remaining);
                 return proxyBidRepository.updateStanding(product.getId(), after.price(), after.leaderId(),
-                    product.getEndsAt(), 0);
+                        product.getEndsAt(), 0)
+                    .then(events.priceChanged(product, after, product.getBidsCount(), product.getEndsAt()));
             });
     }
 

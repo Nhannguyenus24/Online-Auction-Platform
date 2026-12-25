@@ -19,7 +19,9 @@ const cors = {
 /**
  * Answer the API calls of a page. `routes` maps "METHOD /path" to a function that
  * gets the request and returns the data, or [status, message], or null to cut the
- * connection. Other calls get an empty success. Nothing else leaves the browser.
+ * connection, { stream } to answer with server-sent events, or { list } for a
+ * bare array as data. Other calls get an empty success. Nothing else leaves the
+ * browser.
  */
 export async function mockApi(page, routes) {
   const requests = [];
@@ -38,7 +40,10 @@ export async function mockApi(page, routes) {
     if (answer === null) {
       return route.abort('connectionreset');
     }
-    const [status, message, data] = Array.isArray(answer) ? answer : [200, 'Success', answer];
+    if (answer.stream) {
+      return route.fulfill({ status: 200, headers: { ...cors, 'Content-Type': 'text/event-stream' }, body: answer.stream });
+    }
+    const [status, message, data] = Array.isArray(answer) ? answer : [200, 'Success', answer.list ?? answer];
     return route.fulfill({
       status,
       headers: cors,

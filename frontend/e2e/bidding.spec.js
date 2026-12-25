@@ -4,7 +4,7 @@ import { logIn, mockApi, profile } from './api';
 
 const BIDS = 'POST /api/bidder/products/1/bids';
 
-async function openBidDialog(page, placeBid, changes = {}) {
+async function openBidDialog(page, placeBid, changes = {}, more = {}) {
   const day = 86_400;
   const now = Math.floor(Date.now() / 1000);
   const api = await mockApi(page, {
@@ -17,6 +17,7 @@ async function openBidDialog(page, placeBid, changes = {}) {
       },
     }),
     [BIDS]: placeBid,
+    ...more,
   });
   await logIn(page);
   await page.goto('/product/1');
@@ -82,3 +83,23 @@ for (const accepts of [true, false]) {
     }
   });
 }
+
+test('shows a price change while the page is open', async ({ page }) => {
+  let bidders = 0;
+  await openBidDialog(page, () => null, {}, {
+    'GET /api/guest/products/1/live': () => ({
+      stream: `event: price\ndata: ${JSON.stringify({
+        productId: 1, currentPrice: 450_000, nextMinBid: 460_000, bidsCount: 4,
+        endsAt: Math.floor(Date.now() / 1000) + 900, status: 'active',
+      })}\n\n`,
+    }),
+    'GET /api/bidder/products/1/top-bidders': () => {
+      bidders += 1;
+      return { topBidders: [] };
+    },
+  });
+  await expect(page.getByRole('dialog').getByText(/460\.000/).first()).toBeVisible();
+  await amount(page).fill('455000');
+  await expect(confirm(page)).toBeDisabled();
+  await expect.poll(() => bidders).toBeGreaterThan(1);
+});

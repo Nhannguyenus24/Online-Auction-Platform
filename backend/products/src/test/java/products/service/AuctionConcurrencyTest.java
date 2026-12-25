@@ -51,6 +51,7 @@ class AuctionConcurrencyTest extends AuctionIntegrationTest {
     @Autowired ProductRepository products;
     @Autowired ProxyBidRepository proxies;
     @Autowired OrderPlacer orderPlacer;
+    @Autowired AuctionEvents events;
     @Autowired TransactionalOperator tx;
 
     private Mono<PlaceBidResult> bid(int product, int bidder, long amount, String key) {
@@ -151,7 +152,7 @@ class AuctionConcurrencyTest extends AuctionIntegrationTest {
 
         assertEquals(30, count("SELECT COUNT(*) FROM orders"));
         assertEquals(30, count("SELECT COUNT(DISTINCT product_id) FROM orders"));
-        assertEquals(30, count("SELECT COUNT(*) FROM conversations"));
+        assertEquals(30, count("SELECT COUNT(*) FROM outbox_events WHERE routing_key = 'order.created'"));
         assertEquals(60, count("SELECT COUNT(*) FROM outbox_events WHERE payload LIKE '%ENDED_AUCTION%'"));
     }
 
@@ -163,12 +164,30 @@ class AuctionConcurrencyTest extends AuctionIntegrationTest {
         AuctionMails crash = mock(AuctionMails.class);
         when(crash.sold(any(), anyInt())).thenReturn(Mono.error(new IllegalStateException("killed")));
 
-        assertRefused(new AuctionCloser(products, proxies, orderPlacer, crash, tx).close(product), "killed");
+        assertRefused(new AuctionCloser(products, proxies, orderPlacer, crash, events, tx).close(product), "killed");
         assertEquals(0, count("SELECT COUNT(*) FROM orders"));
         assertEquals(1, count("SELECT COUNT(*) FROM products WHERE status = 'active'"));
 
         closer.closeDueAuctions(); // the service is back
         assertEquals(1, count("SELECT COUNT(*) FROM orders WHERE buyer_id = ? AND amount = 100000", ANN));
+    }
+
+    @Test
+    void watchersHearThePriceButNoSecrets() {
+        int product = product(1, 3600);
+        bidNow(product, ANN, 777_000);
+        bidNow(product, BOB, 200_000);
+        auctions.banBidder(product, SELLER, ANN, "spam").block();
+        endAuction(product);
+        closer.close(product).block();
+
+        List<String> events = db.queryForList(
+            "SELECT payload FROM outbox_events WHERE routing_key = 'price.changed' ORDER BY id", String.class);
+        assertEquals(4, events.size());
+        assertTrue(events.get(1).contains("\"currentPrice\":210000"), events.get(1));
+        assertTrue(events.get(1).contains("\"bidsCount\":2"), events.get(1));
+        assertTrue(events.get(3).contains("\"status\":\"ended\""), events.get(3));
+        assertTrue(events.stream().noneMatch(e -> e.contains("777000") || e.contains("idder\"") || e.contains("user")));
     }
 
     @Test
@@ -217,10 +236,10 @@ class AuctionConcurrencyTest extends AuctionIntegrationTest {
         int product = product(1, 3600);
         bidNow(product, ANN, 200_000);
         bidNow(product, ANN, 250_000);
-        assertEquals(0, count("SELECT COUNT(*) FROM outbox_events"));
+        assertEquals(0, count("SELECT COUNT(*) FROM outbox_events WHERE routing_key LIKE 'mail.%'"));
 
         bidNow(product, BOB, 777_000);
-        String mail = db.queryForObject("SELECT payload FROM outbox_events", String.class);
+        String mail = db.queryForObject("SELECT payload FROM outbox_events WHERE routing_key LIKE 'mail.%'", String.class);
         assertTrue(mail.contains("\"userId\":\"" + ANN + "\"") && mail.contains("260000.00"), mail);
         assertFalse(mail.contains("777000"), mail);
     }
@@ -327,17 +346,18 @@ class AuctionConcurrencyTest extends AuctionIntegrationTest {
         bidNow(product, ANN, 200_000);
         bidNow(product, BOB, 300_000);
         bidNow(product, CAT, 400_000);
+        long events = count("SELECT COUNT(*) FROM outbox_events");
 
         when(rabbit.publishJson(anyString(), anyString(), anyString()))
             .thenReturn(Mono.error(new IllegalStateException("broker down")));
         relay.relay();
-        assertEquals(2, count("SELECT COUNT(*) FROM outbox_events WHERE published_at IS NULL"));
+        assertEquals(events, count("SELECT COUNT(*) FROM outbox_events WHERE published_at IS NULL"));
 
         when(rabbit.publishJson(anyString(), anyString(), anyString())).thenReturn(Mono.empty());
         for (int round = 0; round < 20; round++) {
             List<Integer> sent = allAtOnce(List.of(relay.relayBatch(), relay.relayBatch(), relay.relayBatch()));
             assertEquals(3, sent.size(), "a relay failed");
-            assertEquals(2, sent.stream().mapToInt(Integer::intValue).sum());
+            assertEquals(events, sent.stream().mapToInt(Integer::intValue).sum());
             db.update("UPDATE outbox_events SET published_at = NULL");
         }
         relay.relay();

@@ -139,19 +139,26 @@ def bid(client, key=None):
     return client.call("POST", bids, {"bidAmount": minimum, "confirmed": True}, Idempotency_Key=key or str(uuid.uuid4()))
 
 
+# The list of events may only be read with a limit, because the stream has no end
+live = urllib.request.urlopen(f"{API}/api/guest/products/{product}/live", timeout=20)
 key = str(uuid.uuid4())
 status, answer = bid(ann, key)
 check("place a bid", status == 200 and answer["data"]["isHighestBidder"], answer)
 amount = float(value(f"SELECT max_amount FROM proxy_bids WHERE product_id = {product} ORDER BY max_amount DESC LIMIT 1"))
 again = ann.call("POST", bids, {"bidAmount": amount, "confirmed": True}, Idempotency_Key=key)[1]
 check("a repeated request is the same bid", again["data"]["bidId"] == answer["data"]["bidId"], again)
+while not (line := live.readline().decode()).startswith("data:"):
+    pass
+shown = json.loads(line[5:])
+check("watchers see the new price", shown["currentPrice"] == answer["data"]["currentPrice"], shown)
+live.close()
 status, answer = bid(bob)
 check("somebody else bids more", status == 200 and answer["data"]["isHighestBidder"], answer)
 
 for client, paths in (
     (ann, (bids, f"/api/bidder/products/{product}/top-bidders", "/api/bidder/bids", "/api/bidder/orders",
            "/api/bidder/watchlist", "/api/bidder/notifications", "/api/bidder/ratings", "/api/auth/profile")),
-    (admin, ("/api/admin/users", "/api/admin/upgrade-requests", "/api/admin/statistics/users",
+    (admin, ("/api/admin/users", "/api/admin/upgrade-requests", "/api/admin/suspicious-bidders", "/api/admin/statistics/users",
              "/api/admin/statistics/registrations?period=monthly",
              "/api/admin/statistics/profit?period=year&year=2026")),
     (Client(), ("/api/guest/categories", "/api/guest/products/top-bids", "/api/guest/products/search?query=a"))):

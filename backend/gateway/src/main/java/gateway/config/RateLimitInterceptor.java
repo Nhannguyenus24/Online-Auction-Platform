@@ -11,7 +11,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.google.common.net.InetAddresses;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -56,12 +55,12 @@ public class RateLimitInterceptor implements HandlerInterceptor {
         }
 
         String client = request.getUserPrincipal() != null
-            ? "user:" + request.getUserPrincipal().getName() : "ip:" + clientIp(request);
+            ? "user:" + request.getUserPrincipal().getName() : "ip:" + ClientAddress.of(request);
         boolean post = "POST".equalsIgnoreCase(request.getMethod());
         RateLimiter.Result result;
         if (post && CREDENTIALS.matcher(path).matches()) {
             // Always by address: a logged-in account must not buy extra guesses
-            result = limiter.count("credentials:ip:" + clientIp(request), credentialsLimit);
+            result = limiter.count("credentials:ip:" + ClientAddress.of(request), credentialsLimit);
         } else if (post && BIDDING.matcher(path).matches()) {
             result = limiter.count("bidding:" + client, biddingLimit);
         } else {
@@ -81,28 +80,5 @@ public class RateLimitInterceptor implements HandlerInterceptor {
             "statusCode", HttpStatus.TOO_MANY_REQUESTS.value(),
             "message", "Too many requests. Please try again in " + result.retryAfterSeconds() + " seconds.")));
         return false;
-    }
-
-    /**
-     * The address of the client. X-Forwarded-For is only believed when a proxy in
-     * our own network sent it, and only its last entry: that proxy added it, while
-     * the entries before it come from the client.
-     */
-    private static String clientIp(HttpServletRequest request) {
-        String peer = request.getRemoteAddr();
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded == null || !isInternal(peer)) {
-            return peer;
-        }
-        String last = forwarded.substring(forwarded.lastIndexOf(',') + 1).trim();
-        return InetAddresses.isInetAddress(last) ? last : peer;
-    }
-
-    private static boolean isInternal(String address) {
-        if (!InetAddresses.isInetAddress(address)) {
-            return false;
-        }
-        var parsed = InetAddresses.forString(address);
-        return parsed.isLoopbackAddress() || parsed.isSiteLocalAddress();
     }
 }

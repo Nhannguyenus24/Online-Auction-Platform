@@ -56,7 +56,7 @@ public abstract class AuctionIntegrationTest {
     @BeforeEach
     void resetData() {
         db.execute("SET FOREIGN_KEY_CHECKS = 0");
-        for (String table : new String[] {"outbox_events", "conversations", "orders", "product_bans", "proxy_bids",
+        for (String table : new String[] {"outbox_events", "orders", "product_bans", "proxy_bids",
                 "bids", "products", "categories", "users"}) {
             db.execute("DELETE FROM " + table);
         }

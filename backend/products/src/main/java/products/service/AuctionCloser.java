@@ -32,14 +32,17 @@ public class AuctionCloser {
     private final ProxyBidRepository proxyBidRepository;
     private final OrderPlacer orderPlacer;
     private final AuctionMails mails;
+    private final AuctionEvents events;
     private final TransactionalOperator transactionalOperator;
 
     public AuctionCloser(ProductRepository productRepository, ProxyBidRepository proxyBidRepository,
-                         OrderPlacer orderPlacer, AuctionMails mails, TransactionalOperator transactionalOperator) {
+                         OrderPlacer orderPlacer, AuctionMails mails, AuctionEvents events,
+                         TransactionalOperator transactionalOperator) {
         this.productRepository = productRepository;
         this.proxyBidRepository = proxyBidRepository;
         this.orderPlacer = orderPlacer;
         this.mails = mails;
+        this.events = events;
         this.transactionalOperator = transactionalOperator;
     }
 
@@ -65,6 +68,7 @@ public class AuctionCloser {
         Mono<String> settle = productRepository.claimDueAuction(productId, TimeUtils.now())
             .filter(claimed -> claimed == 1)
             .flatMap(claimed -> productRepository.findById(productId))
+            .flatMap(product -> events.ended(product, product.getCurrentPrice()).thenReturn(product))
             .flatMap(product -> proxyBidRepository.findRanking(productId, 1).next()
                 .map(ProxyBidRepository.RankedBidder::bidderId)
                 .flatMap(winnerId -> orderPlacer.place(product, winnerId, product.getCurrentPrice())

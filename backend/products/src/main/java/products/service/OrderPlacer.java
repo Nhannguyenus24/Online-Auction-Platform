@@ -2,8 +2,6 @@ package products.service;
 
 import java.math.BigDecimal;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import com.auction.entities.database.Product;
@@ -13,27 +11,30 @@ import products.repository.OrderRepository;
 import products.repository.ProductRepository;
 import reactor.core.publisher.Mono;
 
-/** Creates the order of a sold product, with its chat. Call inside the transaction that sells it. */
+/**
+ * Creates the order of a sold product. Call inside the transaction that sells it.
+ * The chat service opens the conversation when it hears about the order.
+ */
 @Component
 class OrderPlacer {
-    private static final Logger log = LoggerFactory.getLogger(OrderPlacer.class);
-
     private final ProductRepository productRepository;
     private final OrderRepository orderRepository;
+    private final AuctionEvents events;
 
-    OrderPlacer(ProductRepository productRepository, OrderRepository orderRepository) {
+    OrderPlacer(ProductRepository productRepository, OrderRepository orderRepository, AuctionEvents events) {
         this.productRepository = productRepository;
         this.orderRepository = orderRepository;
+        this.events = events;
     }
 
     /** @return the id of the new order */
     Mono<Integer> place(Product product, int buyerId, BigDecimal amount) {
         return orderRepository.createOrder(product.getId(), buyerId, product.getSellerId(), amount)
             .then(orderRepository.lastInsertId())
-            .flatMap(orderId -> createConversation(product, buyerId, amount, orderId).thenReturn(orderId));
+            .flatMap(orderId -> announce(product, buyerId, amount, orderId).thenReturn(orderId));
     }
 
-    private Mono<Void> createConversation(Product product, int buyerId, BigDecimal amount, int orderId) {
+    private Mono<Void> announce(Product product, int buyerId, BigDecimal amount, int orderId) {
         // One at a time: they share the transaction's connection
         return productRepository.getUserFullName(buyerId).defaultIfEmpty("Buyer")
             .flatMap(buyerName -> productRepository.getUserFullName(product.getSellerId()).defaultIfEmpty("Seller")
@@ -42,13 +43,7 @@ class OrderPlacer {
                     .map(ImageRowRecord::url)
                     .next()
                     .defaultIfEmpty("")
-                    .flatMap(image -> orderRepository.createConversation(
-                        String.valueOf(orderId), String.valueOf(product.getSellerId()), sellerName,
-                        String.valueOf(buyerId), buyerName, product.getTitle(), image, amount))))
-            // A sale is worth more than its chat: a failed statement does not undo the transaction
-            .onErrorResume(e -> {
-                log.error("Order {} was created without a conversation: {}", orderId, e.getMessage(), e);
-                return Mono.empty();
-            });
+                    .flatMap(image -> events.orderCreated(new AuctionEvents.OrderCreated(orderId,
+                        product.getSellerId(), sellerName, buyerId, buyerName, product.getTitle(), image, amount)))));
     }
 }
