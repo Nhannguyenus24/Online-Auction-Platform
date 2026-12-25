@@ -23,6 +23,7 @@ import {
 } from "@mui/icons-material";
 import AuthLayout from "../../layouts/AuthLayout";
 import { authApi } from "../../utils/api";
+import { useTranslation } from '../../i18n/useTranslation';
 
 const requirements = [
   { label: "At least 8 characters", test: (value) => value.length >= 8 },
@@ -60,6 +61,7 @@ const defaultValues = {
 };
 
 const ResetPassword = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [formValues, setFormValues] = useState(defaultValues);
   const [formErrors, setFormErrors] = useState({});
@@ -149,25 +151,25 @@ const ResetPassword = () => {
 
   return (
     <AuthLayout
-      title="Create a new password"
-      subtitle="Choose a strong password to keep your bidding and payouts secure."
+      title={t('Create a new password')}
+      subtitle={t('Choose a strong password to keep your bidding and payouts secure.')}
       icon={<LockReset color="primary" fontSize="large" />}
       footerLinks={[{ label: "Back to login", to: "/auth/login" }]}
     >
       <Stack component="form" spacing={2.5} onSubmit={handleSubmit}>
         {status === "success" && (
           <Alert severity="success" sx={{ py: 1 }}>
-            Password updated. You can now sign in with the new credentials.
+            {t('Password updated. You can now sign in with the new credentials.')}
           </Alert>
         )}
         {status === "error" && (
           <Alert severity="error" sx={{ py: 1 }}>
-            {errorMessage}
+            {t(errorMessage)}
           </Alert>
         )}
 
         <TextField
-          label="Email address"
+          label={t('Email address')}
           name="email"
           type="email"
           value={formValues.email}
@@ -179,7 +181,7 @@ const ResetPassword = () => {
         />
 
         <TextField
-          label="OTP Code (6 digits)"
+          label={t('OTP Code (6 digits)')}
           name="otp"
           type="text"
           value={formValues.otp}
@@ -192,7 +194,7 @@ const ResetPassword = () => {
         />
 
         <TextField
-          label="New password"
+          label={t('New password')}
           name="password"
           type={showPassword.password ? "text" : "password"}
           value={formValues.password}
@@ -220,7 +222,7 @@ const ResetPassword = () => {
         />
 
         <TextField
-          label="Confirm password"
+          label={t('Confirm password')}
           name="confirmPassword"
           type={showPassword.confirm ? "text" : "password"}
           value={formValues.confirmPassword}
@@ -258,7 +260,7 @@ const ResetPassword = () => {
                 )}
               </ListItemIcon>
               <ListItemText 
-                primary={req.label}
+                primary={t(req.label)}
                 primaryTypographyProps={{ variant: "body2", sx: { fontSize: "0.8rem" } }}
               />
             </ListItem>
@@ -271,7 +273,7 @@ const ResetPassword = () => {
           size="large"
           disabled={submitting}
         >
-          {submitting ? "Updating..." : "Update password"}
+          {submitting ? t('Updating...') : t('Update password')}
         </Button>
       </Stack>
     </AuthLayout>

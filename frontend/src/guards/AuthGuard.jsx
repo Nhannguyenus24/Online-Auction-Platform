@@ -1,6 +1,8 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import LoadingScreen from '../components/LoadingScreen';
+import Page403 from '../pages/Page403';
+import { loginPathFor } from '../utils/returnTo';
 
 // Map path prefix → required role
 const ROLE_PREFIX_MAP = {
@@ -11,25 +13,21 @@ const ROLE_PREFIX_MAP = {
 
 export default function AuthGuard({ children }) {
   const { isAuthenticated, isInitialized, user } = useAuth();
-  const { pathname } = useLocation();
-  // un authenticate → show loading
+  const location = useLocation();
+
   if (!isInitialized) return <LoadingScreen />;
-  // un authenticate → redirect 404
-  if (!isAuthenticated) return <Navigate to="/404" replace />;
 
-  // user not exist → 404
-  if (!user || !user.roleName) return <Navigate to="/404" replace />;
+  // Not signed in → login, then come back to this page
+  if (!isAuthenticated || !user) return <Navigate to={loginPathFor(location)} replace />;
 
-  // check role
   const matchedPrefix = Object.keys(ROLE_PREFIX_MAP).find((prefix) =>
-    pathname.startsWith(prefix)
+    location.pathname.startsWith(prefix)
   );
 
-  if (matchedPrefix) {
-    const requiredRole = ROLE_PREFIX_MAP[matchedPrefix];
-    if (user.roleName.toLowerCase() !== requiredRole.toLowerCase()) {
-      return <Navigate to="/404" replace />;
-    }
+  // Signed in with the wrong role → explain instead of pretending the page is missing
+  if (matchedPrefix && user.roleName?.toLowerCase() !== ROLE_PREFIX_MAP[matchedPrefix]) {
+    return <Page403 />;
   }
+
   return <>{children}</>;
 }

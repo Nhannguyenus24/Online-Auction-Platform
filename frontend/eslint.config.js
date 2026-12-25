@@ -30,4 +30,8 @@ export default defineConfig([
     files: ['*.config.js', 'e2e/**'],
     languageOptions: { globals: globals.node },
   },
+  {
+    files: ['src/test/**/*.{js,jsx}'],
+    languageOptions: { globals: globals.vitest },
+  },
 ])

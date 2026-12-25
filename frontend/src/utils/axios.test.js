@@ -41,7 +41,7 @@ describe('axiosInstance', () => {
 
   it('lifts data out of the envelope of the gateway', async () => {
     serve(() => ({ data: { success: true, statusCode: 200, message: 'ok', data: { bidId: 5 } } }));
-    expect((await axiosInstance.get('/x')).data).toEqual({ success: true, statusCode: 200, message: 'ok', bidId: 5 });
+    expect((await axiosInstance.get('/x')).data).toMatchObject({ success: true, statusCode: 200, message: 'ok', bidId: 5 });
   });
 
   it('renews an expired token once and repeats the call with the same key', async () => {

@@ -93,45 +93,18 @@ export const productApi = {
    * @returns {Promise} - { success, message, product: {...} }
    */
   getProductById: (productId) => {
-    // Try bidder endpoint first (works for both authenticated and unauthenticated users)
-    // Note: Backend doesn't have guest endpoint for product by ID yet
-    return axiosInstance
-      .get(`/api/bidder/products/${productId}`)
-      .then((response) => {
-        if (response.data.success) {
-          return {
-            success: true,
-            message: response.data.message || 'Product retrieved successfully',
-            product: response.data.product || response.data,
-          };
-        } else {
-          throw new Error(response.data.message || 'Failed to get product');
-        }
-      })
-      .catch((error) => {
-        // If 403/401, try guest endpoint as fallback (if it exists in future)
-        if (error.response?.status === 403 || error.response?.status === 401) {
-          return axiosInstance
-            .get(`/api/guest/products/${productId}`)
-            .then((response) => {
-              if (response.data.success) {
-                return {
-                  success: true,
-                  message: response.data.message || 'Product retrieved successfully',
-                  product: response.data.product || response.data,
-                };
-              } else {
-                throw new Error(response.data.message || 'Failed to get product');
-              }
-            })
-            .catch((guestError) => {
-              console.error('Get product by ID error (both endpoints failed):', guestError);
-              throw error; // Throw original error
-            });
-        }
-        console.error('Get product by ID error:', error);
-        throw error;
-      });
+    // The bidder endpoint needs a session; visitors use the public one.
+    const scope = localStorage.getItem('accessToken') ? 'bidder' : 'guest';
+    return axiosInstance.get(`/api/${scope}/products/${productId}`).then((response) => {
+      if (!response.data.success) {
+        throw new Error(response.data.message || 'Failed to get product');
+      }
+      return {
+        success: true,
+        message: response.data.message || 'Product retrieved successfully',
+        product: response.data.product || response.data,
+      };
+    });
   },
 
   /**

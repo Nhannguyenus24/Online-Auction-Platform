@@ -25,7 +25,7 @@ async function openBidDialog(page, placeBid, changes = {}) {
 }
 
 const amount = (page) => page.getByLabel('Your Maximum Bid Amount');
-const confirm = (page) => page.getByRole('button', { name: 'Confirm Bid' });
+const confirm = (page) => page.getByRole('dialog').getByRole('button', { name: /^(Confirm Bid|Bid )/ });
 
 test('places a bid and says whether it leads', async ({ page }) => {
   const api = await openBidDialog(page, () => ({ bidId: 9, isHighestBidder: true, currentPrice: 210_000 }));
@@ -33,7 +33,7 @@ test('places a bid and says whether it leads', async ({ page }) => {
   await expect(confirm(page)).toBeDisabled(); // below the minimum the server gave
   await amount(page).fill('300000');
   await confirm(page).click();
-  await expect(page.getByText('You are the highest bidder!')).toBeVisible();
+  await expect(page.getByText(/^Your maximum bid of .* was placed$/)).toBeVisible();
 
   const [bid] = api.sent(BIDS);
   expect(bid.body).toEqual({ bidAmount: 300_000, confirmed: false });
@@ -68,12 +68,13 @@ for (const accepts of [true, false]) {
   test(`asks about an unusually high bid, the bidder ${accepts ? 'confirms' : 'declines'}`, async ({ page }) => {
     const api = await openBidDialog(page, (request) =>
       (request.postDataJSON().confirmed ? { bidId: 9, isHighestBidder: true } : [409, 'Please confirm the amount.']));
-    page.on('dialog', (dialog) => (accepts ? dialog.accept() : dialog.dismiss()));
     await amount(page).fill('30000000');
     await confirm(page).click();
+    await expect(page.getByText(/far above the current price/)).toBeVisible();
+    await page.getByRole('button', { name: accepts ? /^Yes, bid / : 'Cancel' }).click();
 
     if (accepts) {
-      await expect(page.getByText('You are the highest bidder!')).toBeVisible();
+      await expect(page.getByText(/^Your maximum bid of .* was placed$/)).toBeVisible();
       const [first, second] = api.sent(BIDS);
       expect(second.headers['idempotency-key']).toBe(first.headers['idempotency-key']);
     } else {

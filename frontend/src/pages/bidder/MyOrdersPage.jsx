@@ -8,7 +8,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   Chip,
@@ -29,14 +28,17 @@ import {
   Inventory,
 } from '@mui/icons-material';
 import Page from '../../components/Page';
+import ResponsiveTable from '../../components/ResponsiveTable';
+import StatusChip from '../../components/StatusChip';
 import { formatPrice } from '../../utils/formatNumber';
 import { fVNDate, normalizeTimestamp } from '../../utils/formatTime';
 import { orderApi } from '../../services/orderApi';
 import { authApi } from '../../utils/api';
 import PaymentModal from '../../components/PaymentModal';
-import { set } from 'date-fns';
+import { useTranslation } from '../../i18n/useTranslation';
 
 const BidderMyOrdersPage = () => {
+  const { t } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [orders, setOrders] = useState([]);
@@ -53,17 +55,14 @@ const BidderMyOrdersPage = () => {
   });
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState(null);
-  const [user, setUser] = useState(null);
+  const [profile, setProfile] = useState(null);
+
+  // Used to prefill the shipping form
   useEffect(() => {
-    const fetchProfile = async () => {
-        try {
-          const profileResponse = await authApi.getProfile();
-          setUser(profileResponse.data.profile);
-        } catch (err) {
-          console.error('Error fetching profile:', err);
-        }
-    };
-    fetchProfile();
+    authApi
+      .getProfile()
+      .then((response) => setProfile(response.data?.profile || null))
+      .catch((err) => console.error('Error fetching profile:', err));
   }, []);
 
   useEffect(() => {
@@ -120,115 +119,9 @@ const BidderMyOrdersPage = () => {
     setSelectedOrder(null);
   };
 
-  const getPaymentStatusChip = (paymentStatus) => {
-    if (paymentStatus === 'completed') {
-      return (
-        <Chip
-          icon={<CheckCircle />}
-          label="Paid"
-          color="success"
-          size="small"
-        />
-      );
-    } else if (paymentStatus === 'failed') {
-      return (
-        <Chip
-          icon={<ErrorIcon />}
-          label="Failed"
-          color="error"
-          size="small"
-        />
-      );
-    } else {
-      return (
-        <Chip
-          icon={<AccessTime />}
-          label="Pending"
-          color="warning"
-          size="small"
-        />
-      );
-    }
-  };
-
-  const getOrderStatusChip = (status) => {
-    const statusLower = status?.toLowerCase() || '';
-    
-    // Status mapping with colors and icons
-    const statusMap = {
-      pending: {
-        label: 'Pending',
-        color: 'warning',
-        icon: <AccessTime />,
-      },
-      processing: {
-        label: 'Processing',
-        color: 'info',
-        icon: <Inventory />,
-      },
-      shipped: {
-        label: 'Shipped',
-        color: 'primary',
-        icon: <LocalShipping />,
-      },
-      delivered: {
-        label: 'Delivered',
-        color: 'success',
-        icon: <CheckCircle />,
-      },
-      cancelled: {
-        label: 'Cancelled',
-        color: 'error',
-        icon: <Cancel />,
-      },
-      // Legacy statuses for backward compatibility
-      completed: {
-        label: 'Completed',
-        color: 'success',
-        icon: <CheckCircle />,
-      },
-      paid: {
-        label: 'Paid',
-        color: 'info',
-        icon: <Payment />,
-      },
-      shipping: {
-        label: 'Shipping',
-        color: 'primary',
-        icon: <LocalShipping />,
-      },
-    };
-    
-    const statusInfo = statusMap[statusLower];
-    
-    if (statusInfo) {
-      return (
-        <Chip
-          icon={statusInfo.icon}
-          label={statusInfo.label}
-          color={statusInfo.color}
-          size="small"
-        />
-      );
-    }
-    
-    // Fallback for unknown statuses - capitalize first letter
-    const capitalizedStatus = status 
-      ? status.charAt(0).toUpperCase() + status.slice(1).toLowerCase()
-      : 'Unknown';
-    
-    return (
-      <Chip
-        label={capitalizedStatus}
-        color="default"
-        size="small"
-      />
-    );
-  };
-
   if (loading && orders.length === 0) {
     return (
-      <Page title="My Orders - Online Auction Platform">
+      <Page title={t('My Orders - Online Auction Platform')}>
         <Container maxWidth="lg" sx={{ py: 8 }}>
           <Box sx={{ display: 'flex', justifyContent: 'center' }}>
             <CircularProgress />
@@ -239,7 +132,7 @@ const BidderMyOrdersPage = () => {
   }
 
   return (
-    <Page title="My Orders - Online Auction Platform">
+    <Page title={t('My Orders - Online Auction Platform')}>
       <Container maxWidth="lg" sx={{ py: 4 }}>
         {/* Header */}
         <Box sx={{ mb: 4 }}>
@@ -247,10 +140,10 @@ const BidderMyOrdersPage = () => {
             <ShoppingBag sx={{ fontSize: 40, color: 'primary.main' }} />
             <Box>
               <Typography variant="h4" fontWeight="bold" gutterBottom>
-                My Orders
+                {t('My Orders')}
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                View and manage your orders
+                {t('View and manage your orders')}
               </Typography>
             </Box>
           </Box>
@@ -258,7 +151,7 @@ const BidderMyOrdersPage = () => {
 
         {error && (
           <Alert severity="error" sx={{ mb: 3 }} onClose={() => setError(null)}>
-            {error}
+            {t(error)}
           </Alert>
         )}
 
@@ -269,66 +162,66 @@ const BidderMyOrdersPage = () => {
               <Box sx={{ textAlign: 'center', py: 8 }}>
                 <ShoppingBag sx={{ fontSize: 64, color: 'grey.400', mb: 2 }} />
                 <Typography variant="h6" color="text.secondary" gutterBottom>
-                  No orders found
+                  {t('No orders found')}
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
-                  You haven't placed any orders yet.
+                  {t('You haven\'t placed any orders yet.')}
                 </Typography>
               </Box>
             ) : (
               <>
-                <TableContainer>
+                <ResponsiveTable>
                   <Table>
                     <TableHead>
                       <TableRow>
-                        <TableCell>Product</TableCell>
-                        <TableCell>Amount</TableCell>
-                        <TableCell>Date</TableCell>
-                        <TableCell>Payment Status</TableCell>
-                        <TableCell>Order Status</TableCell>
-                        <TableCell align="right">Actions</TableCell>
+                        <TableCell>{t('Product')}</TableCell>
+                        <TableCell>{t('Amount')}</TableCell>
+                        <TableCell>{t('Date')}</TableCell>
+                        <TableCell>{t('Payment Status')}</TableCell>
+                        <TableCell>{t('Order Status')}</TableCell>
+                        <TableCell align="right">{t('Actions')}</TableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
                       {orders.map((order) => (
                         <TableRow key={order.id} hover>
-                          <TableCell>
+                          <TableCell data-label={t('Product')}>
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                               <Avatar
-                                src={order.productImage || 'https://via.placeholder.com/50'}
+                                src={order.productImage || '/placeholder-image.svg'}
                                 alt={order.productTitle}
                                 variant="rounded"
                                 sx={{ width: 50, height: 50 }}
                               />
                               <Box>
                                 <Typography variant="body2" fontWeight="bold">
-                                  {order.productTitle || 'Unknown Product'}
+                                  {order.productTitle || t('Unknown Product')}
                                 </Typography>
                                 <Typography variant="caption" color="text.secondary">
-                                  Order #{order.id}
+                                  {t('Order #')}{order.id}
                                 </Typography>
                               </Box>
                             </Box>
                           </TableCell>
-                          <TableCell>
+                          <TableCell data-label={t('Amount')}>
                             <Typography variant="body2" fontWeight={600} color="primary">
                               {formatPrice(order.amount)}
                             </Typography>
                           </TableCell>
-                          <TableCell>
+                          <TableCell data-label={t('Date')}>
                             <Typography variant="body2">
                               {order.createdAt ? fVNDate(normalizeTimestamp(order.createdAt)) : 'N/A'}
                             </Typography>
                           </TableCell>
-                          <TableCell>
-                            {getPaymentStatusChip(order.paymentStatus)}
+                          <TableCell data-label={t('Payment Status')}>
+                            <StatusChip type="payment" status={order.paymentStatus} />
                           </TableCell>
-                          <TableCell>
-                            {getOrderStatusChip(order.status)}
+                          <TableCell data-label={t('Order Status')}>
+                            <StatusChip type="order" status={order.status} />
                           </TableCell>
-                          <TableCell align="right">
+                          <TableCell data-label={t('Actions')} align="right">
                             {order.paymentStatus === 'completed' ? (
-                              <Chip label="Paid" color="success" size="small" />
+                              <Chip label={t('Paid')} color="success" size="small" />
                             ) : (
                               <Button
                                 variant="contained"
@@ -337,7 +230,7 @@ const BidderMyOrdersPage = () => {
                                 onClick={() => handlePayNow(order)}
                                 disabled={paymentModalOpen}
                               >
-                                Pay Now
+                                {t('Pay Now')}
                               </Button>
                             )}
                           </TableCell>
@@ -345,7 +238,7 @@ const BidderMyOrdersPage = () => {
                       ))}
                     </TableBody>
                   </Table>
-                </TableContainer>
+                </ResponsiveTable>
 
                 {/* Pagination */}
                 {pageInfo.totalPages > 1 && (
@@ -373,7 +266,7 @@ const BidderMyOrdersPage = () => {
             order={selectedOrder}
             onSuccess={handlePaymentSuccess}
             onError={handlePaymentError}
-            userProfile={user}
+            userProfile={profile}
           />
         )}
       </Container>

@@ -22,6 +22,7 @@ const cors = {
  * connection. Other calls get an empty success. Nothing else leaves the browser.
  */
 export async function mockApi(page, routes) {
+  await page.addInitScript(() => localStorage.setItem('language', 'en'));
   const requests = [];
   await page.route((url) => url.origin !== 'http://localhost:4173', async (route) => {
     const request = route.request();
