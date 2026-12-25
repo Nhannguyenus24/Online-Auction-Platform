@@ -52,6 +52,41 @@ version there; `latest` changes under you.
 - The gateway waits up to 10 seconds for a service that is restarting, so
   replacing `user` or `products` delays requests instead of failing them.
 
+## Back up and restore
+
+```bash
+deploy/backup.sh dump auction-$(date +%F).sql.gz   # while everything runs
+```
+
+Run it from a timer, and move the file to another place: it contains personal
+data and is not encrypted. RabbitMQ and Redis need no backup. **Keep
+`MFA_ENCRYPTION_KEY` too**, apart from the backups: without it, nobody with
+two-step login can log in.
+
+To restore, stop the services, replace the database, and start again:
+
+```bash
+docker compose -f deploy/compose.yml stop gateway products user notification chat
+deploy/backup.sh restore auction-2026-01-31.sql.gz
+docker compose -f deploy/compose.yml up -d --wait
+```
+
+Everything after the backup is lost, bids included. For less than that, turn on
+the binary log and copy it away, or use a managed MySQL.
+
+## Two-step login
+
+In production an admin cannot use the admin pages without it: after the login
+the site shows where to turn it on. `MFA_REQUIRED_ROLES` changes who needs it.
+
+Somebody who lost the phone and the recovery codes needs you. Make sure it is
+really them, then:
+
+```sql
+DELETE FROM mfa_recovery_codes WHERE user_id = ?;
+DELETE FROM user_mfa WHERE user_id = ?;
+```
+
 ## Check
 
 ```bash
@@ -60,7 +95,10 @@ deploy/smoke-test.sh
 
 builds the images, starts the same setup with throwaway passwords, runs an
 auction from registration to the closing mails and removes everything again. CI
-runs it on every backend change.
+runs it on every backend change. Two more tests use the same setup:
+
+- `deploy/smoke-test.sh drill`: things break during auctions, a backup is restored
+- `deploy/smoke-test.sh load`: 300 people bid at once (`LOAD_USERS` changes that)
 
 | Where, inside the network | Tells |
 | --- | --- |
@@ -76,6 +114,7 @@ Alertmanager with your own receiver.
 
 - [ ] New secrets, not the ones that were ever committed to this repository
 - [ ] TLS in front of the gateway and chat, no other port reachable
+- [ ] A copy of `MFA_ENCRYPTION_KEY` somewhere safe
 - [ ] A database backup, and one restore from it that worked
 - [ ] A receiver for the alerts
 - [ ] The Stripe webhook delivers (Stripe dashboard shows 200)

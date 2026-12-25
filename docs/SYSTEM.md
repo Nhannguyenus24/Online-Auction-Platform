@@ -45,11 +45,13 @@ flowchart LR
     PROD --> MQ
     MQ --> NOTI
     NOTI --> DB & SMTP
+    MQ -->|đơn hàng mới| CHAT
+    MQ -->|giá mới| GW
     CHAT --> DB
 ```
 
-Tất cả service dùng chung một database `mydb`. Ví dụ `products` ghi thẳng vào
-bảng `conversations` của chat và đọc bảng `users`. Trong bộ cài production, mỗi
+Tất cả service dùng chung một database `mydb`, nhưng mỗi bảng chỉ do một service ghi,
+trừ `notifications` và `upgrade_requests`. `products` và `notification` vẫn đọc bảng `users`. Trong bộ cài production, mỗi
 service có tài khoản MySQL riêng, chỉ có quyền nó cần
 ([`db-accounts.sh`](../backend/deploy/db-accounts.sh)); ví dụ không tài khoản nào
 sửa hay xoá được bảng `bids`.
@@ -132,6 +134,13 @@ Seller cấm một bidder thì giá tối đa của người đó bị xoá, ng�
 Giá tối đa là bí mật: API và email chỉ cho người khác thấy nhiều nhất bằng giá
 hiện hành. `bidderId` chỉ trả cho chính chủ và seller, người khác nhận `0`.
 
+**Giá trực tiếp.** Mỗi lần giá, số bid hoặc giờ kết thúc đổi, `products` gửi event
+`price.changed` qua outbox. Mỗi gateway có queue riêng nên bản nào cũng nhận được, rồi
+đẩy tới trình duyệt qua `GET /api/guest/products/{id}/live` (server-sent events). Event
+là công khai, nên không chứa tên, id người dùng hay giá tối đa. Trình duyệt mất kết nối
+thì tự nối lại và hỏi lại giá. Mỗi gateway giữ tối đa 5000 kết nối, 30 mỗi địa chỉ
+(`live-prices.*`).
+
 ### 3.2 Kết thúc phiên
 
 `AuctionCloser` quét MySQL mỗi giây (`auction.close-interval-ms`) để tìm phiên
@@ -140,8 +149,9 @@ hiện hành. `bidderId` chỉ trả cho chính chủ và seller, người khác
 đóng sớm. Phiên quá hạn trong lúc service tắt được đóng ngay khi bật lại.
 
 Người thắng là người có giá tối đa cao nhất trong `proxy_bids`. Đổi trạng thái,
-tạo đơn, tạo hội thoại và ghi email vào outbox nằm trong một transaction: lỗi
-giữa chừng thì không có gì được ghi, lượt quét sau làm lại. Mỗi sản phẩm chỉ có
+tạo đơn và ghi event vào outbox nằm trong một transaction: lỗi giữa chừng thì
+không có gì được ghi, lượt quét sau làm lại. Chat mở hội thoại khi nhận event
+`order.created`. Mỗi sản phẩm chỉ có
 tối đa một đơn chưa huỷ (`uq_orders_live_product`).
 
 ### 3.3 Mua ngay
@@ -189,7 +199,7 @@ chưa huỷ; câu truy vấn để tìm nằm ngay trong file.
 
 | Nhóm | Bảng |
 | --- | --- |
-| Người dùng | `users`, `refresh_tokens` (chỉ lưu hash), `upgrade_requests`, `reviews` |
+| Người dùng | `users`, `refresh_tokens` (chỉ lưu id của token), `user_mfa` (mã hoá), `mfa_recovery_codes` (chỉ lưu hash), `upgrade_requests`, `reviews` |
 | Đấu giá | `categories`, `products`, `product_images`, `bids` (chỉ thêm), `proxy_bids`, `product_bans`, `watchlists`, `questions` |
 | Sau đấu giá | `orders`, `conversations`, `messages` |
 | Thông báo | `notifications`, `outbox_events`, `processed_events` |
@@ -202,7 +212,7 @@ chưa huỷ; câu truy vấn để tìm nằm ngay trong file.
 | `forgot_password:{email}` | string | OTP đặt lại mật khẩu | 10 phút |
 | `<key OTP>:attempts` | hash | Số lần thử, tối đa 5 mỗi mã | 10 phút |
 | `<key OTP>:sends:{giờ}` | hash | Số lần yêu cầu gửi lại, tối đa 5 mỗi giờ | 1 giờ |
-
+| `mfa:attempts:{userId}:{15 phút}` | hash | Số lần thử mã đăng nhập hai bước, tối đa 5 | 15 phút |
 | `ratelimit:*` | string | Bộ đếm request của gateway | 1 phút |
 
 Chỉ `user` và `gateway` dùng Redis. Các key `auction:*` và `profile:*` của bản cũ không còn
@@ -217,6 +227,9 @@ Chỉ `user` và `gateway` dùng Redis. Các key `auction:*` và `profile:*` c�
 | `auction.events` | topic exchange | Nơi nhận mọi event |
 | `notification.mail` | queue | Email cần gửi, routing key `mail.*` |
 | `notification.mail.dead` | queue | Message vẫn lỗi sau khi thử lại, chờ xử lý tay |
+| `chat.orders` | queue | Đơn hàng mới, routing key `order.created`. Chat mở hội thoại |
+| `chat.orders.dead` | queue | Như trên, chờ xử lý tay |
+| tên tự sinh | queue | Mỗi gateway một queue cho `price.changed`, tự xoá khi gateway tắt |
 
 `products` ghi event vào `outbox_events` cùng transaction với thay đổi, rồi
 `OutboxRelay` gửi và chờ broker xác nhận. Broker tắt thì event nằm lại trong bảng.
@@ -238,6 +251,10 @@ code, luôn dùng `TimeUtils`, không dùng `LocalDateTime.now()`.
   giây bị coi là token bị đánh cắp: cả phiên đăng nhập đó bị huỷ. Đăng xuất huỷ
   phiên hiện tại; đổi hoặc đặt lại mật khẩu huỷ mọi phiên. Access token đã phát
   vẫn dùng được tới khi hết 15 phút.
+- Đăng nhập hai bước (tuỳ chọn, bật ở trang `/security`): sau mật khẩu hoặc Google, nhập
+  mã từ ứng dụng xác thực (TOTP) hoặc mã khôi phục. Mỗi mã dùng một lần, tối đa 5 lần thử
+  trong 15 phút. Bật hoặc tắt đều huỷ mọi phiên. Access token có claim `mfa`; role nằm
+  trong `MFA_REQUIRED_ROLES` mà thiếu claim này thì chỉ có quyền như bidder.
 - Claim `type` phân biệt access và refresh, loại này không dùng thay loại kia được.
 - `gateway`, `user` và `chat` phải dùng cùng `JWT_SECRET`.
 - Chat: REST cần header `Authorization`, STOMP cần header đó ở frame CONNECT. Chỉ
@@ -251,6 +268,7 @@ code, luôn dùng `TimeUtils`, không dùng `LocalDateTime.now()`.
 | `/api/seller/**` | seller hoặc admin |
 | `/api/admin/**` | admin |
 | `POST /api/webhooks/stripe` | chữ ký của Stripe |
+| `/api/auth/mfa/**` | đã đăng nhập |
 | còn lại, gồm thanh toán và `/actuator/**` | đã đăng nhập |
 
 Service gRPC tin `user_id` trong request, nhưng chỉ nhận request có header
@@ -278,11 +296,12 @@ Swagger của gateway: `http://localhost:8080/swagger-ui.html`, của chat:
 
 | Nhóm | Endpoint tiêu biểu |
 | --- | --- |
+| Đăng nhập hai bước | `GET /api/auth/mfa`, `POST /api/auth/mfa/{setup,enable,disable}` |
 | Auth | `POST /api/auth/{register,login,refresh,logout,verify-otp,google,forgot-password,reset-password}` |
-| Khách | `GET /api/guest/categories`, `/products/{top-ending,top-bids,top-price,by-category,search}` |
+| Khách | `GET /api/guest/categories`, `/products/{top-ending,top-bids,top-price,by-category,search}`, `/products/{id}/live` (SSE) |
 | Bidder | `GET /api/bidder/products/{id}`, `POST .../bids`, `POST .../buy-now`, `GET /api/bidder/{bids,orders,watchlist}` |
 | Seller | `POST /api/seller/listings`, `POST /api/seller/products/{id}/reject-bidder`, `PATCH /api/seller/orders/{id}/status` |
-| Admin | `/api/admin/{statistics,users,upgrade-requests,categories,products}` |
+| Admin | `/api/admin/{statistics,users,upgrade-requests,categories,products,suspicious-bidders}` |
 | Thanh toán | `POST /api/create-payment-intent`, `POST /api/confirm-payment`, `POST /api/webhooks/stripe` |
 | Chat | `/api/chat/**`, STOMP `/ws-chat`, gửi tới `/app/chat.send`, nhận từ `/topic/chat.{orderId}` |
 
@@ -295,11 +314,13 @@ không tự đọc file `.env`, phải nạp vào môi trường của shell.
 | --- | --- |
 | `JWT_SECRET` | gateway, user, chat. **Bắt buộc**, tối thiểu 32 ký tự. Thiếu, quá ngắn hoặc dùng giá trị mẫu trong repo thì service không khởi động. Tạo bằng `openssl rand -hex 32` |
 | `GRPC_INTERNAL_TOKEN` | gateway, user, products. **Bắt buộc**, cùng một giá trị, tối thiểu 32 ký tự |
+| `MFA_ENCRYPTION_KEY` | user. 64 ký tự hex. Thiếu thì không ai bật được đăng nhập hai bước; bắt buộc ở production. **Mất hoặc đổi khoá là khoá mọi tài khoản đã bật** |
+| `MFA_REQUIRED_ROLES` | gateway. Role phải đăng nhập hai bước, cách nhau bằng dấu phẩy. Mặc định trống, ở production là `admin` |
 | `MYSQL_URL`, `MYSQL_USER`, `MYSQL_PASSWORD` | user, products, notification |
 | `MYSQL_JDBC_URL` | products, để chạy Flyway. Phải trỏ cùng database với `MYSQL_URL` |
 | `CHAT_DB_HOST`, `CHAT_DB_PORT`, `CHAT_DB_NAME`, `CHAT_DB_USER`, `CHAT_DB_PASSWORD`, `CHAT_SERVICE_PORT` | chat |
 | `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | user, gateway |
-| `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USER`, `RABBITMQ_PASSWORD` | user, products, notification |
+| `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USER`, `RABBITMQ_PASSWORD` | mọi service |
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` | notification |
 | `FRONTEND_URL` | notification, địa chỉ của link trong email |
 | `USER_SERVICE_HOST`, `PRODUCT_SERVICE_HOST` | gateway, địa chỉ của hai service gRPC |
@@ -355,6 +376,10 @@ Muốn chạy đúng như production từ image, hoặc kiểm tra cả hệ th�
 
 | Tình huống | Cần làm |
 | --- | --- |
+| Nghi seller tự đẩy giá | Trang admin "Suspicious bidders": người bid nhiều phiên của một seller nhưng hiếm khi thắng. Chỉ là dấu hiệu, cần kiểm tra thêm |
+| Sao lưu, khôi phục, mất điện thoại xác thực | Xem [DEPLOYMENT.md](../backend/DEPLOYMENT.md) |
+| Mất RabbitMQ | Đặt giá và đóng phiên vẫn chạy. Email, hội thoại và giá trực tiếp có lại khi RabbitMQ chạy lại |
+| Hội thoại không mở | Xem `chat.orders.dead` tại `http://localhost:15672` |
 | Khởi động lại `products` | An toàn, phiên quá hạn được đóng ngay khi bật lại |
 | Chạy nhiều bản `products` | Hỗ trợ: đóng phiên và gửi outbox đều dùng khoá trong MySQL |
 | Mất dữ liệu Redis | Chỉ mất OTP đang chờ và bộ đếm, người dùng yêu cầu mã mới |
@@ -374,6 +399,18 @@ Cảnh báo nằm ở [`alerts.yml`](../monitoring/prometheus/alerts.yml), có t
 trong CI. Quan trọng nhất: `auction_overdue` (phiên đã hết giờ chưa đóng),
 `outbox_oldest_age_seconds` (event kẹt), số message trong `notification.mail.dead`
 và thời gian đặt giá `auction_bid_seconds`. Chưa có nơi nhận cảnh báo.
+
+### Kiểm tra tải và diễn tập sự cố
+
+`backend/deploy/smoke-test.sh drill` chạy trong CI: tắt RabbitMQ và Redis, giết `products`
+lúc phiên kết thúc, giết MySQL ngay sau 20 bid, rồi xoá dữ liệu và khôi phục từ bản sao
+lưu. Không bid nào đã nhận bị mất và mỗi phiên chỉ có một đơn.
+
+`backend/deploy/smoke-test.sh load`: 300 người xem và đặt giá trên 5 phiên, 2/3 dồn vào
+một phiên, trong 80 giây. Kết quả ngày 25/12/2026 trên **một máy cá nhân** chạy mọi thứ:
+khoảng 85 lượt đặt giá mỗi giây, không lỗi, p95 là 7 ms, p99 là 11 ms, và mọi bid đã nhận
+đều có trong MySQL. Con số này không thay cho đo trên máy chủ thật, và chưa đo số người
+xem giá trực tiếp.
 
 CI và cách phát hành frontend, backend: [`.github/CI.md`](../.github/CI.md).
 

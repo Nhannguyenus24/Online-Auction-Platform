@@ -3,7 +3,7 @@
 Mục tiêu: đặt giá đúng và công bằng trong mọi tình huống, bịt các lỗ hổng đang
 khai thác được, rồi mới nâng nền tảng lên mức enterprise.
 
-> **Trạng thái:** giai đoạn 0, 1 và 2 đã làm xong trong code. Các bảng ở mục 2 mô tả tình
+> **Trạng thái:** giai đoạn 0 tới 3 đã làm xong trong code, trừ tự động triển khai. Các bảng ở mục 2 mô tả tình
 > trạng **trước** khi vá, tại commit `0dfb489`; phần còn lại xem mục 6.
 >
 > **Lưu ý:** repo này đang công khai. Chỉ push file này cùng lúc hoặc sau khi bản
@@ -317,7 +317,6 @@ chỗ khác với thiết kế ở mục 3:
   VND và trần 1 tỷ thì không mất chính xác.
 - Chuyển thẳng sang `proxy_bids`, không chạy song song hai cách tính như mục 3.8.
   Dữ liệu cũ được nạp trong migration `V2`.
-- `PRICE_CHANGED` để lại cho giai đoạn 3, vì chưa có nơi nào nhận.
 - Chưa tự huỷ đơn khi người thắng không trả tiền: cần quyết định ở mục 7.
 
 | Việc | Mã | Cỡ |
@@ -356,7 +355,7 @@ Khác với thiết kế ban đầu:
 
 Chưa làm: mTLS, trace xuyên service, circuit breaker, ký token bằng RS256, chuyển
 access token khỏi `localStorage`, đưa chat ra sau gateway, máy trạng thái đơn hàng.
-Cần thêm từ bên ngoài: máy chủ staging, nơi nhận cảnh báo, sao lưu MySQL.
+Cần thêm từ bên ngoài: máy chủ staging, nơi nhận cảnh báo, nơi cất bản sao lưu.
 
 Phát hiện thêm: frontend gọi `/api/{bidder,seller}/profile/ratings/{received,given,pending}`
 nhưng backend chưa bao giờ có các đường dẫn này, nên phần đánh giá trong trang hồ
@@ -364,8 +363,22 @@ sơ luôn trống.
 
 ### Giai đoạn 3: mở rộng
 
-Đẩy giá theo thời gian thực, phát hiện đẩy giá, MFA, tách sở hữu dữ liệu giữa các
-service, tự động triển khai, kiểm thử tải và diễn tập sự cố.
+**Đã làm xong phần code, trừ tự động triển khai**: việc đó cần một máy chủ.
+
+| Việc | Kết quả |
+| --- | --- |
+| Đẩy giá theo thời gian thực | Outbox, RabbitMQ, gateway, server-sent events. Thay cho việc hỏi lại mỗi 5 giây |
+| Phát hiện đẩy giá | Báo cáo cho admin: bidder bám một seller mà hiếm khi thắng. Không tự khoá ai |
+| MFA | TOTP và mã khôi phục cho mọi tài khoản, bắt buộc với admin ở production, bật cho seller bằng `MFA_REQUIRED_ROLES` |
+| Tách sở hữu dữ liệu | `products` không còn ghi vào bảng của chat và mất luôn quyền đó trong MySQL |
+| Kiểm thử tải | `smoke-test.sh load`, kết quả ở [SYSTEM.md](SYSTEM.md#kiểm-tra-tải-và-diễn-tập-sự-cố) |
+| Diễn tập sự cố, sao lưu | `smoke-test.sh drill` chạy trong CI, `backup.sh` để sao lưu và khôi phục |
+
+Chưa làm: `products` và `notification` vẫn đọc thẳng bảng `users`, các service vẫn chung
+một database. Báo cáo đẩy giá chưa so địa chỉ IP hay thiết bị, vì hệ thống không lưu chúng.
+
+Phát hiện và sửa thêm: đăng nhập Google thất bại vẫn trả 200, trang sản phẩm lỗi khi sản
+phẩm không có giá mua ngay (`NULL`), tham số ngoài giới hạn trả 500.
 
 ## 7. Cần quyết định
 
