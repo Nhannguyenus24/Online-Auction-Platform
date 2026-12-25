@@ -8,5 +8,9 @@ services:
       SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: "false"
       SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE: "false"
       SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_REQUIRED: "false"
+  gateway:
+    environment:
+      # The test logs in more often than a person. Its last check goes over this limit
+      RATE_LIMIT_CREDENTIALS_PER_MINUTE: 60
   prometheus:
     ports: ["${PROMETHEUS_PORT}:9090"]

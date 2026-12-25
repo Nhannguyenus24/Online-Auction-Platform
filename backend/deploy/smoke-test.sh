@@ -4,9 +4,18 @@
 # Finds what unit tests cannot: a broken image, a missing setting of the prod
 # profile, a database account without a right it needs.
 #
-# Usage: deploy/smoke-test.sh [--no-build]
+# Usage: deploy/smoke-test.sh [--no-build] [smoke|load|drill]
+#
+#   smoke   the auction above, which CI runs for every change
+#   load    hundreds of people bid at once, then every bid is accounted for
+#   drill   RabbitMQ, Redis, products and MySQL fail during auctions; a backup is restored
 set -euo pipefail
 cd "$(dirname "$0")"
+
+build=1
+[ "${1:-}" = --no-build ] && build='' && shift
+test=${1:-smoke}
+[ -f "${test}_test.py" ] || { echo "No such test: $test" >&2; exit 2; }
 
 work=$(mktemp -d)
 export COMPOSE_PROJECT_NAME=auction-smoke
@@ -23,6 +32,11 @@ export GATEWAY_PORT=18080 CHAT_PORT=18085 MAIL_UI_PORT=18025 PROMETHEUS_PORT=190
   echo 'MAIL_PORT=1025'
   echo 'MAIL_FROM_ADDRESS=auction@example.com'
 } > "$work/env"
+# Compose prefers the variables of this shell, such as a JWT_SECRET for local development
+set -a
+# shellcheck source=/dev/null
+. "$work/env"
+set +a
 
 compose() { docker compose --env-file "$work/env" -f compose.yml -f compose.smoke.yml "$@"; }
 
@@ -38,13 +52,13 @@ finish() {
 }
 trap finish EXIT
 
-[ "${1:-}" = --no-build ] || compose build --quiet
+[ -z "$build" ] || compose build --quiet
 compose up --detach --wait --wait-timeout 240 --quiet-pull
-python3 smoke_test.py "$work/env"
+python3 "${test}_test.py" "$work/env"
 
 # An account that lacks a right shows up here even if nobody noticed the failure
 if compose logs --no-color | grep -i 'command denied'; then
   echo 'A service was refused by the database, see db-accounts.sh' >&2
   exit 1
 fi
-echo 'Smoke test passed'
+echo "Test passed: $test"

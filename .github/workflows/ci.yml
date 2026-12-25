@@ -367,6 +367,9 @@ jobs:
       - name: Build the images and run an auction on them
         run: backend/deploy/smoke-test.sh
 
+      - name: Break RabbitMQ, Redis, products and MySQL during auctions, restore a backup
+        run: backend/deploy/smoke-test.sh --no-build drill
+
   # ---------------------------------------------------------------------------
   # 9. Frontend: lint, test and build, with the same workflow that builds releases
   # ---------------------------------------------------------------------------

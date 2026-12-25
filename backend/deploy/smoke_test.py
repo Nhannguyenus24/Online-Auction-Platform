@@ -1,117 +1,14 @@
-"""One auction from registration to the closing mails, against a running stack.
-
-Started by smoke-test.sh, which sets the ports. Standard library only.
-"""
+"""One auction from registration to the closing mails, against a running stack."""
 import base64
-import hmac
 import json
-import os
 import re
-import subprocess
-import sys
-import time
-import urllib.error
 import urllib.request
 import uuid
-from pathlib import Path
 
-API = f"http://localhost:{os.environ['GATEWAY_PORT']}"
-CHAT = f"http://localhost:{os.environ['CHAT_PORT']}"
-MAIL = f"http://localhost:{os.environ['MAIL_UI_PORT']}/api/v1"
-PROMETHEUS = f"http://localhost:{os.environ['PROMETHEUS_PORT']}/api/v1"
-ENV = dict(line.split("=", 1) for line in Path(sys.argv[1]).read_text().splitlines())
-SAMPLE_DATA = Path(__file__).parents[2] / "docs" / "sample_data.sql"
-PASSWORD = "Passw0rd!X"
+from stack import (API, CHAT, ENV, MAIL, PASSWORD, PROMETHEUS, Client, app_code, check, eventually, fetch,
+                   load_sample_data, mails, refresh, sql, value)
 
-
-def check(what, condition, detail=""):
-    print("ok  " if condition else "FAIL", what, "" if condition else detail, flush=True)
-    if not condition:
-        sys.exit(1)
-
-
-def sql(query, user="root", password=None):
-    return subprocess.run(
-        ["docker", "exec", "-i", "-e", f"MYSQL_PWD={password or ENV['MYSQL_ROOT_PASSWORD']}",
-         f"{os.environ['COMPOSE_PROJECT_NAME']}-mysql-1", "mysql", "--default-character-set=utf8mb4",
-         "-N", f"-u{user}", "auction"],
-        input=query, capture_output=True, text=True)
-
-
-def value(query):
-    result = sql(query)
-    check(f"query: {query[:60]}", result.returncode == 0, result.stderr)
-    return result.stdout.strip()
-
-
-def fetch(url, **kwargs):
-    request = urllib.request.Request(url, **kwargs)
-    try:
-        response = urllib.request.urlopen(request, timeout=20)
-    except urllib.error.HTTPError as error:
-        response = error
-    body = response.read()
-    try:
-        body = json.loads(body)
-    except ValueError:
-        pass
-    return response.status, body, response.headers
-
-
-def eventually(what, probe, seconds=40):
-    end = time.time() + seconds
-    while not (result := probe()) and time.time() < end:
-        time.sleep(1)
-    check(what, result, f"not within {seconds} s")
-    return result
-
-
-class Client:
-    def __init__(self):
-        self.token = self.cookie = None
-
-    def call(self, method, path, body=None, base=API, **headers):
-        headers = {key.replace("_", "-"): text for key, text in headers.items()}
-        headers["Content-Type"] = "application/json"
-        if self.token:
-            headers["Authorization"] = f"Bearer {self.token}"
-        if self.cookie:
-            headers["Cookie"] = f"refresh_token={self.cookie}"
-        data = None if body is None else json.dumps(body).encode()
-        status, answer, received = fetch(base + path, method=method, data=data, headers=headers)
-        cookie = re.search(r"refresh_token=([^;]+)", received.get("Set-Cookie") or "")
-        self.cookie = cookie.group(1) if cookie else self.cookie
-        return status, answer
-
-    def login(self, email, code=None):
-        status, answer = self.call("POST", "/api/auth/login", {"email": email, "password": PASSWORD, "mfaCode": code})
-        check(f"{email} logs in", status == 200 and "accessToken" in answer["data"], answer)
-        self.token = answer["data"]["accessToken"]
-        return self
-
-
-def refresh(cookie):
-    client = Client()
-    client.cookie = cookie
-    return client.call("POST", "/api/auth/refresh", {})[0], client.cookie
-
-
-def app_code(secret, later=0):
-    """What an authenticator app shows, `later` steps of 30 seconds from now."""
-    step = int(time.time()) // 30 + later
-    digest = hmac.digest(base64.b32decode(secret), step.to_bytes(8, "big"), "sha1")
-    start = digest[-1] & 15
-    return f"{(int.from_bytes(digest[start:start + 4], 'big') & 0x7FFFFFFF) % 1_000_000:06}"
-
-
-def mails(address):
-    listed = fetch(f"{MAIL}/messages")[1]["messages"]
-    return {m["Subject"]: m["ID"] for m in listed if m["To"][0]["Address"] == address}
-
-
-# It replaces everything in the database, so it comes first
-result = sql(SAMPLE_DATA.read_text())
-check("load the sample data", result.returncode == 0, result.stderr)
+load_sample_data()
 
 # --- An account: registration, code by mail, sessions -------------------------
 email = "smoke@example.com"
@@ -233,5 +130,5 @@ eventually("Prometheus reaches every service", targets_up)
 rules = [rule for group in fetch(f"{PROMETHEUS}/rules")[1]["data"]["groups"] for rule in group["rules"]]
 check("the alert rules work", rules and all(rule["health"] == "ok" for rule in rules), rules)
 
-attempts = [Client().call("POST", "/api/auth/login", {"email": "nobody@example.com", "password": "x"})[0] for _ in range(25)]
+attempts = [Client().call("POST", "/api/auth/login", {"email": "nobody@example.com", "password": "x"})[0] for _ in range(65)]
 check("guessing passwords is limited", attempts[-1] == 429, attempts)

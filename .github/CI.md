@@ -165,7 +165,10 @@ classes are listed in [its pom](../backend/products/pom.xml).
 
 The full stack job catches what these tests cannot: a broken image, a setting
 missing in the `prod` profile, a database account without a right it needs. Run
-it locally with `backend/deploy/smoke-test.sh`.
+it locally with `backend/deploy/smoke-test.sh`. The job then runs the same script
+with `drill`: RabbitMQ, Redis, `products` and MySQL fail during auctions, and a
+backup is restored. `smoke-test.sh load` is a load test; its result depends on the
+machine, so CI does not run it.
 
 The frontend job runs `npm ci --legacy-peer-deps`, `npm run lint`, `npm test`,
 `npm run test:e2e` and `npm run build`. The browser tests answer the API calls
