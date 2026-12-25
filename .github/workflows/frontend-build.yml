@@ -1,0 +1,89 @@
+# Lint and build the SPA. Shared by ci.yml (every change) and
+# frontend-release.yml (tagged releases) so that a release is built by exactly
+# the steps that validated the change.
+name: Frontend build
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to build. Defaults to the commit that triggered the caller.
+        type: string
+        default: ''
+      version:
+        description: Version to stamp into the build, e.g. 1.2.3. Empty for CI builds.
+        type: string
+        default: ''
+      artifact-name:
+        description: Upload dist/ under this name. Empty to discard the build.
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Lint and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        # react-helmet-async still declares a React 18 peer range, so a strict
+        # resolution cannot install the React 19 tree this app uses.
+        run: npm ci --legacy-peer-deps
+
+      - name: Lint
+        # Advisory for now: the existing sources carry pre-existing eslint
+        # errors. Drop continue-on-error once they are cleared to make it a gate.
+        continue-on-error: true
+        run: |
+          npm run lint || {
+            echo "::warning title=ESLint::npm run lint reported problems (not blocking yet)"
+            exit 1
+          }
+
+      - name: Build
+        # Vite inlines these into the bundle, so they are public by definition:
+        # they come from repository variables, never from secrets.
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_CHAT_API_URL: ${{ vars.VITE_CHAT_API_URL }}
+          VITE_CHAT_WS_URL: ${{ vars.VITE_CHAT_WS_URL }}
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+          VITE_RECAPTCHA_SITE_KEY: ${{ vars.VITE_RECAPTCHA_SITE_KEY }}
+          VITE_STRIPE_PUBLISHABLE_KEY: ${{ vars.VITE_STRIPE_PUBLISHABLE_KEY }}
+        run: npm run build
+
+      - name: Stamp the version
+        if: inputs.version != ''
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          jq -n --arg version "$VERSION" --arg commit "$(git rev-parse HEAD)" \
+            '{version: $version, commit: $commit}' > dist/version.json
+          cat dist/version.json
+
+      - name: Upload the build
+        if: inputs.artifact-name != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact-name }}
+          path: frontend/dist/
+          retention-days: 7
+          if-no-files-found: error

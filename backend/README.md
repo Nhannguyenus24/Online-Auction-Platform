@@ -83,7 +83,8 @@ REDIS_HOST=localhost
 REDIS_PASSWORD=
 
 # JWT
-JWT_SECRET=your_secure_jwt_secret_minimum_32_characters
+# Required by gateway, user and chat. Generate with: openssl rand -hex 32
+JWT_SECRET=
 
 # Email (for notifications)
 MAIL_USERNAME=your_email@gmail.com
@@ -220,7 +221,7 @@ docker build -t auction-products:1.0.0 --build-arg SERVICE_NAME=products .
 ```bash
 docker run -e SPRING_PROFILES_ACTIVE=prod \
            -e MYSQL_PASSWORD=secure_password \
-           -e JWT_SECRET=secure_jwt_secret \
+           -e JWT_SECRET="$JWT_SECRET" \
            -p 8080:8080 \
            auction-gateway:1.0.0
 ```

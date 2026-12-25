@@ -8,7 +8,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import com.auction.proto.rating.*;
-import com.auction.utils.JsonUtils;
 
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
@@ -53,19 +52,19 @@ public class RatingGrpcClient {
 
     // Add or update user rating
     public Mono<AddUserRatingResponse> addUserRating(AddUserRatingRequest request) {
-        log.info("gRPC addUserRating request: {}", JsonUtils.toJson(request));
+        log.debug("gRPC addUserRating request");
         return ratingServiceStub.addUserRating(Mono.just(request));
     }
 
     // Delete user rating
     public Mono<DeleteUserRatingResponse> deleteUserRating(DeleteUserRatingRequest request) {
-        log.info("gRPC deleteUserRating request: {}", JsonUtils.toJson(request));
+        log.debug("gRPC deleteUserRating request");
         return ratingServiceStub.deleteUserRating(Mono.just(request));
     }
 
     // Get user ratings
     public Mono<GetUserRatingsResponse> getUserRatings(GetUserRatingsRequest request) {
-        log.info("gRPC getUserRatings request: {}", JsonUtils.toJson(request));
+        log.debug("gRPC getUserRatings request");
         return ratingServiceStub.getUserRatings(Mono.just(request));
     }
 }

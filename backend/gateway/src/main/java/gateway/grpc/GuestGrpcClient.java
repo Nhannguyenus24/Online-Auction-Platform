@@ -8,7 +8,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import com.auction.proto.guest.*;
-import com.auction.utils.JsonUtils;
 
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
@@ -53,37 +52,37 @@ public class GuestGrpcClient {
 
     // Get Categories
     public Mono<GetCategoriesResponse> getCategories(GetCategoriesRequest request) {
-        log.info("gRPC getCategories request: {}", JsonUtils.toJson(request));
+        log.debug("gRPC getCategories request");
         return guestServiceStub.getCategories(Mono.just(request));
     }
 
     // Get Top Ending Products
     public Mono<GetTopProductsResponse> getTopEndingProducts(GetTopEndingProductsRequest request) {
-        log.info("gRPC getTopEndingProducts request: {}", JsonUtils.toJson(request));
+        log.debug("gRPC getTopEndingProducts request");
         return guestServiceStub.getTopEndingProducts(Mono.just(request));
     }
 
     // Get Top Bid Count Products
     public Mono<GetTopProductsResponse> getTopBidCountProducts(GetTopBidCountProductsRequest request) {
-        log.info("gRPC getTopBidCountProducts request: {}", JsonUtils.toJson(request));
+        log.debug("gRPC getTopBidCountProducts request");
         return guestServiceStub.getTopBidCountProducts(Mono.just(request));
     }
 
     // Get Top Price Products
     public Mono<GetTopProductsResponse> getTopPriceProducts(GetTopPriceProductsRequest request) {
-        log.info("gRPC getTopPriceProducts request: {}", JsonUtils.toJson(request));
+        log.debug("gRPC getTopPriceProducts request");
         return guestServiceStub.getTopPriceProducts(Mono.just(request));
     }
 
     // List Products by Category
     public Mono<ListProductsByCategoryResponse> listProductsByCategory(ListProductsByCategoryRequest request) {
-        log.info("gRPC listProductsByCategory request: {}", JsonUtils.toJson(request));
+        log.debug("gRPC listProductsByCategory request");
         return guestServiceStub.listProductsByCategory(Mono.just(request));
     }
 
     // List Products by Name
     public Mono<ListProductsByCategoryResponse> listProductsByName(ListProductsByNameRequest request) {
-        log.info("gRPC listProductsByName request: {}", JsonUtils.toJson(request));
+        log.debug("gRPC listProductsByName request");
         return guestServiceStub.listProductsByName(Mono.just(request));
     }
 }

@@ -1,7 +1,18 @@
-# CI — Phase 1
+# CI and releases
 
-Every push and pull request runs [`.github/workflows/ci.yml`](workflows/ci.yml).
-Phase 1 answers four questions before any code is merged:
+| Workflow | Runs on | Purpose |
+| --- | --- | --- |
+| [`ci.yml`](workflows/ci.yml) | every push and pull request | validate the change |
+| [`frontend-release.yml`](workflows/frontend-release.yml) | manual run, or a pushed `frontend-v*` tag | tag and release the frontend |
+| [`frontend-build.yml`](workflows/frontend-build.yml) | called by both of the above | lint and build the SPA |
+
+Validation and release share one build, so a release is produced by the same
+steps that validated the change. To release the frontend, jump to
+[Frontend releases](#frontend-releases).
+
+## Validation pipeline
+
+`ci.yml` answers these questions before any code is merged:
 
 | # | Stage | Question | Script |
 | - | ----- | -------- | ------ |
@@ -89,7 +100,7 @@ that must be rebuilt, so a frontend-only change never waits for a backend build.
 | `backend/<service>/**` | build and test that service only |
 | `backend/common_libs/**` | shared code — test the libraries and build **all** services |
 | `backend/pom.xml`, `backend/Dockerfile` | build and test **all** services |
-| `.github/workflows/**`, `.github/scripts/**` | full backend build, to validate the pipeline itself |
+| `.github/workflows/**`, `.github/scripts/**` | full backend and frontend build, to validate the pipeline itself |
 | `frontend/**` | lint and build the SPA |
 | `docs/**`, `*.md`, `monitoring/**`, `docker-compose.yml` | no build |
 
@@ -129,10 +140,10 @@ The frontend job runs `npm ci --legacy-peer-deps`, `npm run lint` and
 `npm run build`. `--legacy-peer-deps` is required because `react-helmet-async`
 still declares a React 18 peer range while the app is on React 19.
 
-`npm run lint` is **advisory in phase 1**: the current sources report 35 eslint
+`npm run lint` is **advisory for now**: the current sources report 35 eslint
 errors (mostly unused variables), so failing on them would block every change.
-Remove `continue-on-error: true` from the Lint step once they are fixed to turn
-it into a real gate.
+Remove `continue-on-error: true` from the Lint step in `frontend-build.yml` once
+they are fixed to turn it into a real gate.
 
 ## Branch protection
 
@@ -145,8 +156,99 @@ Note that the freshness stage reports success rather than skipping on a push to
 `main`: a skipped job makes GitHub skip everything downstream of it, which would
 silently cancel the build.
 
-## Next phases
+## Frontend releases
 
-Phase 1 deliberately stops at "does it build and do the tests pass". Later
-phases can add static analysis and coverage gates, container image builds, and
-deployment.
+The frontend is versioned on its own, independently from the backend services,
+with git tags:
+
+| Tag | Meaning |
+| --- | --- |
+| `frontend-v1.4.0` | stable release |
+| `frontend-v1.4.0-rc.1` | release candidate, published as a GitHub pre-release |
+
+The tag is the only source of truth. `package.json` stays at `0.0.0` on purpose,
+so releasing never needs a version bump commit on `main`.
+
+### Release from GitHub
+
+**Actions → Frontend release → Run workflow**, on `main`. Or:
+
+```bash
+gh workflow run frontend-release.yml                              # automatic bump
+gh workflow run frontend-release.yml -f bump=minor                # explicit bump
+gh workflow run frontend-release.yml -f release-candidate=true    # -rc.N
+gh workflow run frontend-release.yml -f dry-run=true              # build only, no tag
+```
+
+```
+1 Version  ->  2 Build  ->  3 Tag and release
+```
+
+The tag is created last, so a broken build never leaves a tag behind.
+
+`auto` reads the commits that touched `frontend/` since the last stable tag:
+
+| Commits | Bump |
+| --- | --- |
+| `type(scope)!:` or a `BREAKING CHANGE:` footer | major (minor while on `0.x`) |
+| at least one `feat` | minor |
+| anything else | patch |
+| nothing changed in `frontend/` | the run fails, there is nothing to release |
+
+The first release is `frontend-v0.1.0`. Moving to `1.0.0` is always explicit:
+`bump=major`.
+
+### Release from a local tag
+
+```bash
+git fetch origin --tags && git switch main && git pull
+tag=$(.github/scripts/frontend-version.sh next)
+git tag -a "$tag" -m "Release $tag" && git push origin "$tag"
+```
+
+The workflow rejects a malformed tag and a tag on a commit that is not on `main`.
+The tag itself already exists at that point: delete it with
+`git push origin --delete <tag>`.
+
+### What a release contains
+
+A GitHub release with notes generated from the commits, plus:
+
+- `frontend-vX.Y.Z.tar.gz`: the content of `dist/`
+- `frontend-vX.Y.Z.tar.gz.sha256`: its checksum
+
+The build includes `/version.json` with the version and commit, so
+`curl https://<host>/version.json` tells which release is deployed.
+
+### Configuration
+
+Vite inlines its configuration at build time. Set these under **Settings →
+Secrets and variables → Actions → Variables**. They end up in the public bundle,
+so never put a secret there.
+
+| Variable | When missing |
+| --- | --- |
+| `VITE_API_URL`, `VITE_CHAT_API_URL`, `VITE_CHAT_WS_URL` | the bundle calls `localhost`; the release warns but continues |
+| `VITE_GOOGLE_CLIENT_ID`, `VITE_RECAPTCHA_SITE_KEY`, `VITE_STRIPE_PUBLISHABLE_KEY` | Google login, reCAPTCHA or payment does not work |
+
+One build therefore targets one environment.
+
+### Protect the tags
+
+Add a tag ruleset for `frontend-v*` that blocks updates and deletions, so a
+published version cannot be moved to another commit.
+
+### Changing the version rules
+
+The logic lives in [`frontend-version.sh`](scripts/frontend-version.sh). CI runs
+its tests on every change:
+
+```bash
+.github/scripts/test-frontend-version.sh
+```
+
+## Next steps
+
+The pipeline stops at a GitHub release: nothing is deployed yet. Static analysis,
+coverage gates, container images, backend tags and deployment are ordered in
+[`docs/IMPROVEMENT_PLAN.md`](../docs/IMPROVEMENT_PLAN.md).

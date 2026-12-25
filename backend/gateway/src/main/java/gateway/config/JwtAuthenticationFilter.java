@@ -56,7 +56,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 String token = authHeader.substring(7);
                 
                 // Validate and decode JWT using JwtUtils
-                JWTClaimsSet claims = jwtUtils.validateToken(token);
+                JWTClaimsSet claims = jwtUtils.validateAccessToken(token);
                 
                 // Extract claims
                 String userId = claims.getSubject();
@@ -84,19 +84,31 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             } catch (Exception e) {
                 log.warn("JWT validation failed: {}", e.getMessage());
                 // Return 401 Unauthorized for invalid token
-                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid or expired token");
+                reject(response, "Invalid or expired token");
                 return;
             }
         } else if (isProtectedEndpoint) {
             // Return 401 Unauthorized if token is missing for protected endpoint
             log.warn("Missing authorization token for protected endpoint: {}", requestPath);
-            response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Missing authorization token");
+            reject(response, "Missing authorization token");
             return;
         }
         
         filterChain.doFilter(request, response);
     }
     
+    /**
+     * Answer 401 directly. sendError() would forward to /error, which needs a
+     * login itself and turns the answer into 403, so clients would not refresh
+     * their token.
+     */
+    private static void reject(HttpServletResponse response, String message) throws IOException {
+        SecurityContextHolder.clearContext();
+        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        response.setContentType("application/json");
+        response.getWriter().write("{\"success\":false,\"statusCode\":401,\"message\":\"" + message + "\"}");
+    }
+
     /**
      * Check if the request path is a protected endpoint
      */

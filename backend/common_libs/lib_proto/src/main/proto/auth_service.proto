@@ -62,7 +62,9 @@ message RegisterResponse {
   string email = 2;
   bool success = 3;
   string message = 4;
-  string otp = 5; // OTP 6 chữ số được gửi qua email, hết hạn sau 10 phút
+  // The OTP only goes to the mailbox: returning it would defeat the verification
+  reserved 5;
+  reserved "otp";
 }
 
 // 2. LOGIN

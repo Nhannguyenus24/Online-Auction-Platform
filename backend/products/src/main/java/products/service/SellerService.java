@@ -42,19 +42,17 @@ public class SellerService {
     private final ProductRepository productRepository;
     private final OrderRepository orderRepository;
     private final ReviewRepository reviewRepository;
-    private final AuctionService auctionService;
     private final ReactiveRabbitProducer rabbitProducer;
     private final ReactiveRedisService redisService;
 
     public SellerService(SellerRepository sellerRepository, ProductRepository productRepository, 
                         OrderRepository orderRepository, ReviewRepository reviewRepository,
-                        AuctionService auctionService, ReactiveRabbitProducer rabbitProducer,
+                        ReactiveRabbitProducer rabbitProducer,
                         ReactiveRedisService redisService) {
         this.sellerRepository = sellerRepository;
         this.productRepository = productRepository;
         this.orderRepository = orderRepository;
         this.reviewRepository = reviewRepository;
-        this.auctionService = auctionService;
         this.rabbitProducer = rabbitProducer;
         this.redisService = redisService;
     }
@@ -163,7 +161,7 @@ public class SellerService {
         Product product = new Product();
         product.setSellerId(request.sellerId());
         product.setTitle(request.title());
-        product.setDescription(request.description());
+        product.setDescription(HtmlSanitizer.sanitize(request.description()));
         product.setCategoryId(request.categoryId());
         product.setStartingPrice(BigDecimal.valueOf(request.startingPrice()));
         product.setCurrentPrice(BigDecimal.valueOf(request.startingPrice()));
@@ -177,14 +175,6 @@ public class SellerService {
         
         return sellerRepository.save(product)
             .flatMap(saved -> {
-                // Schedule auction end
-                log.info("Scheduling auction end for product {} at {}", saved.getId(), saved.getEndsAt());
-                auctionService.scheduleEndAuction(
-                    Long.valueOf(saved.getId()),
-                    TimeUtils.toInstant(saved.getEndsAt()),
-                    () -> handleAuctionEnd(saved.getId())
-                );
-                
                 // Save product images if provided
                 if (request.imageUrls() != null && !request.imageUrls().isEmpty()) {
                     return Flux.fromIterable(request.imageUrls())
@@ -203,54 +193,6 @@ public class SellerService {
             .map(saved -> new CreateListingResult(saved.getId(), "Auction listing created successfully"));
     }
     
-    /**
-     * Handle auction end - called by scheduler
-     * This is only called when auction ends with NO BIDS
-     */
-    private void handleAuctionEnd(int productId) {
-        log.info("Handling auction end for product {} (no bids)", productId);
-
-        // Update product status to ended
-        // Send notification to seller that auction ended with no bids
-        productRepository.updateStatus(productId, ServiceConstants.PRODUCT_STATUS_ENDED)
-            .then(productRepository.findById(productId))
-            .flatMap(this::sendAuctionEndedSellerNotification)
-            .doOnSuccess(v -> log.info("Auction ended notification sent to seller for product {} (no bids)", productId))
-            .doOnError(e -> log.error("Error handling auction end for product {}: {}", productId, e.getMessage(), e))
-            .subscribe();
-    }
-    
-    /**
-     * Send notification to seller when auction ends with no bids
-     */
-    private Mono<Void> sendAuctionEndedSellerNotification(Product product) {
-        Map<String, String> payload = new HashMap<>();
-        payload.put("recipientType", "seller");
-        payload.put("sellerId", String.valueOf(product.getSellerId()));
-        payload.put("productId", String.valueOf(product.getId()));
-        payload.put("productName", product.getTitle());
-        payload.put("isSold", "false");
-        payload.put("finalPrice", "0.00");
-        payload.put("totalBids", "0");
-        payload.put("auctionEndTime", product.getEndsAt().toString());
-        
-        RabbitMessage message = RabbitMessage.builder()
-            .eventType(EventType.TASK_SEND_MAIL_ENDED_AUCTION)
-            .userId(String.valueOf(product.getSellerId()))
-            .payload(payload)
-            .build();
-        
-        log.info("Sending auction ended notification to seller: sellerId={}, productId={}, no bids", 
-            product.getSellerId(), product.getId());
-        
-        return rabbitProducer.sendToQueue(ServiceConstants.NOTIFICATION_QUEUE, message)
-            .doOnSuccess(v -> log.info("Auction ended notification sent to seller successfully: sellerId={}, productId={}", 
-                product.getSellerId(), product.getId()))
-            .doOnError(e -> log.error("Failed to send auction ended notification to seller: sellerId={}, productId={}, error={}", 
-                product.getSellerId(), product.getId(), e.getMessage(), e))
-            .onErrorResume(e -> Mono.empty()); // Fire and forget
-    }
-
     // ============================================================================
     // PRODUCT DETAIL (OWNER VIEW)
     // ============================================================================
@@ -284,7 +226,8 @@ public class SellerService {
                     .setViewsCount(product.getViewsCount())
                     .setBidsCount(product.getBidsCount())
                     .setHighestBidderId(highestBidderId)
-                    .setHighestBidAmount(highestBidAmount.floatValue())
+                    // The bids table stores secret maximums; the seller only gets the public price
+                    .setHighestBidAmount(Math.min(highestBidAmount.floatValue(), product.getCurrentPrice().floatValue()))
                     .setCreatedAt(TimeUtils.toEpochSecond(product.getCreatedAt()) * 1000 + "")
                     .setUpdatedAt(TimeUtils.toEpochSecond(product.getUpdatedAt()) * 1000 + "")
                     .build();
@@ -299,11 +242,12 @@ public class SellerService {
         return sellerRepository.findByIdAndSellerId(productId, sellerId)
             .flatMap(product -> {
                 String currentDesc = product.getDescription() != null ? product.getDescription() : "";
-                String newDesc = currentDesc + "\n\n" + additionalDescription;
+                String addition = HtmlSanitizer.sanitize(additionalDescription);
+                String newDesc = currentDesc + "\n\n" + addition;
                 
                 return sellerRepository.updateProductDescription(productId, sellerId, newDesc)
                     .then(sellerRepository.findDistinctBiddersByProductId(productId)
-                        .flatMap(bidderId -> sendDescriptionChangeNotification(product, bidderId, additionalDescription))
+                        .flatMap(bidderId -> sendDescriptionChangeNotification(product, bidderId, addition))
                         .collectList()
                     )
                     .thenReturn(newDesc);

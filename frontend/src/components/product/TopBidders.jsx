@@ -76,7 +76,8 @@ const TopBidders = ({ productId, bidders, userId, isSeller, onChanged }) => {
               const rejected = rejectedIds.includes(bid.id);
               return (
                 <TableRow
-                  key={bid.id}
+                  // Other bidders' ids are hidden (0) unless you are the seller
+                  key={bid.id || `rank-${index}`}
                   sx={{ bgcolor: index === 0 ? 'success.lighter' : undefined, opacity: rejected ? 0.6 : 1 }}
                 >
                   <TableCell data-label={t('Rank')}>

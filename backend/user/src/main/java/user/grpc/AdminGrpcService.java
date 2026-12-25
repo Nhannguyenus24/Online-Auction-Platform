@@ -5,7 +5,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.grpc.server.service.GrpcService;
 
 import com.auction.proto.admin.user.*;
-import com.auction.utils.JsonUtils;
 
 import reactor.core.publisher.Mono;
 import user.service.AdminService;
@@ -25,7 +24,7 @@ public class AdminGrpcService extends ReactorAdminUserServiceGrpc.AdminUserServi
 
     @Override
     public Mono<UserStatisticsResponse> getUserStatistics(Mono<UserStatisticsRequest> request) {
-        return request.doOnNext(req -> log.info("Raw get user statistics request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("get user statistics request"))
                 .flatMap(req ->
             adminService.getUserStatistics()
                 .map(result -> result)
@@ -38,7 +37,7 @@ public class AdminGrpcService extends ReactorAdminUserServiceGrpc.AdminUserServi
 
     @Override
     public Mono<RegistrationStatisticsResponse> getRegistrationStatistics(Mono<RegistrationStatisticsRequest> request) {
-        return request.doOnNext(req -> log.info("Raw get registration statistics request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("get registration statistics request"))
                 .flatMap(req ->
             adminService.getRegistrationStatistics(req)
                 .map(result -> result)
@@ -51,11 +50,11 @@ public class AdminGrpcService extends ReactorAdminUserServiceGrpc.AdminUserServi
 
     @Override
     public Mono<GetUpgradeRequestsResponse> getUpgradeRequests(Mono<GetUpgradeRequestsRequest> request) {
-        return request.doOnNext(req -> log.info("Raw get upgrade requests request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("get upgrade requests request"))
                 .flatMap(req ->
             adminService.getUpgradeRequests(req)
                 .map(result -> result)
-                .doOnNext(result -> log.info("Get upgrade requests successful: {}", JsonUtils.toJson(result)))
+                .doOnNext(result -> log.debug("Get upgrade requests successful"))
                 .onErrorResume(e -> {
                     log.error("Get upgrade requests error: {}", e.getMessage());
                     return Mono.just(GetUpgradeRequestsResponse.newBuilder().build());
@@ -65,11 +64,11 @@ public class AdminGrpcService extends ReactorAdminUserServiceGrpc.AdminUserServi
 
     @Override
     public Mono<ApproveUpgradeRequestResponse> approveUpgradeRequest(Mono<ApproveUpgradeRequestRequest> request) {
-        return request.doOnNext(req -> log.info("Raw approve upgrade request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("approve upgrade request"))
                 .flatMap(req ->
             adminService.approveUpgradeRequest(req)
                 .map(result -> result)
-                .doOnNext(result -> log.info("Approve upgrade request successful: {}", JsonUtils.toJson(result)))
+                .doOnNext(result -> log.debug("Approve upgrade request successful"))
                 .onErrorResume(e -> {
                     log.error("Approve upgrade request error: {}", e.getMessage());
                     return Mono.just(ApproveUpgradeRequestResponse.newBuilder()
@@ -82,11 +81,11 @@ public class AdminGrpcService extends ReactorAdminUserServiceGrpc.AdminUserServi
 
     @Override
     public Mono<ProfitStatisticsResponse> getProfitStatistics(Mono<ProfitStatisticsRequest> request) {
-        return request.doOnNext(req -> log.info("Raw get profit statistics request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("get profit statistics request"))
                 .flatMap(req ->
             adminService.getProfitStatistics(req)
                 .map(result -> result)
-                .doOnNext(result -> log.info("Profit statistics successful: {}", JsonUtils.toJson(result)))
+                .doOnNext(result -> log.debug("Profit statistics successful"))
                 .onErrorResume(e -> {
                     log.error("Get profit statistics error: {}", e.getMessage());
                     return Mono.just(ProfitStatisticsResponse.newBuilder().build());
@@ -96,7 +95,7 @@ public class AdminGrpcService extends ReactorAdminUserServiceGrpc.AdminUserServi
 
     @Override
     public Mono<GetAllUsersResponse> getAllUsers(Mono<GetAllUsersRequest> request) {
-        return request.doOnNext(req -> log.info("Raw get all users request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("get all users request"))
                 .flatMap(req ->
             adminService.getAllUsers(req)
                 .map(result -> result)
