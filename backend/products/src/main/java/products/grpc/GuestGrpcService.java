@@ -5,7 +5,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.grpc.server.service.GrpcService;
 import java.util.Collections;
-import com.auction.utils.JsonUtils;
 
 import products.service.GuestService;
 import reactor.core.publisher.Mono;
@@ -29,7 +28,7 @@ public class GuestGrpcService extends ReactorGuestServiceGrpc.GuestServiceImplBa
 
     public Mono<GetCategoriesResponse> getCategories(Mono<GetCategoriesRequest> request) {
         return request
-                .doOnNext(req -> log.info("Raw get categories request: {}", JsonUtils.toJson(req)))
+                .doOnNext(req -> log.debug("get categories request"))
                 .flatMap(req ->
                         guestService.getCategories()
                                 .collectList() // Collect all categories into a list
@@ -72,7 +71,7 @@ public class GuestGrpcService extends ReactorGuestServiceGrpc.GuestServiceImplBa
                                             .setMessage("Categories retrieved successfully")
                                             .build();
                                 })
-                                .doOnNext(response -> log.info("Raw get categories response: {}", JsonUtils.toJson(response)))
+                                .doOnNext(response -> log.debug("get categories response"))
                                 .onErrorResume(e -> {
                                     log.error("Get categories error: {}", e.getMessage(), e);
                                     return Mono.just(
@@ -87,7 +86,7 @@ public class GuestGrpcService extends ReactorGuestServiceGrpc.GuestServiceImplBa
 
     @Override
     public Mono<GetTopProductsResponse> getTopEndingProducts(Mono<GetTopEndingProductsRequest> request) {
-        return request.doOnNext(req -> log.info("Raw get top ending products request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("get top ending products request"))
                 .flatMap(req ->
                     guestService.getTopEndingProducts(req.getLimit())
                         .collectList()
@@ -96,7 +95,7 @@ public class GuestGrpcService extends ReactorGuestServiceGrpc.GuestServiceImplBa
                             .setSuccess(true)
                             .setMessage("Top ending products retrieved successfully")
                             .build())
-                        .doOnNext(response -> log.info("Raw top ending products response: {}", JsonUtils.toJson(response)))
+                        .doOnNext(response -> log.debug("top ending products response"))
                         .onErrorResume(e -> {
                             log.error("Get top ending products error: {}", e.getMessage());
                             return Mono.just(GetTopProductsResponse.newBuilder()
@@ -109,7 +108,7 @@ public class GuestGrpcService extends ReactorGuestServiceGrpc.GuestServiceImplBa
 
     @Override
     public Mono<GetTopProductsResponse> getTopBidCountProducts(Mono<GetTopBidCountProductsRequest> request) {
-        return request.doOnNext(req -> log.info("Raw get top bid count products request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("get top bid count products request"))
                 .flatMap(req ->
                     guestService.getTopBidCountProducts(req.getLimit())
                         .collectList()
@@ -118,7 +117,7 @@ public class GuestGrpcService extends ReactorGuestServiceGrpc.GuestServiceImplBa
                             .setSuccess(true)
                             .setMessage("Top bid count products retrieved successfully")
                             .build())
-                        .doOnNext(resp -> log.info("Raw top bid count response: {}", JsonUtils.toJson(resp)))
+                        .doOnNext(resp -> log.debug("top bid count response"))
                         .onErrorResume(e -> {
                             log.error("Get top bid count products error: {}", e.getMessage());
                             return Mono.just(GetTopProductsResponse.newBuilder()
@@ -131,7 +130,7 @@ public class GuestGrpcService extends ReactorGuestServiceGrpc.GuestServiceImplBa
 
     @Override
     public Mono<GetTopProductsResponse> getTopPriceProducts(Mono<GetTopPriceProductsRequest> request) {
-        return request.doOnNext(req -> log.info("Raw get top price products request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("get top price products request"))
                 .flatMap(req ->
                     guestService.getTopPriceProducts(req.getLimit())
                         .collectList()
@@ -140,7 +139,7 @@ public class GuestGrpcService extends ReactorGuestServiceGrpc.GuestServiceImplBa
                             .setSuccess(true)
                             .setMessage("Top price products retrieved successfully")
                             .build())
-                        .doOnNext(resp -> log.info("Raw get top price response: {}", JsonUtils.toJson(resp)))
+                        .doOnNext(resp -> log.debug("get top price response"))
                         .onErrorResume(e -> {
                             log.error("Get top price products error: {}", e.getMessage());
                             return Mono.just(GetTopProductsResponse.newBuilder()
@@ -153,7 +152,7 @@ public class GuestGrpcService extends ReactorGuestServiceGrpc.GuestServiceImplBa
 
     @Override
     public Mono<ListProductsByCategoryResponse> listProductsByCategory(Mono<ListProductsByCategoryRequest> request) {
-        return request.doOnNext(req -> log.info("Raw list products by category request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("list products by category request"))
                 .flatMap(req ->
                     guestService.listProductsByCategory(
                             req.getCategoryId(),
@@ -172,7 +171,7 @@ public class GuestGrpcService extends ReactorGuestServiceGrpc.GuestServiceImplBa
                             .setSuccess(true)
                             .setMessage("Products retrieved successfully")
                             .build())
-                        .doOnNext(resp -> log.info("Raw list products filter response: {}", JsonUtils.toJson(resp)))
+                        .doOnNext(resp -> log.debug("list products filter response"))
                         .onErrorResume(e -> {
                             log.error("List products by category error: {}", e.getMessage());
                             return Mono.just(ListProductsByCategoryResponse.newBuilder()
@@ -185,7 +184,7 @@ public class GuestGrpcService extends ReactorGuestServiceGrpc.GuestServiceImplBa
 
     @Override
     public Mono<ListProductsByCategoryResponse> listProductsByName(Mono<ListProductsByNameRequest> request) {
-        return request.doOnNext(req -> log.info("Raw list products by name request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("list products by name request"))
                 .flatMap(req ->
                         {
                             req.getSearchKeyword();
@@ -204,7 +203,7 @@ public class GuestGrpcService extends ReactorGuestServiceGrpc.GuestServiceImplBa
                                     .setSuccess(true)
                                     .setMessage("Products retrieved successfully")
                                     .build())
-                                .doOnNext(resp -> log.info("Raw list products by name response: {}", JsonUtils.toJson(resp)))
+                                .doOnNext(resp -> log.debug("list products by name response"))
                                 .onErrorResume(e -> {
                                     log.error("List products by name error: {}", e.getMessage());
                                     return Mono.just(ListProductsByCategoryResponse.newBuilder()

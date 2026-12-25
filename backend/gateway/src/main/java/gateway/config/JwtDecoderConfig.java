@@ -41,7 +41,7 @@ public class JwtDecoderConfig {
         return token -> {
             try {
                 // Validate token using JwtUtils
-                JWTClaimsSet claims = jwtUtils.validateToken(token);
+                JWTClaimsSet claims = jwtUtils.validateAccessToken(token);
 
                 Instant issuedAt = claims.getIssueTime() != null ? 
                     claims.getIssueTime().toInstant() : Instant.now();

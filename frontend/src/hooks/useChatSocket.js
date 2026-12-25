@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
+import { getFreshAccessToken } from '../utils/axios';
 
 const WS_ENDPOINT = import.meta.env.VITE_CHAT_WS_URL || 'http://localhost:8085/ws-chat';
 const SEND_DESTINATION = '/app/chat.send';
@@ -41,6 +42,15 @@ const useChatSocket = ({ orderId, onMessage }) => {
     const client = new Client({
       webSocketFactory: () => new SockJS(WS_ENDPOINT),
       reconnectDelay: 4000,
+      // Runs before every (re)connect, so a long session never reuses an expired token
+      beforeConnect: async () => {
+        try {
+          client.connectHeaders = { Authorization: `Bearer ${await getFreshAccessToken()}` };
+        } catch (err) {
+          console.error('Chat needs a login', err);
+          client.deactivate();
+        }
+      },
       onConnect: () => {
         setConnected(true);
         setError(null);

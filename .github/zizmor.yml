@@ -1,0 +1,10 @@
+# Accepted findings. Say why for each one.
+rules:
+  artipacked:
+    ignore:
+      # The release job pushes the tag, so it needs the token in the clone
+      - frontend-release.yml
+  cache-poisoning:
+    ignore:
+      # Only test reports are published from here; releases are built elsewhere
+      - ci.yml

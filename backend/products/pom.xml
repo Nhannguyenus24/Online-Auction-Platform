@@ -131,6 +131,13 @@
             <artifactId>spring-grpc-test</artifactId>
             <scope>test</scope>
         </dependency>
+
+		<!-- Sanitizes the HTML in product descriptions -->
+		<dependency>
+			<groupId>org.jsoup</groupId>
+			<artifactId>jsoup</artifactId>
+			<version>1.23.2</version>
+		</dependency>
 	</dependencies>
 	<build>
 		<plugins>

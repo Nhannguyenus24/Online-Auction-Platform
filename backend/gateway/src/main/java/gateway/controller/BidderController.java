@@ -467,10 +467,11 @@ public class BidderController {
             @RequestBody com.auction.entities.dto.PlaceBidRequest requestBody) {
 
         int userId = getUserId();
-        log.info("Place bid request [userId={}] - productId: {}, amount: {}", userId, productId, requestBody != null ? requestBody.bidAmount() : "null");
+        log.info("Place bid request [userId={}] - productId: {}", userId, productId);
 
         // Validate input
-        if (productId <= 0 || requestBody == null || requestBody.bidAmount() <= 0) {
+        if (productId <= 0 || requestBody == null || requestBody.bidAmount() == null
+                || !Double.isFinite(requestBody.bidAmount()) || requestBody.bidAmount() <= 0) {
             log.warn("Invalid request [userId={}] - productId: {}", userId, productId);
             return ResponseEntity.badRequest().body(ApiResponse.badRequest(INVALID_BID_AMOUNT));
         }
@@ -498,14 +499,14 @@ public class BidderController {
                 result.put("nextMinBid", response.getNextMinBid());
                 result.put("createdAt", response.getCreatedAt());
                 result.put("isHighestBidder", response.getIsHighestBidder());
-                log.info("Place bid successful [userId={}, productId={}, bidId={}, amount={}]", userId, productId, response.getBidId(), bidAmount);
+                log.info("Place bid successful [userId={}, productId={}, bidId={}]", userId, productId, response.getBidId());
                 return ResponseEntity.ok(ApiResponse.ok(result));
             } else {
                 log.warn("Place bid failed [userId={}, productId={}, message={}]", userId, productId, response.getMessage());
                 return ResponseEntity.badRequest().body(ApiResponse.badRequest(response.getMessage()));
             }
         } catch (Exception e) {
-            log.error("Place bid error [userId={}, productId={}, amount={}]: {}", userId, productId, bidAmount, e.getMessage(), e);
+            log.error("Place bid error [userId={}, productId={}]: {}", userId, productId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(ApiResponse.internalServerError("Failed to place bid: " + e.getMessage()));
         }
@@ -851,6 +852,7 @@ public class BidderController {
             GetTopBiddersRequest grpcRequest = GetTopBiddersRequest.newBuilder()
                     .setProductId(productId)
                     .setLimit(limit)
+                    .setUserId(userId)
                     .build();
 
             var response = bidderGrpcClient.getTopBidders(grpcRequest)

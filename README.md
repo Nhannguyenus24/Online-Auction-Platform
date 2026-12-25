@@ -55,9 +55,9 @@ A comprehensive online auction platform built with microservices architecture, f
 
 ## 📋 Prerequisites
 
-- **Java**: JDK 17 or higher
+- **Java**: JDK 21
 - **Maven**: 3.8+
-- **Node.js**: 18+ with npm
+- **Node.js**: 22 with npm
 - **Docker**: Latest version
 - **Docker Compose**: Latest version
 - **MySQL**: 8.0+ (or use Docker)
@@ -73,53 +73,32 @@ cd Online-Auction-Platform
 ```
 
 ### 2. Database Setup
+
+`docker compose up -d` creates the `mydb` database and loads
+[docs/mysqldb.sql](docs/mysqldb.sql) on its first start. The sample data is
+optional and **deletes existing rows**:
+
 ```bash
-# Import database schema and sample data
-mysql -u root -p < docs/mysqldb.sql
-mysql -u root -p < docs/sample_data.sql
+docker exec -i mysql mysql -uroot -proot123 mydb < docs/sample_data.sql
 ```
 
 ### 3. Backend Configuration
 
-Each microservice has its own `application.properties` or `application.yml`. Update the following:
-
-```properties
-# Database
-spring.datasource.url=jdbc:mysql://localhost:3306/auction_db
-spring.datasource.username=your_username
-spring.datasource.password=your_password
-
-# Redis
-spring.redis.host=localhost
-spring.redis.port=6379
-
-# RabbitMQ
-spring.rabbitmq.host=localhost
-spring.rabbitmq.port=5672
-spring.rabbitmq.username=guest
-spring.rabbitmq.password=guest
-
-# JWT
-jwt.secret=your_secret_key
-jwt.expiration=86400000
-jwt.refresh-expiration=604800000
-
-# Email
-spring.mail.host=smtp.gmail.com
-spring.mail.port=587
-spring.mail.username=your_email@gmail.com
-spring.mail.password=your_app_password
-```
+The services read their settings from environment variables, with defaults that
+match `docker-compose.yml`. See [backend/.env.example](backend/.env.example) and
+the [configuration reference](docs/SYSTEM.md#7-cấu-hình).
 
 ### 4. Frontend Configuration
 
 Create `.env` file in the `frontend/` directory:
 
 ```env
-VITE_API_GATEWAY_URL=http://localhost:8080
-VITE_WS_URL=ws://localhost:8080/ws
-VITE_APP_NAME=Online Auction Platform
+VITE_API_URL=http://localhost:8080
+VITE_CHAT_API_URL=http://localhost:8085
+VITE_CHAT_WS_URL=http://localhost:8085/ws-chat
+VITE_GOOGLE_CLIENT_ID=your-google-client-id
 VITE_RECAPTCHA_SITE_KEY=your-recaptcha-site-key-here
+VITE_STRIPE_PUBLISHABLE_KEY=your-stripe-publishable-key
 ```
 
 **Note:** To get a reCAPTCHA v2 site key:
@@ -130,47 +109,22 @@ VITE_RECAPTCHA_SITE_KEY=your-recaptcha-site-key-here
 
 ## 🚀 Running the Application
 
-### Step 1: Using Docker Compose (for database)
-
 ```bash
-# Build and start all services
-docker-compose up --build
+export JWT_SECRET=$(openssl rand -hex 32)         # required; same value for gateway, user and chat
+docker compose up -d                              # MySQL, Redis, RabbitMQ, Loki, Grafana
+cd backend && mvn clean install -DskipTests       # then start each service
+cd frontend && npm ci --legacy-peer-deps && npm run dev
 ```
 
-### Step 2: Service setup
+The complete steps, including the RabbitMQ queue that has to exist before the
+notification service starts, are in [docs/SYSTEM.md](docs/SYSTEM.md#8-chạy-ở-local).
 
-#### Backend Services
+## 📖 Documentation
 
-```bash
-# Navigate to backend directory
-cd backend
-
-# Build all services
-mvn clean install
-
-# Run each service separately (in different terminals)
-cd gateway && mvn spring-boot:run
-cd user && mvn spring-boot:run
-cd products && mvn spring-boot:run
-cd chat && mvn spring-boot:run
-cd notification && mvn spring-boot:run
-```
-
-#### Frontend
-
-```bash
-# Navigate to frontend directory
-cd frontend
-
-# Install dependencies
-npm install
-
-# Run development server
-npm run dev
-
-# Build for production
-npm run build
-```
+- [System documentation](docs/SYSTEM.md): architecture, flows, data, configuration, operations (Vietnamese)
+- [Improvement plan](docs/IMPROVEMENT_PLAN.md): known issues and roadmap (Vietnamese)
+- [CI and frontend releases](.github/CI.md)
+- [Contributing](CONTRIBUTING.md) and [security policy](SECURITY.md)
 
 ## 📚 API Documentation
 

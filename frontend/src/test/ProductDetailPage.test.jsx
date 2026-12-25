@@ -114,3 +114,12 @@ test('the seller cannot bid on their own product', async () => {
   expect(await screen.findByText('This is your listing.')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Place Bid' })).not.toBeInTheDocument();
 });
+
+test('a script hidden in the description is removed', async () => {
+  const description = '<p>Works well</p><img src="x" onerror="alert(1)"><script>alert(1)</script>';
+  productApi.getProductById.mockResolvedValue({ product: { ...product, description } });
+  open({ auth: bidder });
+  const text = await screen.findByText('Works well');
+  expect(text.parentElement.querySelector('script')).toBeNull();
+  expect(text.parentElement.querySelector('img')).not.toHaveAttribute('onerror');
+});

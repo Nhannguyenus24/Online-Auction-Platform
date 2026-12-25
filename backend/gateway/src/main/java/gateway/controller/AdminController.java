@@ -29,7 +29,6 @@ import com.auction.proto.admin.user.ProfitStatisticsRequest;
 import com.auction.proto.admin.user.RegistrationStatisticsRequest;
 import com.auction.proto.admin.user.UserStatisticsRequest;
 import com.auction.dto.ApiResponse;
-import com.auction.utils.JsonUtils;
 import com.auction.utils.ValidationUtils;
 
 import gateway.grpc.AdminProductGrpcClient;
@@ -224,7 +223,7 @@ public class AdminController {
 
             ProfitStatisticsResponseDto result = new ProfitStatisticsResponseDto(monthlyProfit, yearlyProfit);
 
-            log.info("Get profit statistics successful [adminId={}]: {}", adminId, JsonUtils.toJson(result));
+            log.info("Get profit statistics successful [adminId={}]", adminId);
             return ResponseEntity.ok(ApiResponse.ok(result));
         } catch (Exception e) {
             log.error("Get profit statistics error [adminId={}]: {}", adminId, e.getMessage(), e);
