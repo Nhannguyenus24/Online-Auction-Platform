@@ -239,7 +239,7 @@ public interface ProductRepository extends R2dbcRepository<Product, Integer>{
     @Query("""
         SELECT p.id, p.seller_id, p.category_id, c.name as category_name,
                p.title, p.description, p.starting_price, p.current_price,
-               p.step_price, p.buy_now_price, p.starts_at, p.ends_at,
+               p.step_price, COALESCE(p.buy_now_price, 0) AS buy_now_price, p.starts_at, p.ends_at,
                p.is_auto_extend, p.auto_extend_seconds, p.status, p.views_count,
                p.bids_count, p.created_at, p.updated_at,
                u.id as seller_id, u.full_name as seller_name, u.email as seller_email,
