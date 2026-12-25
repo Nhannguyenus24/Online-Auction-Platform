@@ -13,7 +13,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   TablePagination,
@@ -58,8 +57,11 @@ import { normalizeTimestamp } from '../../utils/formatTime';
 import { categoryApi } from '../../services/categoryApi';
 import { adminApi } from '../../services/adminApi';
 import axiosInstance from '../../utils/axios';
+import { useTranslation } from '../../i18n/useTranslation';
+import ResponsiveTable from '../../components/ResponsiveTable';
 
 const ProductManagementPage = () => {
+  const { t } = useTranslation();
   const theme = useTheme();
   const { enqueueSnackbar } = useSnackbar();
   
@@ -113,7 +115,7 @@ const ProductManagementPage = () => {
       }
     } catch (error) {
       console.error('Error initializing data:', error);
-      enqueueSnackbar('Lỗi khi tải dữ liệu', { variant: 'error' });
+      enqueueSnackbar(t('Failed to load data'), { variant: 'error' });
     } finally {
       setLoading(false);
     }
@@ -189,7 +191,7 @@ const ProductManagementPage = () => {
       setAllProducts(transformedProducts);
     } catch (error) {
       console.error('Error fetching products:', error);
-      enqueueSnackbar('Lỗi khi tải danh sách sản phẩm', { variant: 'error' });
+      enqueueSnackbar(t('Failed to load the product list'), { variant: 'error' });
     }
   };
 
@@ -199,7 +201,7 @@ const ProductManagementPage = () => {
       // Find category by name
       const category = categories.find(cat => cat.name === categoryName);
       if (!category) {
-        enqueueSnackbar('Không tìm thấy danh mục', { variant: 'error' });
+        enqueueSnackbar(t('Category not found'), { variant: 'error' });
         return;
       }
 
@@ -247,7 +249,7 @@ const ProductManagementPage = () => {
       }
     } catch (error) {
       console.error('Error fetching products by category:', error);
-      enqueueSnackbar('Lỗi khi tải sản phẩm theo danh mục', { variant: 'error' });
+      enqueueSnackbar(t('Failed to load products in this category'), { variant: 'error' });
     } finally {
       setLoading(false);
     }
@@ -314,7 +316,7 @@ const ProductManagementPage = () => {
 
   const handleConfirmDelete = async () => {
     if (!selectedProduct || !removeReason.trim()) {
-      enqueueSnackbar('Vui lòng nhập lý do xóa sản phẩm', { variant: 'warning' });
+      enqueueSnackbar(t('Please enter a reason for removing the product'), { variant: 'warning' });
       return;
     }
 
@@ -323,18 +325,18 @@ const ProductManagementPage = () => {
       const response = await adminApi.removeProduct(selectedProduct.id, removeReason);
       
       if (response.success) {
-        enqueueSnackbar(response.message || 'Xóa sản phẩm thành công', { variant: 'success' });
+        enqueueSnackbar(response.message || t('Product removed'), { variant: 'success' });
         await fetchAllProducts();
         setOpenDeleteDialog(false);
         setSelectedProduct(null);
         setRemoveReason('');
       } else {
-        enqueueSnackbar(response.message || 'Xóa sản phẩm thất bại', { variant: 'error' });
+        enqueueSnackbar(response.message || t('Could not remove the product'), { variant: 'error' });
       }
     } catch (error) {
       console.error('Error removing product:', error);
       enqueueSnackbar(
-        error.response?.data?.message || 'Lỗi khi xóa sản phẩm', 
+        error.response?.data?.message || t('Failed to remove product'), 
         { variant: 'error' }
       );
     } finally {
@@ -365,22 +367,22 @@ const ProductManagementPage = () => {
         {/* Header */}
         <Box mb={4}>
           <Typography variant="h3" fontWeight={700} gutterBottom>
-            Product Management
+            {t('Product Management')}
           </Typography>
           <Typography variant="body1" color="text.secondary">
-            Monitor and manage all auction products
+            {t('Monitor and manage all auction products')}
           </Typography>
         </Box>
 
         {/* Statistics Cards */}
         <Grid container spacing={3} mb={4}>
-          <Grid item xs={12} sm={6} md={3}>
+          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
             <Card sx={{ bgcolor: alpha(theme.palette.primary.main, 0.05) }}>
               <CardContent>
                 <Stack direction="row" justifyContent="space-between" alignItems="center">
                   <Box>
                     <Typography variant="body2" color="text.secondary" gutterBottom>
-                      Total Products
+                      {t('Total Products')}
                     </Typography>
                     <Typography variant="h4" fontWeight={700}>
                       {stats.total}
@@ -393,13 +395,13 @@ const ProductManagementPage = () => {
               </CardContent>
             </Card>
           </Grid>
-          <Grid item xs={12} sm={6} md={3}>
+          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
             <Card sx={{ bgcolor: alpha(theme.palette.success.main, 0.05) }}>
               <CardContent>
                 <Stack direction="row" justifyContent="space-between" alignItems="center">
                   <Box>
                     <Typography variant="body2" color="text.secondary" gutterBottom>
-                      Active Auctions
+                      {t('Active Auctions')}
                     </Typography>
                     <Typography variant="h4" fontWeight={700} color="success.main">
                       {stats.active}
@@ -412,13 +414,13 @@ const ProductManagementPage = () => {
               </CardContent>
             </Card>
           </Grid>
-          <Grid item xs={12} sm={6} md={3}>
+          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
             <Card sx={{ bgcolor: alpha(theme.palette.info.main, 0.05) }}>
               <CardContent>
                 <Stack direction="row" justifyContent="space-between" alignItems="center">
                   <Box>
                     <Typography variant="body2" color="text.secondary" gutterBottom>
-                      Completed
+                      {t('Completed')}
                     </Typography>
                     <Typography variant="h4" fontWeight={700} color="info.main">
                       {stats.completed}
@@ -431,13 +433,13 @@ const ProductManagementPage = () => {
               </CardContent>
             </Card>
           </Grid>
-          <Grid item xs={12} sm={6} md={3}>
+          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
             <Card sx={{ bgcolor: alpha(theme.palette.error.main, 0.05) }}>
               <CardContent>
                 <Stack direction="row" justifyContent="space-between" alignItems="center">
                   <Box>
                     <Typography variant="body2" color="text.secondary" gutterBottom>
-                      Cancelled
+                      {t('Cancelled')}
                     </Typography>
                     <Typography variant="h4" fontWeight={700} color="error.main">
                       {stats.cancelled}
@@ -464,7 +466,7 @@ const ProductManagementPage = () => {
               <FilterList />
             </Avatar>
             <Typography variant="h5" fontWeight={700}>
-              Products List
+              {t('Products List')}
             </Typography>
           </Stack>
 
@@ -472,7 +474,7 @@ const ProductManagementPage = () => {
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} mb={3}>
             <TextField
               fullWidth
-              placeholder="Search by product name, seller, or ID..."
+              placeholder={t('Search by product name, seller, or ID...')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               InputProps={{
@@ -486,25 +488,25 @@ const ProductManagementPage = () => {
             />
             
             <FormControl sx={{ minWidth: 150 }}>
-              <InputLabel>Status</InputLabel>
+              <InputLabel>{t('Status')}</InputLabel>
               <Select
                 value={statusFilter}
-                label="Status"
+                label={t('Status')}
                 onChange={(e) => setStatusFilter(e.target.value)}
               >
-                <MenuItem value="All">All Status</MenuItem>
-                <MenuItem value="Active">Active</MenuItem>
-                <MenuItem value="Completed">Completed</MenuItem>
-                <MenuItem value="Cancelled">Cancelled</MenuItem>
-                <MenuItem value="Pending">Pending</MenuItem>
+                <MenuItem value="All">{t('All Status')}</MenuItem>
+                <MenuItem value="Active">{t('Active')}</MenuItem>
+                <MenuItem value="Completed">{t('Completed')}</MenuItem>
+                <MenuItem value="Cancelled">{t('Cancelled')}</MenuItem>
+                <MenuItem value="Pending">{t('Pending')}</MenuItem>
               </Select>
             </FormControl>
 
             <FormControl sx={{ minWidth: 150 }}>
-              <InputLabel>Category</InputLabel>
+              <InputLabel>{t('Category')}</InputLabel>
               <Select
                 value={categoryFilter}
-                label="Category"
+                label={t('Category')}
                 onChange={(e) => handleCategoryFilterChange(e.target.value)}
                 disabled={loading}
               >
@@ -525,15 +527,15 @@ const ProductManagementPage = () => {
                 setSearchQuery('');
               }}
             >
-              Clear
+              {t('Clear')}
             </Button>
           </Stack>
 
           {/* Results Summary */}
           <Box mb={2}>
             <Typography variant="body2" color="text.secondary">
-              Showing {paginatedProducts.length} of {filteredProducts.length} products
-              {(statusFilter !== 'All' || categoryFilter !== 'All' || searchQuery) && ' (filtered)'}
+              {t('Showing')} {paginatedProducts.length} {t('of')} {filteredProducts.length} {t('products')}
+              {(statusFilter !== 'All' || categoryFilter !== 'All' || searchQuery) && t(' (filtered)')}
             </Typography>
           </Box>
 
@@ -545,20 +547,20 @@ const ProductManagementPage = () => {
           ) : (
             <>
           {/* Products Table */}
-          <TableContainer>
+          <ResponsiveTable>
             <Table>
               <TableHead>
                 <TableRow>
-                  <TableCell>ID</TableCell>
-                  <TableCell>Product</TableCell>
-                  <TableCell>Category</TableCell>
-                  <TableCell>Seller</TableCell>
-                  <TableCell align="right">Start Price</TableCell>
-                  <TableCell align="right">Current Price</TableCell>
-                  <TableCell align="center">Bids</TableCell>
-                  <TableCell>Status</TableCell>
-                  <TableCell>End Date</TableCell>
-                  <TableCell align="center">Actions</TableCell>
+                  <TableCell>{t('ID')}</TableCell>
+                  <TableCell>{t('Product')}</TableCell>
+                  <TableCell>{t('Category')}</TableCell>
+                  <TableCell>{t('Seller')}</TableCell>
+                  <TableCell align="right">{t('Start Price')}</TableCell>
+                  <TableCell align="right">{t('Current Price')}</TableCell>
+                  <TableCell align="center">{t('Bids')}</TableCell>
+                  <TableCell>{t('Status')}</TableCell>
+                  <TableCell>{t('End Date')}</TableCell>
+                  <TableCell align="center">{t('Actions')}</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -569,13 +571,13 @@ const ProductManagementPage = () => {
                       '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.05) },
                     }}
                   >
-                    <TableCell>
+                    <TableCell data-label={t('ID')}>
                       <Typography variant="body2" fontWeight={600}>
                         #{product.id}
                       </Typography>
                     </TableCell>
                     
-                    <TableCell>
+                    <TableCell data-label={t('Product')}>
                       <Stack direction="row" spacing={2} alignItems="center">
                         <Avatar
                           variant="rounded"
@@ -590,7 +592,7 @@ const ProductManagementPage = () => {
                           {product.isFlagged && (
                             <Chip
                               icon={<Warning fontSize="small" />}
-                              label="Flagged"
+                              label={t('Flagged')}
                               size="small"
                               color="error"
                               variant="outlined"
@@ -601,7 +603,7 @@ const ProductManagementPage = () => {
                       </Stack>
                     </TableCell>
                     
-                    <TableCell>
+                    <TableCell data-label={t('Category')}>
                       <Chip
                         label={product.category}
                         size="small"
@@ -609,7 +611,7 @@ const ProductManagementPage = () => {
                       />
                     </TableCell>
                     
-                    <TableCell>
+                    <TableCell data-label={t('Seller')}>
                       <Typography variant="body2" fontWeight={500}>
                         {product.seller.name}
                       </Typography>
@@ -618,27 +620,27 @@ const ProductManagementPage = () => {
                       </Typography>
                     </TableCell>
                     
-                    <TableCell align="right">
+                    <TableCell data-label={t('Start Price')} align="right">
                       <Typography variant="body2" color="text.secondary">
                         ${product.startPrice.toFixed(2)}
                       </Typography>
                     </TableCell>
                     
-                    <TableCell align="right">
+                    <TableCell data-label={t('Current Price')} align="right">
                       <Typography variant="body2" fontWeight={600} color="success.main">
                         ${product.currentPrice.toFixed(2)}
                       </Typography>
                     </TableCell>
                     
-                    <TableCell align="center">
+                    <TableCell data-label={t('Bids')} align="center">
                       <Badge badgeContent={product.bidCount} color="primary">
                         <Gavel color="action" />
                       </Badge>
                     </TableCell>
                     
-                    <TableCell>
+                    <TableCell data-label={t('Status')}>
                       <Chip
-                        label={product.status}
+                        label={t(product.status)}
                         size="small"
                         color={getStatusColor(product.status)}
                         icon={
@@ -649,15 +651,15 @@ const ProductManagementPage = () => {
                       />
                     </TableCell>
                     
-                    <TableCell>
+                    <TableCell data-label={t('End Date')}>
                       <Typography variant="body2" color="text.secondary">
                         {product.endDate}
                       </Typography>
                     </TableCell>
                     
-                    <TableCell align="center">
+                    <TableCell data-label={t('Actions')} align="center">
                       <Stack direction="row" spacing={0.5} justifyContent="center">
-                        <Tooltip title="View Details">
+                        <Tooltip title={t('View Details')}>
                           <IconButton 
                             size="small" 
                             color="info"
@@ -666,7 +668,7 @@ const ProductManagementPage = () => {
                             <Visibility fontSize="small" />
                           </IconButton>
                         </Tooltip>
-                        <Tooltip title="Remove Product">
+                        <Tooltip title={t('Remove Product')}>
                           <IconButton 
                             size="small" 
                             color="error"
@@ -681,10 +683,11 @@ const ProductManagementPage = () => {
                 ))}
               </TableBody>
             </Table>
-          </TableContainer>
+          </ResponsiveTable>
 
           {/* Pagination */}
           <TablePagination
+            labelRowsPerPage={t('Rows per page')}
             component="div"
             count={filteredProducts.length}
             page={page}
@@ -706,12 +709,12 @@ const ProductManagementPage = () => {
           fullWidth
         >
           <DialogTitle>
-            Product Details
+            {t('Product Details')}
           </DialogTitle>
           <DialogContent>
             {selectedProduct && (
               <Grid container spacing={3} sx={{ mt: 0.5 }}>
-                <Grid item xs={12} md={5}>
+                <Grid size={{ xs: 12, md: 5 }}>
                   <CardMedia
                     component="img"
                     image={selectedProduct.image}
@@ -719,14 +722,14 @@ const ProductManagementPage = () => {
                     sx={{ borderRadius: 2, width: '100%' }}
                   />
                 </Grid>
-                <Grid item xs={12} md={7}>
+                <Grid size={{ xs: 12, md: 7 }}>
                   <Stack spacing={2}>
                     <Box>
                       <Typography variant="h5" fontWeight={700} gutterBottom>
                         {selectedProduct.name}
                       </Typography>
                       <Chip
-                        label={selectedProduct.status}
+                        label={t(selectedProduct.status)}
                         size="small"
                         color={getStatusColor(selectedProduct.status)}
                       />
@@ -735,19 +738,19 @@ const ProductManagementPage = () => {
                     <Divider />
                     
                     <Box>
-                      <Typography variant="body2" color="text.secondary">Category</Typography>
+                      <Typography variant="body2" color="text.secondary">{t('Category')}</Typography>
                       <Typography variant="body1" fontWeight={600}>{selectedProduct.category}</Typography>
                     </Box>
                     
                     <Grid container spacing={2}>
-                      <Grid item xs={6}>
-                        <Typography variant="body2" color="text.secondary">Start Price</Typography>
+                      <Grid size={6}>
+                        <Typography variant="body2" color="text.secondary">{t('Start Price')}</Typography>
                         <Typography variant="h6" color="text.primary">
                           ${selectedProduct.startPrice.toFixed(2)}
                         </Typography>
                       </Grid>
-                      <Grid item xs={6}>
-                        <Typography variant="body2" color="text.secondary">Current Price</Typography>
+                      <Grid size={6}>
+                        <Typography variant="body2" color="text.secondary">{t('Current Price')}</Typography>
                         <Typography variant="h6" color="success.main">
                           ${selectedProduct.currentPrice.toFixed(2)}
                         </Typography>
@@ -756,7 +759,7 @@ const ProductManagementPage = () => {
                     
                     {selectedProduct.buyNowPrice && selectedProduct.buyNowPrice > 0 && (
                       <Box>
-                        <Typography variant="body2" color="text.secondary">Buy Now Price</Typography>
+                        <Typography variant="body2" color="text.secondary">{t('Buy Now Price')}</Typography>
                         <Typography variant="h6" color="primary.main">
                           ${selectedProduct.buyNowPrice.toFixed(2)}
                         </Typography>
@@ -764,7 +767,7 @@ const ProductManagementPage = () => {
                     )}
                     
                     <Box>
-                      <Typography variant="body2" color="text.secondary">Seller</Typography>
+                      <Typography variant="body2" color="text.secondary">{t('Seller')}</Typography>
                       <Stack direction="row" spacing={1} alignItems="center">
                         <Person fontSize="small" />
                         <Typography variant="body1" fontWeight={600}>
@@ -777,18 +780,18 @@ const ProductManagementPage = () => {
                     </Box>
                     
                     <Grid container spacing={2}>
-                      <Grid item xs={6}>
-                        <Typography variant="body2" color="text.secondary">Total Bids</Typography>
+                      <Grid size={6}>
+                        <Typography variant="body2" color="text.secondary">{t('Total Bids')}</Typography>
                         <Typography variant="h6">{selectedProduct.bidCount}</Typography>
                       </Grid>
-                      <Grid item xs={6}>
-                        <Typography variant="body2" color="text.secondary">Views</Typography>
+                      <Grid size={6}>
+                        <Typography variant="body2" color="text.secondary">{t('Views')}</Typography>
                         <Typography variant="h6">{selectedProduct.views}</Typography>
                       </Grid>
                     </Grid>
                     
                     <Box>
-                      <Typography variant="body2" color="text.secondary">Auction Period</Typography>
+                      <Typography variant="body2" color="text.secondary">{t('Auction Period')}</Typography>
                       <Stack direction="row" spacing={1} alignItems="center">
                         <Schedule fontSize="small" />
                         <Typography variant="body2">
@@ -802,24 +805,24 @@ const ProductManagementPage = () => {
                         <Stack direction="row" spacing={1} alignItems="center" mb={1}>
                           <EmojiEvents color="success" />
                           <Typography variant="subtitle1" fontWeight={700} color="success.main">
-                            Auction Winner
+                            {t('Auction Winner')}
                           </Typography>
                         </Stack>
                         <Typography variant="body2">
-                          <strong>Winner:</strong> {selectedProduct.winner.name}
+                          <strong>{t('Winner:')}</strong> {selectedProduct.winner.name}
                         </Typography>
                         <Typography variant="body2">
-                          <strong>Final Price:</strong> ${selectedProduct.winner.finalPrice.toFixed(2)}
+                          <strong>{t('Final Price:')}</strong> ${selectedProduct.winner.finalPrice.toFixed(2)}
                         </Typography>
                         <Typography variant="body2" color="text.secondary">
-                          Email: {selectedProduct.winner.email}
+                          {t('Email:')} {selectedProduct.winner.email}
                         </Typography>
                       </Box>
                     )}
                     
                     <Box>
                       <Typography variant="body2" color="text.secondary" gutterBottom>
-                        Description
+                        {t('Description')}
                       </Typography>
                       <Typography variant="body2">
                         {selectedProduct.description}
@@ -831,7 +834,7 @@ const ProductManagementPage = () => {
             )}
           </DialogContent>
           <DialogActions>
-            <Button onClick={() => setOpenViewDialog(false)}>Close</Button>
+            <Button onClick={() => setOpenViewDialog(false)}>{t('Close')}</Button>
           </DialogActions>
         </Dialog>
 
@@ -845,26 +848,26 @@ const ProductManagementPage = () => {
           <DialogTitle>
             <Stack direction="row" spacing={1} alignItems="center">
               <Warning color="error" />
-              <Typography variant="h6">Confirm Remove Product</Typography>
+              <Typography variant="h6">{t('Confirm Remove Product')}</Typography>
             </Stack>
           </DialogTitle>
           <DialogContent>
             <Typography>
-              Are you sure you want to remove "<strong>{selectedProduct?.name}</strong>" from the platform?
+              {t('Are you sure you want to remove "')}<strong>{selectedProduct?.name}</strong>{t('" from the platform?')}
             </Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-              This action will take down the product listing. This cannot be undone.
+              {t('This action will take down the product listing. This cannot be undone.')}
             </Typography>
             <TextField
               fullWidth
-              label="Reason for removal"
+              label={t('Reason for removal')}
               multiline
               rows={3}
               value={removeReason}
               onChange={(e) => setRemoveReason(e.target.value)}
               required
               sx={{ mt: 2 }}
-              placeholder="Please provide a reason for removing this product..."
+              placeholder={t('Please provide a reason for removing this product...')}
             />
           </DialogContent>
           <DialogActions>
@@ -872,7 +875,7 @@ const ProductManagementPage = () => {
               setOpenDeleteDialog(false);
               setRemoveReason('');
             }} disabled={saving}>
-              Cancel
+              {t('Cancel')}
             </Button>
             <Button 
               onClick={handleConfirmDelete} 
@@ -881,7 +884,7 @@ const ProductManagementPage = () => {
               disabled={!removeReason.trim() || saving}
               startIcon={saving ? <CircularProgress size={20} /> : null}
             >
-              {saving ? 'Removing...' : 'Remove Product'}
+              {saving ? t('Removing...') : t('Remove Product')}
             </Button>
           </DialogActions>
         </Dialog>

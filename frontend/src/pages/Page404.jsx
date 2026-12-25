@@ -3,12 +3,14 @@ import { useNavigate } from "react-router-dom";
 import Page from "../components/Page";
 import { motion } from "framer-motion";
 import SearchOffIcon from "@mui/icons-material/SearchOff";
+import { useTranslation } from '../i18n/useTranslation';
 
 export default function Page404() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
 
   return (
-    <Page title="404 Not Found">
+    <Page title={t('404 Not Found')}>
       <Container maxWidth="md">
         <Box
           sx={{
@@ -66,7 +68,7 @@ export default function Page404() {
                 color: "text.primary",
               }}
             >
-              Page Not Found
+              {t('Page Not Found')}
             </Typography>
 
             <Typography
@@ -77,9 +79,7 @@ export default function Page404() {
                 maxWidth: 500,
               }}
             >
-              Sorry, we couldn't find the page you're looking for. The page
-              might have been removed, had its name changed, or is temporarily
-              unavailable.
+              {t('Sorry, we couldn\'t find the page you\'re looking for. The page might have been removed, had its name changed, or is temporarily unavailable.')}
             </Typography>
           </motion.div>
 
@@ -107,7 +107,7 @@ export default function Page404() {
                   fontSize: "1rem",
                 }}
               >
-                Go to Home
+                {t('Go to Home')}
               </Button>
               <Button
                 variant="outlined"
@@ -120,7 +120,7 @@ export default function Page404() {
                   fontSize: "1rem",
                 }}
               >
-                Go Back
+                {t('Go Back')}
               </Button>
             </Box>
           </motion.div>

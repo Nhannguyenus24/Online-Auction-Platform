@@ -11,7 +11,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   Chip,
@@ -33,11 +32,24 @@ import {
   Visibility,
 } from '@mui/icons-material';
 import Page from '../../components/Page';
+import ResponsiveTable from '../../components/ResponsiveTable';
+import ProductImage from '../../components/ProductImage';
+import StatusChip from '../../components/StatusChip';
 import { formatPrice } from '../../utils/formatNumber';
 import { fVNDate, normalizeTimestamp } from '../../utils/formatTime';
 import { sellerApi } from '../../services/sellerApi';
+import { useTranslation } from '../../i18n/useTranslation';
+
+const ORDER_STATUS_LABELS = {
+  pending: 'Pending',
+  processing: 'Processing',
+  shipped: 'Shipped',
+  delivered: 'Delivered',
+  cancelled: 'Cancelled',
+};
 
 const SellerOrdersPage = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { enqueueSnackbar } = useSnackbar();
   const [loading, setLoading] = useState(false);
@@ -103,7 +115,7 @@ const SellerOrdersPage = () => {
     try {
       const response = await sellerApi.updateOrderStatus(orderId, normalizedStatus);
       if (response.success) {
-        enqueueSnackbar('Order status updated successfully', { variant: 'success' });
+        enqueueSnackbar(t('Order status updated successfully'), { variant: 'success' });
         await fetchOrders();
       } else {
         throw new Error(response.message || 'Failed to update order status');
@@ -115,60 +127,6 @@ const SellerOrdersPage = () => {
     } finally {
       setUpdatingStatus((prev) => ({ ...prev, [orderId]: false }));
     }
-  };
-
-  const getPaymentStatusChip = (paymentStatus) => {
-    if (paymentStatus === 'completed') {
-      return (
-        <Chip
-          icon={<CheckCircle />}
-          label="Paid"
-          color="success"
-          size="small"
-          sx={{ fontWeight: 'bold' }}
-        />
-      );
-    } else if (paymentStatus === 'failed') {
-      return (
-        <Chip
-          icon={<ErrorIcon />}
-          label="Failed"
-          color="error"
-          size="small"
-          sx={{ fontWeight: 'bold' }}
-        />
-      );
-    } else {
-      return (
-        <Chip
-          icon={<AccessTime />}
-          label="Pending"
-          color="warning"
-          size="small"
-          sx={{ fontWeight: 'bold' }}
-        />
-      );
-    }
-  };
-
-  const getOrderStatusChip = (status) => {
-    const statusMap = {
-      pending: { label: 'Pending', color: 'warning', icon: <AccessTime /> },
-      processing: { label: 'Processing', color: 'info', icon: <AccessTime /> },
-      shipped: { label: 'Shipped', color: 'primary', icon: <LocalShipping /> },
-      delivered: { label: 'Delivered', color: 'success', icon: <CheckCircle /> },
-      cancelled: { label: 'Cancelled', color: 'error', icon: <ErrorIcon /> },
-    };
-    const statusInfo = statusMap[status?.toLowerCase()] || { label: status, color: 'default', icon: null };
-    return (
-      <Chip
-        icon={statusInfo.icon}
-        label={statusInfo.label}
-        color={statusInfo.color}
-        size="small"
-        sx={{ fontWeight: 'bold' }}
-      />
-    );
   };
 
   const getNextStatusOptions = (currentStatus, paymentStatus) => {
@@ -206,14 +164,14 @@ const SellerOrdersPage = () => {
   })();
 
   return (
-    <Page title="Orders - Seller Dashboard">
+    <Page title={t('Orders - Seller Dashboard')}>
       <Container maxWidth="lg" sx={{ py: 4 }}>
         <Box sx={{ mb: 4 }}>
           <Typography variant="h4" component="h1" gutterBottom fontWeight={700}>
-            Orders
+            {t('Orders')}
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Manage your sales and transactions
+            {t('Manage your sales and transactions')}
           </Typography>
         </Box>
 
@@ -232,11 +190,11 @@ const SellerOrdersPage = () => {
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
               <ShoppingCart sx={{ fontSize: 28 }} />
               <Typography variant="h5" fontWeight={700}>
-                My Orders
+                {t('My Orders')}
               </Typography>
             </Box>
             <Typography variant="body2" sx={{ opacity: 0.9 }}>
-              View and manage all your orders
+              {t('View and manage all your orders')}
             </Typography>
           </Box>
 
@@ -250,25 +208,25 @@ const SellerOrdersPage = () => {
               <Box sx={{ textAlign: 'center', py: 8, px: 3 }}>
                 <ShoppingCart sx={{ fontSize: 64, color: 'grey.300', mb: 2 }} />
                 <Typography variant="h6" color="text.secondary" gutterBottom>
-                  No Orders Yet
+                  {t('No Orders Yet')}
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
-                  Orders will appear here once buyers complete their purchases
+                  {t('Orders will appear here once buyers complete their purchases')}
                 </Typography>
               </Box>
             ) : (
               <>
-                <TableContainer>
+                <ResponsiveTable>
                   <Table>
                     <TableHead>
                       <TableRow sx={{ bgcolor: 'grey.50' }}>
-                        <TableCell sx={{ fontWeight: 'bold', py: 2 }}>Product</TableCell>
-                        <TableCell align="center" sx={{ fontWeight: 'bold', py: 2 }}>Buyer</TableCell>
-                        <TableCell align="center" sx={{ fontWeight: 'bold', py: 2 }}>Amount</TableCell>
-                        <TableCell align="center" sx={{ fontWeight: 'bold', py: 2 }}>Payment Status</TableCell>
-                        <TableCell align="center" sx={{ fontWeight: 'bold', py: 2 }}>Order Status</TableCell>
-                        <TableCell align="center" sx={{ fontWeight: 'bold', py: 2 }}>Date</TableCell>
-                        <TableCell align="center" sx={{ fontWeight: 'bold', py: 2 }}>Actions</TableCell>
+                        <TableCell sx={{ fontWeight: 'bold', py: 2 }}>{t('Product')}</TableCell>
+                        <TableCell align="center" sx={{ fontWeight: 'bold', py: 2 }}>{t('Buyer')}</TableCell>
+                        <TableCell align="center" sx={{ fontWeight: 'bold', py: 2 }}>{t('Amount')}</TableCell>
+                        <TableCell align="center" sx={{ fontWeight: 'bold', py: 2 }}>{t('Payment Status')}</TableCell>
+                        <TableCell align="center" sx={{ fontWeight: 'bold', py: 2 }}>{t('Order Status')}</TableCell>
+                        <TableCell align="center" sx={{ fontWeight: 'bold', py: 2 }}>{t('Date')}</TableCell>
+                        <TableCell align="center" sx={{ fontWeight: 'bold', py: 2 }}>{t('Actions')}</TableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
@@ -287,13 +245,9 @@ const SellerOrdersPage = () => {
                           >
                             <TableCell>
                               <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                                <Box
-                                  component="img"
-                                  src={order.productImage || '/logo.png'}
+                                <ProductImage
+                                  src={order.productImage}
                                   alt={order.productTitle}
-                                  onError={(e) => {
-                                    e.target.src = '/logo.png';
-                                  }}
                                   sx={{
                                     width: 60,
                                     height: 60,
@@ -308,15 +262,15 @@ const SellerOrdersPage = () => {
                                     {order.productTitle}
                                   </Typography>
                                   <Typography variant="caption" color="text.secondary">
-                                    Order #{order.id}
+                                    {t('Order #')}{order.id}
                                   </Typography>
                                 </Box>
                               </Box>
                             </TableCell>
-                            <TableCell align="center">
+                            <TableCell data-label={t('Buyer')} align="center">
                               <Typography variant="body2">{order.buyerName}</Typography>
                             </TableCell>
-                            <TableCell align="center">
+                            <TableCell data-label={t('Amount')} align="center">
                               <Typography
                                 variant="body2"
                                 fontWeight={600}
@@ -325,20 +279,20 @@ const SellerOrdersPage = () => {
                                 {formatPrice(order.amount)}
                               </Typography>
                             </TableCell>
-                            <TableCell align="center">
-                              {getPaymentStatusChip(order.paymentStatus)}
+                            <TableCell data-label={t('Payment Status')} align="center">
+                              <StatusChip type="payment" status={order.paymentStatus} />
                             </TableCell>
-                            <TableCell align="center">
-                              {getOrderStatusChip(order.status)}
+                            <TableCell data-label={t('Order Status')} align="center">
+                              <StatusChip type="order" status={order.status} />
                             </TableCell>
-                            <TableCell align="center">
+                            <TableCell data-label={t('Date')} align="center">
                               <Typography variant="caption" color="text.secondary">
                                 {order.createdAt ? fVNDate(order.createdAt) : 'N/A'}
                               </Typography>
                             </TableCell>
-                            <TableCell align="center">
+                            <TableCell data-label={t('Actions')} align="center">
                               <Box sx={{ display: 'flex', gap: 1, justifyContent: 'center', alignItems: 'center' }}>
-                                <Tooltip title="View Product">
+                                <Tooltip title={t('View Product')}>
                                   <IconButton
                                     size="small"
                                     onClick={() => navigate(`/product/${order.productId}`)}
@@ -356,11 +310,11 @@ const SellerOrdersPage = () => {
                                       sx={{ fontSize: '0.875rem' }}
                                     >
                                       <MenuItem value={order.status?.toLowerCase() || 'pending'} disabled>
-                                        {getOrderStatusChip(order.status).props.label}
+                                        {t(ORDER_STATUS_LABELS[order.status?.toLowerCase()] || order.status)}
                                       </MenuItem>
                                       {nextStatusOptions.map((status) => (
                                         <MenuItem key={status} value={status.toLowerCase()}>
-                                          {status.charAt(0).toUpperCase() + status.slice(1)}
+                                          {t(ORDER_STATUS_LABELS[status])}
                                         </MenuItem>
                                       ))}
                                     </Select>
@@ -368,7 +322,7 @@ const SellerOrdersPage = () => {
                                 )}
                                 {!canUpdateStatus && (
                                   <Typography variant="caption" color="text.secondary">
-                                    {order.status === 'delivered' || order.status === 'cancelled' ? 'Final' : 'No actions'}
+                                    {order.status === 'delivered' || order.status === 'cancelled' ? t('Final') : t('No actions')}
                                   </Typography>
                                 )}
                               </Box>
@@ -378,7 +332,7 @@ const SellerOrdersPage = () => {
                       })}
                     </TableBody>
                   </Table>
-                </TableContainer>
+                </ResponsiveTable>
 
                 {/* Pagination */}
                 {orders.length > 0 && (
@@ -396,13 +350,13 @@ const SellerOrdersPage = () => {
                   >
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                       <Typography variant="body2" color="text.secondary">
-                        Showing {pagination.currentSize} of {pagination.totalItems} orders
+                        {t('Showing')} {pagination.currentSize} {t('of')} {pagination.totalItems} {t('orders')}
                       </Typography>
                       <FormControl size="small" sx={{ minWidth: 120 }}>
-                        <InputLabel>Page Size</InputLabel>
+                        <InputLabel>{t('Page Size')}</InputLabel>
                         <Select
                           value={pageSize}
-                          label="Page Size"
+                          label={t('Page Size')}
                           onChange={handlePageSizeChange}
                         >
                           <MenuItem value={5}>5</MenuItem>
@@ -414,7 +368,7 @@ const SellerOrdersPage = () => {
                     </Box>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                       <Typography variant="body2" color="text.secondary">
-                        Page {pagination.currentPage} of {pagination.totalPages}
+                        {t('Page')} {pagination.currentPage} {t('of')} {pagination.totalPages}
                       </Typography>
                       <Pagination
                         count={pagination.totalPages}

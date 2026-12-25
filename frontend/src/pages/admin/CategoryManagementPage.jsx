@@ -13,7 +13,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   TablePagination,
@@ -46,8 +45,11 @@ import { useSnackbar } from 'notistack';
 import { normalizeTimestamp } from '../../utils/formatTime';
 import { categoryApi } from '../../services/categoryApi';
 import { adminApi } from '../../services/adminApi';
+import { useTranslation } from '../../i18n/useTranslation';
+import ResponsiveTable from '../../components/ResponsiveTable';
 
 const CategoryManagementPage = () => {
+  const { t } = useTranslation();
   const theme = useTheme();
   const { enqueueSnackbar } = useSnackbar();
   
@@ -111,7 +113,7 @@ const CategoryManagementPage = () => {
       }
     } catch (error) {
       console.error('Error fetching categories:', error);
-      enqueueSnackbar(error.response?.data?.message || 'Lỗi khi tải danh mục', { variant: 'error' });
+      enqueueSnackbar(error.response?.data?.message || t('Failed to load categories'), { variant: 'error' });
     } finally {
       setLoading(false);
     }
@@ -181,7 +183,7 @@ const CategoryManagementPage = () => {
 
   const handleSaveCategory = async () => {
     if (!formData.name.trim()) {
-      enqueueSnackbar('Vui lòng nhập tên danh mục', { variant: 'warning' });
+      enqueueSnackbar(t('Please enter a category name'), { variant: 'warning' });
       return;
     }
 
@@ -194,11 +196,11 @@ const CategoryManagementPage = () => {
         );
         
         if (response.success) {
-          enqueueSnackbar(response.message || 'Tạo danh mục thành công', { variant: 'success' });
+          enqueueSnackbar(response.message || t('Category created'), { variant: 'success' });
           await fetchCategories();
           handleCloseDialog();
         } else {
-          enqueueSnackbar(response.message || 'Tạo danh mục thất bại', { variant: 'error' });
+          enqueueSnackbar(response.message || t('Failed to create category'), { variant: 'error' });
         }
       } else if (dialogMode === 'edit' && selectedCategory) {
         const response = await adminApi.updateCategory(
@@ -208,17 +210,17 @@ const CategoryManagementPage = () => {
         );
         
         if (response.success) {
-          enqueueSnackbar(response.message || 'Cập nhật danh mục thành công', { variant: 'success' });
+          enqueueSnackbar(response.message || t('Category updated'), { variant: 'success' });
           await fetchCategories();
           handleCloseDialog();
         } else {
-          enqueueSnackbar(response.message || 'Cập nhật danh mục thất bại', { variant: 'error' });
+          enqueueSnackbar(response.message || t('Failed to update category'), { variant: 'error' });
         }
       }
     } catch (error) {
       console.error('Error saving category:', error);
       enqueueSnackbar(
-        error.response?.data?.message || 'Lỗi khi lưu danh mục', 
+        error.response?.data?.message || t('Failed to save category'), 
         { variant: 'error' }
       );
     } finally {
@@ -234,20 +236,20 @@ const CategoryManagementPage = () => {
       const response = await adminApi.deleteCategory(selectedCategory.id);
       
       if (response.success) {
-        enqueueSnackbar(response.message || 'Xóa danh mục thành công', { variant: 'success' });
+        enqueueSnackbar(response.message || t('Category deleted'), { variant: 'success' });
         await fetchCategories();
         handleCloseDialog();
       } else {
         if (response.hasProducts) {
-          enqueueSnackbar('Không thể xóa danh mục đang có sản phẩm', { variant: 'error' });
+          enqueueSnackbar(t('Cannot delete a category that has products'), { variant: 'error' });
         } else {
-          enqueueSnackbar(response.message || 'Xóa danh mục thất bại', { variant: 'error' });
+          enqueueSnackbar(response.message || t('Could not delete the category'), { variant: 'error' });
         }
       }
     } catch (error) {
       console.error('Error deleting category:', error);
       enqueueSnackbar(
-        error.response?.data?.message || 'Lỗi khi xóa danh mục', 
+        error.response?.data?.message || t('Failed to delete category'), 
         { variant: 'error' }
       );
     } finally {
@@ -274,10 +276,10 @@ const CategoryManagementPage = () => {
         {/* Header */}
         <Box mb={4}>
           <Typography variant="h3" fontWeight={700} gutterBottom>
-            Category Management
+            {t('Category Management')}
           </Typography>
           <Typography variant="body1" color="text.secondary">
-            Manage product categories and subcategories
+            {t('Manage product categories and subcategories')}
           </Typography>
         </Box>
 
@@ -293,7 +295,7 @@ const CategoryManagementPage = () => {
               <Category />
             </Avatar>
             <Typography variant="h5" fontWeight={700}>
-              Categories List
+              {t('Categories List')}
             </Typography>
             <Box sx={{ flexGrow: 1 }} />
             <Button
@@ -301,7 +303,7 @@ const CategoryManagementPage = () => {
               startIcon={<Add />}
               onClick={() => handleOpenDialog('create')}
             >
-              Add Category
+              {t('Add Category')}
             </Button>
           </Stack>
 
@@ -309,7 +311,7 @@ const CategoryManagementPage = () => {
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} mb={3}>
             <TextField
               fullWidth
-              placeholder="Search by name, description, or ID..."
+              placeholder={t('Search by name, description, or ID...')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               disabled={loading}
@@ -327,8 +329,8 @@ const CategoryManagementPage = () => {
           {/* Results Summary */}
           <Box mb={2}>
             <Typography variant="body2" color="text.secondary">
-              Showing {paginatedCategories.length} of {filteredCategories.length} categories
-              {searchQuery && ' (filtered)'}
+              {t('Showing')} {paginatedCategories.length} {t('of')} {filteredCategories.length} {t('categories')}
+              {searchQuery && t(' (filtered)')}
             </Typography>
           </Box>
 
@@ -341,18 +343,18 @@ const CategoryManagementPage = () => {
           ) : (
             <>
               {/* Categories Table */}
-              <TableContainer>
+              <ResponsiveTable>
             <Table>
               <TableHead>
                 <TableRow>
-                  <TableCell>ID</TableCell>
-                  <TableCell>Category Name</TableCell>
-                  <TableCell>Parent Category</TableCell>
-                  <TableCell>Description</TableCell>
-                  <TableCell align="center">Products</TableCell>
-                  <TableCell>Status</TableCell>
-                  <TableCell>Created Date</TableCell>
-                  <TableCell align="center">Actions</TableCell>
+                  <TableCell>{t('ID')}</TableCell>
+                  <TableCell>{t('Category Name')}</TableCell>
+                  <TableCell>{t('Parent Category')}</TableCell>
+                  <TableCell>{t('Description')}</TableCell>
+                  <TableCell align="center">{t('Products')}</TableCell>
+                  <TableCell>{t('Status')}</TableCell>
+                  <TableCell>{t('Created Date')}</TableCell>
+                  <TableCell align="center">{t('Actions')}</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -363,20 +365,20 @@ const CategoryManagementPage = () => {
                       '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.05) },
                     }}
                   >
-                    <TableCell>
+                    <TableCell data-label={t('ID')}>
                       <Typography variant="body2" fontWeight={600}>
                         #{category.id}
                       </Typography>
                     </TableCell>
                     
-                    <TableCell>
+                    <TableCell data-label={t('Category Name')}>
                       <Stack direction="row" spacing={1} alignItems="center">
                         <Typography variant="body2" fontWeight={600}>
                           {category.name}
                         </Typography>
                         {category.parentId && (
                           <Chip
-                            label="Sub"
+                            label={t('Sub')}
                             size="small"
                             variant="outlined"
                             sx={{ height: 20, fontSize: '0.7rem' }}
@@ -385,13 +387,13 @@ const CategoryManagementPage = () => {
                       </Stack>
                     </TableCell>
                     
-                    <TableCell>
+                    <TableCell data-label={t('Parent Category')}>
                       <Typography variant="body2" color="text.secondary">
                         {getParentCategoryName(category.parentId)}
                       </Typography>
                     </TableCell>
                     
-                    <TableCell>
+                    <TableCell data-label={t('Description')}>
                       <Typography 
                         variant="body2" 
                         color="text.secondary"
@@ -406,7 +408,7 @@ const CategoryManagementPage = () => {
                       </Typography>
                     </TableCell>
                     
-                    <TableCell align="center">
+                    <TableCell data-label={t('Products')} align="center">
                       <Chip
                         label={category.productCount}
                         size="small"
@@ -415,29 +417,29 @@ const CategoryManagementPage = () => {
                       />
                     </TableCell>
                     
-                    <TableCell>
+                    <TableCell data-label={t('Status')}>
                       <Chip
-                        label={category.status}
+                        label={t(category.status)}
                         size="small"
                         color={category.status === 'Active' ? 'success' : 'default'}
                         icon={category.status === 'Active' ? <CheckCircle fontSize="small" /> : undefined}
                       />
                     </TableCell>
                     
-                    <TableCell>
+                    <TableCell data-label={t('Created Date')}>
                       <Typography variant="body2" color="text.secondary">
                         {category.createdAt}
                       </Typography>
                     </TableCell>
                     
-                    <TableCell align="center">
+                    <TableCell data-label={t('Actions')} align="center">
                       <Stack direction="row" spacing={0.5} justifyContent="center">
-                        <Tooltip title="View Details">
+                        <Tooltip title={t('View Details')}>
                           <IconButton size="small" color="info">
                             <Visibility fontSize="small" />
                           </IconButton>
                         </Tooltip>
-                        <Tooltip title="Edit Category">
+                        <Tooltip title={t('Edit Category')}>
                           <IconButton 
                             size="small" 
                             color="primary"
@@ -448,14 +450,15 @@ const CategoryManagementPage = () => {
                         </Tooltip>
                         <Tooltip 
                           title={category.productCount > 0 
-                            ? "Cannot delete - products exist" 
-                            : "Delete Category"
+                            ? t('Cannot delete - products exist') 
+                            : t('Delete Category')
                           }
                         >
                           <span>
                             <IconButton 
                               size="small" 
                               color="error"
+                              aria-label={t('Delete Category')}
                               disabled={category.productCount > 0}
                               onClick={() => handleOpenDialog('delete', category)}
                             >
@@ -469,10 +472,11 @@ const CategoryManagementPage = () => {
                 ))}
               </TableBody>
             </Table>
-          </TableContainer>
+          </ResponsiveTable>
 
           {/* Pagination */}
           <TablePagination
+            labelRowsPerPage={t('Rows per page')}
             component="div"
             count={filteredCategories.length}
             page={page}
@@ -494,12 +498,12 @@ const CategoryManagementPage = () => {
           fullWidth
         >
           <DialogTitle>
-            {dialogMode === 'create' ? 'Create New Category' : 'Edit Category'}
+            {dialogMode === 'create' ? t('Create New Category') : t('Edit Category')}
           </DialogTitle>
           <DialogContent>
             <Stack spacing={3} sx={{ mt: 2 }}>
               <TextField
-                label="Category Name"
+                label={t('Category Name')}
                 fullWidth
                 required
                 value={formData.name}
@@ -507,14 +511,14 @@ const CategoryManagementPage = () => {
               />
               
               <FormControl fullWidth>
-                <InputLabel>Parent Category</InputLabel>
+                <InputLabel>{t('Parent Category')}</InputLabel>
                 <Select
                   value={formData.parentId}
-                  label="Parent Category"
+                  label={t('Parent Category')}
                   onChange={(e) => setFormData({ ...formData, parentId: e.target.value })}
                 >
                   <MenuItem value="">
-                    <em>None (Main Category)</em>
+                    <em>{t('None (Main Category)')}</em>
                   </MenuItem>
                   {parentCategories.map(cat => (
                     <MenuItem key={cat.id} value={cat.id}>
@@ -525,7 +529,7 @@ const CategoryManagementPage = () => {
               </FormControl>
               
               <TextField
-                label="Description"
+                label={t('Description')}
                 fullWidth
                 multiline
                 rows={3}
@@ -534,28 +538,28 @@ const CategoryManagementPage = () => {
               />
               
               <FormControl fullWidth>
-                <InputLabel>Status</InputLabel>
+                <InputLabel>{t('Status')}</InputLabel>
                 <Select
                   value={formData.status}
-                  label="Status"
+                  label={t('Status')}
                   onChange={(e) => setFormData({ ...formData, status: e.target.value })}
                 >
-                  <MenuItem value="Active">Active</MenuItem>
-                  <MenuItem value="Inactive">Inactive</MenuItem>
+                  <MenuItem value="Active">{t('Active')}</MenuItem>
+                  <MenuItem value="Inactive">{t('Inactive')}</MenuItem>
                 </Select>
               </FormControl>
             </Stack>
           </DialogContent>
           <DialogActions>
             <Button onClick={handleCloseDialog} disabled={saving}>
-              Cancel
+              {t('Cancel')}
             </Button>
             <Button 
               onClick={handleSaveCategory} 
               variant="contained"
               disabled={!formData.name || saving}
             >
-              {saving ? 'Saving...' : (dialogMode === 'create' ? 'Create' : 'Save Changes')}
+              {saving ? t('Saving...') : (dialogMode === 'create' ? t('Create') : t('Save Changes'))}
             </Button>
           </DialogActions>
         </Dialog>
@@ -570,20 +574,20 @@ const CategoryManagementPage = () => {
           <DialogTitle>
             <Stack direction="row" spacing={1} alignItems="center">
               <Warning color="error" />
-              <Typography variant="h6">Confirm Delete</Typography>
+              <Typography variant="h6">{t('Confirm Delete')}</Typography>
             </Stack>
           </DialogTitle>
           <DialogContent>
             <Typography>
-              Are you sure you want to delete the category "<strong>{selectedCategory?.name}</strong>"?
+              {t('Are you sure you want to delete the category "')}<strong>{selectedCategory?.name}</strong>"?
             </Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-              This action cannot be undone.
+              {t('This action cannot be undone.')}
             </Typography>
           </DialogContent>
           <DialogActions>
             <Button onClick={handleCloseDialog} disabled={saving}>
-              Cancel
+              {t('Cancel')}
             </Button>
             <Button 
               onClick={handleDeleteCategory} 
@@ -591,7 +595,7 @@ const CategoryManagementPage = () => {
               color="error"
               disabled={saving}
             >
-              {saving ? 'Deleting...' : 'Delete'}
+              {saving ? t('Deleting...') : t('Delete')}
             </Button>
           </DialogActions>
         </Dialog>

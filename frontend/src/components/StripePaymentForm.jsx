@@ -10,6 +10,7 @@ import {
 } from '@mui/material';
 import { orderApi } from '../services/orderApi';
 import { formatPrice } from '../utils/formatNumber';
+import { useTranslation } from '../i18n/useTranslation';
 
 /**
  * Stripe Payment Form Component
@@ -22,6 +23,7 @@ import { formatPrice } from '../utils/formatNumber';
  * @param {Function} props.onError - Callback when payment fails
  */
 const StripePaymentForm = ({ orderId = null, shippingAddress = null, onSuccess, onError }) => {
+  const { t } = useTranslation();
   const { enqueueSnackbar } = useSnackbar();
   const stripe = useStripe();
   const elements = useElements();
@@ -96,7 +98,7 @@ const StripePaymentForm = ({ orderId = null, shippingAddress = null, onSuccess, 
         // Confirm payment with backend
         try {
           await orderApi.confirmPayment(orderId, paymentIntent.id);
-          enqueueSnackbar('Payment successful!', { variant: 'success' });
+          enqueueSnackbar(t('Payment successful!'), { variant: 'success' });
 
           if (onSuccess) {
             onSuccess({
@@ -157,7 +159,7 @@ const StripePaymentForm = ({ orderId = null, shippingAddress = null, onSuccess, 
       <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', py: 3 }}>
         <CircularProgress size={40} />
         <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-          Initializing payment...
+          {t('Initializing payment...')}
         </Typography>
       </Box>
     );
@@ -180,7 +182,7 @@ const StripePaymentForm = ({ orderId = null, shippingAddress = null, onSuccess, 
       
       {error && (
         <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
-          {error}
+          {t(error)}
         </Alert>
       )}
 
@@ -195,10 +197,10 @@ const StripePaymentForm = ({ orderId = null, shippingAddress = null, onSuccess, 
         {processing ? (
           <>
             <CircularProgress size={20} sx={{ mr: 1 }} />
-            Processing...
+            {t('Processing...')}
           </>
         ) : (
-          `Pay ${amount ? formatPrice(amount) : ''}`
+          t('Pay {price}', { price: amount ? formatPrice(amount) : '' })
         )}
       </Button>
     </form>
