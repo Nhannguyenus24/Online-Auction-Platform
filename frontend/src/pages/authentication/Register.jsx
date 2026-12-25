@@ -1,5 +1,6 @@
 import { useMemo, useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { getSafeReturnTo } from "../../utils/returnTo";
 import { useForm, Controller } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
@@ -20,6 +21,7 @@ import {
   DialogActions,
   Skeleton,
   Box,
+  CircularProgress,
 } from "@mui/material";
 import { VerifiedUser, Google } from "@mui/icons-material";
 import { GoogleOAuthProvider, GoogleLogin } from "@react-oauth/google";
@@ -27,6 +29,7 @@ import AuthLayout from "../../layouts/AuthLayout";
 import { authApi } from "../../utils/api";
 import { useAuth } from "../../hooks/useAuth";
 import ReCaptcha from "../../components/ReCaptcha";
+import { useTranslation } from '../../i18n/useTranslation';
 
 const registerSchema = yup.object({
   firstName: yup.string().required("First name is required."),
@@ -58,7 +61,12 @@ const defaultValues = {
 };
 
 const Register = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const returnTo = getSafeReturnTo(searchParams.get("returnTo"));
+  const loginPath =
+    returnTo === "/" ? "/auth/login" : `/auth/login?returnTo=${encodeURIComponent(returnTo)}`;
   const { login: authLogin } = useAuth();
 
   const {
@@ -169,7 +177,7 @@ const Register = () => {
       if (response.accessToken) {
         await authLogin(response.accessToken, response.user || null);
         setStatus("success");
-        navigate("/");
+        navigate(returnTo, { replace: true });
       } else {
         throw new Error("No access token received from server");
       }
@@ -229,7 +237,7 @@ const Register = () => {
         setStatus("otp_verified");
         // Redirect to login after 2 seconds
         setTimeout(() => {
-          navigate("/auth/login");
+          navigate(loginPath);
         }, 2000);
       } else {
         setOtpError(response.data?.message || response.message || "Invalid OTP");
@@ -276,27 +284,27 @@ const Register = () => {
 
   return (
     <AuthLayout
-      title="Create an account"
-      subtitle="Verify sellers faster, manage watchlists, and unlock premium analytics."
+      title={t('Create an account')}
+      subtitle={t('Verify sellers faster, manage watchlists, and unlock premium analytics.')}
       icon={<VerifiedUser color="primary" fontSize="large" />}
-      footerLinks={[{ label: "Already have an account? Sign in", to: "/auth/login" }]}
+      footerLinks={[{ label: "Already have an account? Sign in", to: loginPath }]}
     >
       <Stack component="form" spacing={1.5} onSubmit={handleSubmit(onSubmit)}>
         {status === "success" && (
           <Alert severity="success" sx={{ py: 0.25, mb: 0 }}>
-            Check your email to confirm ownership.
+            {t('Check your email to confirm ownership.')}
           </Alert>
         )}
 
         {status === "error" && (
           <Alert severity="error" sx={{ py: 0.25, mb: 0 }}>
-            {errorMessage}
+            {t(errorMessage)}
           </Alert>
         )}
 
         {status === "otp_verified" && (
           <Alert severity="success" sx={{ py: 0.25, mb: 0 }}>
-            Email verified successfully! Redirecting to login...
+            {t('Email verified successfully! Redirecting to login...')}
           </Alert>
         )}
 
@@ -308,12 +316,12 @@ const Register = () => {
               render={({ field }) => (
                 <TextField
                   {...field}
-                  label="First name"
+                  label={t('First name')}
                   required
                   fullWidth
                   size="small"
                   error={Boolean(errors.firstName)}
-                  helperText={errors.firstName?.message}
+                  helperText={t(errors.firstName?.message)}
                 />
               )}
             />
@@ -325,12 +333,12 @@ const Register = () => {
               render={({ field }) => (
                 <TextField
                   {...field}
-                  label="Last name"
+                  label={t('Last name')}
                   required
                   fullWidth
                   size="small"
                   error={Boolean(errors.lastName)}
-                  helperText={errors.lastName?.message}
+                  helperText={t(errors.lastName?.message)}
                 />
               )}
             />
@@ -343,13 +351,13 @@ const Register = () => {
           render={({ field }) => (
             <TextField
               {...field}
-              label="Business email"
+              label={t('Business email')}
               type="email"
               required
               fullWidth
               size="small"
               error={Boolean(errors.email)}
-              helperText={errors.email?.message}
+              helperText={t(errors.email?.message)}
             />
           )}
         />
@@ -360,13 +368,13 @@ const Register = () => {
           render={({ field }) => (
             <TextField
               {...field}
-              label="Password"
+              label={t('Password')}
               type="password"
               required
               fullWidth
               size="small"
               error={Boolean(errors.password)}
-              helperText={errors.password?.message}
+              helperText={t(errors.password?.message)}
             />
           )}
         />
@@ -382,7 +390,7 @@ const Register = () => {
             color="text.secondary"
             sx={{ fontSize: "0.65rem", lineHeight: 1.2 }}
           >
-            Use at least 8 characters with letters and numbers.
+            {t('Use at least 8 characters with letters and numbers.')}
           </Typography>
         </Stack>
 
@@ -392,13 +400,13 @@ const Register = () => {
           render={({ field }) => (
             <TextField
               {...field}
-              label="Confirm password"
+              label={t('Confirm password')}
               type="password"
               required
               fullWidth
               size="small"
               error={Boolean(errors.confirmPassword)}
-              helperText={errors.confirmPassword?.message}
+              helperText={t(errors.confirmPassword?.message)}
             />
           )}
         />
@@ -412,22 +420,22 @@ const Register = () => {
                 control={<Checkbox checked={value} onChange={onChange} />}
                 label={
                   <Typography variant="caption" sx={{ fontSize: "0.75rem", lineHeight: 1.3 }}>
-                    I agree to the{" "}
+                    {t('I agree to the')}{" "}
                     <Button
                       size="small"
                       sx={{ px: 0, fontSize: "0.75rem", py: 0, minWidth: "auto" }}
                       variant="text"
                     >
-                      Terms of Service
+                      {t('Terms of Service')}
                     </Button>{" "}
-                    and compliance policy.
+                    {t('and compliance policy.')}
                   </Typography>
                 }
                 sx={{ alignItems: "center", mt: -0.5 }}
               />
               {errors.acceptTerms && (
                 <Typography variant="caption" color="error" sx={{ mt: -0.5, mb: 0.5 }}>
-                  {errors.acceptTerms.message}
+                  {t(errors.acceptTerms.message)}
                 </Typography>
               )}
             </>
@@ -441,15 +449,15 @@ const Register = () => {
         />
         {errors.recaptcha && (
           <Alert severity="error" sx={{ py: 0.5, mt: -1 }}>
-            {errors.recaptcha.message}
+            {t(errors.recaptcha.message)}
           </Alert>
         )}
 
         <Button type="submit" variant="contained" size="medium" disabled={isSubmitting || googleLoading}>
-          {isSubmitting ? "Creating account..." : "Create account"}
+          {isSubmitting ? t('Creating account...') : t('Create account')}
         </Button>
 
-        <Divider sx={{ my: 0.5 }}>or continue with</Divider>
+        <Divider sx={{ my: 0.5 }}>{t('or continue with')}</Divider>
 
         <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID}>
           <div style={{ width: "100%", display: "flex", justifyContent: "center" }}>
@@ -470,10 +478,10 @@ const Register = () => {
       <Dialog open={showOTPDialog} onClose={handleCloseOTPDialog} maxWidth="xs" fullWidth>
         <DialogTitle sx={{ pb: 1 }}>
           <Typography variant="h6" sx={{ fontWeight: 600 }}>
-            Verify Your Email
+            {t('Verify Your Email')}
           </Typography>
           <Typography variant="caption" color="text.secondary">
-            Enter the 6-digit OTP sent to your email
+            {t('Enter the 6-digit OTP sent to your email')}
           </Typography>
         </DialogTitle>
         <DialogContent sx={{ pt: 2 }}>
@@ -488,7 +496,7 @@ const Register = () => {
                 style: { textAlign: "center", fontSize: "24px", letterSpacing: "8px" },
               }}
               error={Boolean(otpError)}
-              helperText={otpError}
+              helperText={t(otpError)}
               disabled={otpSubmitting || timeLeft <= 0}
             />
 
@@ -496,23 +504,23 @@ const Register = () => {
               sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}
             >
               <Typography variant="body2" color={timeLeft <= 60 ? "error" : "text.secondary"}>
-                Time remaining: <strong>{formatTime(timeLeft)}</strong>
+                {t('Time remaining:')} <strong>{formatTime(timeLeft)}</strong>
               </Typography>
               {timeLeft <= 0 && (
                 <Button size="small" onClick={handleResendOTP} variant="text">
-                  Resend OTP
+                  {t('Resend OTP')}
                 </Button>
               )}
             </Box>
 
             {timeLeft <= 0 && (
-              <Alert severity="error">OTP has expired. Please request a new one.</Alert>
+              <Alert severity="error">{t('OTP has expired. Please request a new one.')}</Alert>
             )}
           </Stack>
         </DialogContent>
         <DialogActions sx={{ p: 2, pt: 1 }}>
           <Button onClick={handleCloseOTPDialog} disabled={otpSubmitting}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button
             variant="contained"
@@ -520,7 +528,7 @@ const Register = () => {
             disabled={otpSubmitting || otp.length !== 6 || timeLeft <= 0}
             startIcon={otpSubmitting ? <CircularProgress size={20} /> : null}
           >
-            {otpSubmitting ? "Verifying..." : "Verify"}
+            {otpSubmitting ? t('Verifying...') : t('Verify')}
           </Button>
         </DialogActions>
       </Dialog>

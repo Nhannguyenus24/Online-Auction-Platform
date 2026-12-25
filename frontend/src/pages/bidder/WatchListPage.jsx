@@ -9,7 +9,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   Chip,
@@ -17,26 +16,37 @@ import {
   CircularProgress,
   Button,
   Pagination,
+  Tab,
+  Tabs,
   Select,
   MenuItem,
   FormControl,
   InputLabel,
 } from '@mui/material';
 import {
-  AccessTime,
   Gavel,
   Delete as DeleteIcon,
   Favorite as FavoriteIcon,
   Visibility,
 } from '@mui/icons-material';
+import { useSnackbar } from 'notistack';
+import Countdown from '../../components/Countdown';
 import Page from '../../components/Page';
+import ResponsiveTable from '../../components/ResponsiveTable';
+import ProductImage from '../../components/ProductImage';
+import ErrorState from '../../components/ErrorState';
 import { formatPrice } from '../../utils/formatNumber';
-import { fVNDate, normalizeTimestamp } from '../../utils/formatTime';
+import { getProductImage } from '../../utils/product';
 import { watchlistApi } from '../../services/watchlistApi';
+import { useTranslation } from '../../i18n/useTranslation';
 
 const BidderWatchListPage = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
+  const { enqueueSnackbar } = useSnackbar();
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
   const [watchList, setWatchList] = useState([]);
   const [pagination, setPagination] = useState({
     currentPage: 1,
@@ -53,6 +63,7 @@ const BidderWatchListPage = () => {
     const fetchWatchList = async () => {
       try {
         setLoading(true);
+        setError('');
         const response = await watchlistApi.getWatchlist(
           pagination.currentPage,
           pageSize,
@@ -76,13 +87,14 @@ const BidderWatchListPage = () => {
       } catch (err) {
         console.error('Error fetching watch list:', err);
         setWatchList([]);
+        setError('Failed to load your watchlist');
       } finally {
         setLoading(false);
       }
     };
 
     fetchWatchList();
-  }, [pagination.currentPage, pageSize, statusFilter]);
+  }, [pagination.currentPage, pageSize, statusFilter, attempt]);
 
   // Remove the old useEffect that recalculates pagination
 
@@ -96,32 +108,13 @@ const BidderWatchListPage = () => {
     setPagination((prev) => ({ ...prev, currentPage: 1 })); // Reset to first page
   };
 
-  // Calculate time left
-  const getTimeLeft = (endTime) => {
-    const end = normalizeTimestamp(endTime);
-    const now = new Date();
-    const diff = end - now;
-
-    if (diff <= 0) return 'Ended';
-
-    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-    const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-    const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-
-    const pad = (num) => String(num).padStart(2, '0');
-
-    if (days > 0) return `${days}d ${pad(hours)}h ${pad(minutes)}m`;
-    if (hours > 0) return `${pad(hours)}h ${pad(minutes)}m ${pad(seconds)}s`;
-    return `${pad(minutes)}m ${pad(seconds)}s`;
-  };
-
   const handleRemoveFromWatchList = async (productId, event) => {
     event.stopPropagation();
     try {
       await watchlistApi.removeFromWatchlist(productId);
       // Remove from local state
       setWatchList((prev) => prev.filter((item) => item.id !== productId));
+      enqueueSnackbar(t('Removed from your watchlist'), { variant: 'info' });
       // Update total items count
       setPagination((prev) => ({
         ...prev,
@@ -129,19 +122,19 @@ const BidderWatchListPage = () => {
       }));
     } catch (error) {
       console.error('Error removing from watch list:', error);
-      // Optionally show error notification to user
+      enqueueSnackbar(t('Failed to update watchlist'), { variant: 'error' });
     }
   };
 
   return (
-    <Page title="Watch List - Online Auction Platform">
+    <Page title={t('Watchlist - Online Auction Platform')}>
       <Container maxWidth="lg" sx={{ py: 4 }}>
         <Box sx={{ mb: 4 }}>
           <Typography variant="h4" component="h1" gutterBottom fontWeight={700}>
-            My Watch List
+            {t('My Watchlist')}
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Products you've saved for later
+            {t('Products you\'ve saved for later')}
           </Typography>
         </Box>
 
@@ -155,12 +148,28 @@ const BidderWatchListPage = () => {
             }}
           >
             <Typography variant="h5" fontWeight="bold" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <FavoriteIcon /> Watch List ({watchList.length})
+              <FavoriteIcon /> {t('Watchlist (')}{pagination.totalItems})
             </Typography>
           </Box>
 
+          <Tabs
+            variant="scrollable"
+            value={statusFilter}
+            onChange={(event, value) => {
+              setStatusFilter(value);
+              setPagination((prev) => ({ ...prev, currentPage: 1 }));
+            }}
+            sx={{ px: 2, borderBottom: 1, borderColor: 'divider' }}
+          >
+            <Tab value="active" label={t('Active')} />
+            <Tab value="ended" label={t('Ended')} />
+            <Tab value="all" label={t('All')} />
+          </Tabs>
+
           <CardContent sx={{ p: 0 }}>
-            {loading ? (
+            {error && !loading ? (
+              <ErrorState message={error} onRetry={() => setAttempt((n) => n + 1)} sx={{ m: 2 }} />
+            ) : loading ? (
               <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
                 <CircularProgress />
               </Box>
@@ -168,44 +177,40 @@ const BidderWatchListPage = () => {
               <Box sx={{ textAlign: 'center', py: 8, px: 3 }}>
                 <FavoriteIcon sx={{ fontSize: 64, color: 'grey.300', mb: 2 }} />
                 <Typography variant="h6" color="text.secondary" gutterBottom>
-                  Your Watch List is Empty
+                  {t('Your watchlist is empty')}
                 </Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                  Start exploring products and add them to your watch list to keep track of auctions you're interested in.
+                  {t('Start exploring products and add them to your watchlist to keep track of auctions you\'re interested in.')}
                 </Typography>
                 <Button variant="contained" onClick={() => navigate('/')}>
-                  Browse Products
+                  {t('Browse Products')}
                 </Button>
               </Box>
             ) : (
-              <TableContainer>
+              <ResponsiveTable>
                 <Table>
                   <TableHead>
                     <TableRow sx={{ bgcolor: 'grey.50' }}>
-                      <TableCell sx={{ fontWeight: 'bold', py: 2 }}>Product</TableCell>
+                      <TableCell sx={{ fontWeight: 'bold', py: 2 }}>{t('Product')}</TableCell>
                       <TableCell align="center" sx={{ fontWeight: 'bold', py: 2 }}>
-                        Current Price
+                        {t('Current Price')}
                       </TableCell>
                       <TableCell align="center" sx={{ fontWeight: 'bold', py: 2 }}>
-                        Buy Now Price
+                        {t('Buy Now Price')}
                       </TableCell>
                       <TableCell align="center" sx={{ fontWeight: 'bold', py: 2 }}>
-                        Bids
+                        {t('Bids')}
                       </TableCell>
                       <TableCell align="center" sx={{ fontWeight: 'bold', py: 2 }}>
-                        Time Left
+                        {t('Time Left')}
                       </TableCell>
                       <TableCell align="center" sx={{ fontWeight: 'bold', py: 2 }}>
-                        Actions
+                        {t('Actions')}
                       </TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
                     {watchList.map((product) => {
-                      const endTime = normalizeTimestamp(product.endsAt || product.endTime);
-                      const now = new Date();
-                      const isEnded = endTime <= now || product.status === 'ended';
-
                       return (
                         <TableRow
                           key={product.id}
@@ -218,9 +223,8 @@ const BidderWatchListPage = () => {
                         >
                           <TableCell>
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                              <Box
-                                component="img"
-                                src={product.images?.[0]?.url || product.image || '/placeholder-image.jpg'}
+                              <ProductImage
+                                src={getProductImage(product)}
                                 alt={product.title}
                                 sx={{
                                   width: 60,
@@ -248,12 +252,12 @@ const BidderWatchListPage = () => {
                               </Box>
                             </Box>
                           </TableCell>
-                          <TableCell align="center">
+                          <TableCell data-label={t('Current Price')} align="center">
                             <Typography variant="body2" fontWeight={600} color="primary">
                               {formatPrice(product.currentPrice)}
                             </Typography>
                           </TableCell>
-                          <TableCell align="center">
+                          <TableCell data-label={t('Buy Now Price')} align="center">
                             {product.buyNowPrice ? (
                               <Typography variant="body2" fontWeight={600} color="success.main">
                                 {formatPrice(product.buyNowPrice)}
@@ -264,7 +268,7 @@ const BidderWatchListPage = () => {
                               </Typography>
                             )}
                           </TableCell>
-                          <TableCell align="center">
+                          <TableCell data-label={t('Bids')} align="center">
                             <Chip
                               icon={<Gavel sx={{ fontSize: 12 }} />}
                               label={product.bidsCount || product.bidCount || 0}
@@ -272,21 +276,10 @@ const BidderWatchListPage = () => {
                               sx={{ height: 20, fontSize: '0.7rem' }}
                             />
                           </TableCell>
-                          <TableCell align="center">
-                            {isEnded ? (
-                              <Typography variant="caption" color="text.secondary">
-                                Ended
-                              </Typography>
-                            ) : (
-                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, justifyContent: 'center' }}>
-                                <AccessTime sx={{ fontSize: 14, color: 'error.main' }} />
-                                <Typography variant="caption" color="error.main" fontWeight="bold">
-                                  {getTimeLeft(product.endsAt || product.endTime)}
-                                </Typography>
-                              </Box>
-                            )}
+                          <TableCell data-label={t('Time Left')} align="center">
+                            <Countdown endTime={product.endsAt || product.endTime} />
                           </TableCell>
-                          <TableCell align="center">
+                          <TableCell data-label={t('Actions')} align="center">
                             <Box sx={{ display: 'flex', gap: 1, justifyContent: 'center' }}>
                               <IconButton
                                 size="small"
@@ -294,7 +287,7 @@ const BidderWatchListPage = () => {
                                   e.stopPropagation();
                                   navigate(`/product/${product.id}`);
                                 }}
-                                title="View Product"
+                                title={t('View Product')}
                               >
                                 <Visibility fontSize="small" />
                               </IconButton>
@@ -302,7 +295,7 @@ const BidderWatchListPage = () => {
                                 size="small"
                                 color="error"
                                 onClick={(e) => handleRemoveFromWatchList(product.id, e)}
-                                title="Remove from Watch List"
+                                title={t('Remove from watchlist')}
                               >
                                 <DeleteIcon fontSize="small" />
                               </IconButton>
@@ -313,7 +306,7 @@ const BidderWatchListPage = () => {
                     })}
                   </TableBody>
                 </Table>
-              </TableContainer>
+              </ResponsiveTable>
             )}
 
             {/* Pagination */}
@@ -332,13 +325,13 @@ const BidderWatchListPage = () => {
               >
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                   <Typography variant="body2" color="text.secondary">
-                    Showing {pagination.currentSize} of {pagination.totalItems} items
+                    {t('Showing')} {pagination.currentSize} {t('of')} {pagination.totalItems} {t('items')}
                   </Typography>
                   <FormControl size="small" sx={{ minWidth: 120 }}>
-                    <InputLabel>Page Size</InputLabel>
+                    <InputLabel>{t('Page Size')}</InputLabel>
                     <Select
                       value={pageSize}
-                      label="Page Size"
+                      label={t('Page Size')}
                       onChange={handlePageSizeChange}
                     >
                       <MenuItem value={5}>5</MenuItem>
@@ -351,7 +344,7 @@ const BidderWatchListPage = () => {
 
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                   <Typography variant="body2" color="text.secondary">
-                    Page {pagination.currentPage} of {pagination.totalPages}
+                    {t('Page')} {pagination.currentPage} {t('of')} {pagination.totalPages}
                   </Typography>
                   <Pagination
                     count={pagination.totalPages}

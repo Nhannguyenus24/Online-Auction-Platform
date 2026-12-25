@@ -154,7 +154,7 @@ export default function AboutUs() {
             </Typography>
             <Grid container spacing={4}>
               {features.map((feature, index) => (
-                <Grid item xs={12} sm={6} md={3} key={index}>
+                <Grid size={{ xs: 12, sm: 6, md: 3 }} key={index}>
                   <MotionCard
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
@@ -207,7 +207,7 @@ export default function AboutUs() {
 
             <Grid container spacing={4}>
               {developers.map((dev, index) => (
-                <Grid item xs={12} md={6} key={index}>
+                <Grid size={{ xs: 12, md: 6 }} key={index}>
                   <MotionCard
                     initial={{ opacity: 0, x: index === 0 ? -20 : 20 }}
                     animate={{ opacity: 1, x: 0 }}
@@ -372,19 +372,19 @@ export default function AboutUs() {
                 Platform Statistics
               </Typography>
               <Grid container spacing={4}>
-                <Grid item xs={12} sm={4}>
+                <Grid size={{ xs: 12, sm: 4 }}>
                   <Typography variant="h3" sx={{ fontWeight: 700, mb: 1 }}>
                     10K+
                   </Typography>
                   <Typography variant="body1">Active Users</Typography>
                 </Grid>
-                <Grid item xs={12} sm={4}>
+                <Grid size={{ xs: 12, sm: 4 }}>
                   <Typography variant="h3" sx={{ fontWeight: 700, mb: 1 }}>
                     50K+
                   </Typography>
                   <Typography variant="body1">Successful Auctions</Typography>
                 </Grid>
-                <Grid item xs={12} sm={4}>
+                <Grid size={{ xs: 12, sm: 4 }}>
                   <Typography variant="h3" sx={{ fontWeight: 700, mb: 1 }}>
                     99.9%
                   </Typography>

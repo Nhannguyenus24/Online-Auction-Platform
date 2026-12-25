@@ -17,8 +17,10 @@ import {
   Link,
   Image as ImageIcon,
 } from '@mui/icons-material';
+import { useTranslation } from '../i18n/useTranslation';
 
 const RichTextEditor = ({ value, onChange, onBlur, error, helperText, placeholder, minHeight = 200, disabled = false }) => {
+  const { t } = useTranslation();
   const editorRef = useRef(null);
   const [isFocused, setIsFocused] = useState(false);
   const lastValueRef = useRef(value || '');
@@ -96,7 +98,7 @@ const RichTextEditor = ({ value, onChange, onBlur, error, helperText, placeholde
             flexWrap: 'wrap',
           }}
         >
-          <Tooltip title="Bold">
+          <Tooltip title={t('Bold')}>
             <IconButton
               size="small"
               onClick={() => execCommand('bold')}
@@ -106,7 +108,7 @@ const RichTextEditor = ({ value, onChange, onBlur, error, helperText, placeholde
               <FormatBold fontSize="small" />
             </IconButton>
           </Tooltip>
-          <Tooltip title="Italic">
+          <Tooltip title={t('Italic')}>
             <IconButton
               size="small"
               onClick={() => execCommand('italic')}
@@ -116,7 +118,7 @@ const RichTextEditor = ({ value, onChange, onBlur, error, helperText, placeholde
               <FormatItalic fontSize="small" />
             </IconButton>
           </Tooltip>
-          <Tooltip title="Underline">
+          <Tooltip title={t('Underline')}>
             <IconButton
               size="small"
               onClick={() => execCommand('underline')}
@@ -127,7 +129,7 @@ const RichTextEditor = ({ value, onChange, onBlur, error, helperText, placeholde
             </IconButton>
           </Tooltip>
           <Divider orientation="vertical" flexItem sx={{ mx: 0.5 }} />
-          <Tooltip title="Bullet List">
+          <Tooltip title={t('Bullet List')}>
             <IconButton
               size="small"
               onClick={() => execCommand('insertUnorderedList')}
@@ -137,7 +139,7 @@ const RichTextEditor = ({ value, onChange, onBlur, error, helperText, placeholde
               <FormatListBulleted fontSize="small" />
             </IconButton>
           </Tooltip>
-          <Tooltip title="Numbered List">
+          <Tooltip title={t('Numbered List')}>
             <IconButton
               size="small"
               onClick={() => execCommand('insertOrderedList')}
@@ -147,7 +149,7 @@ const RichTextEditor = ({ value, onChange, onBlur, error, helperText, placeholde
               <FormatListNumbered fontSize="small" />
             </IconButton>
           </Tooltip>
-          <Tooltip title="Quote">
+          <Tooltip title={t('Quote')}>
             <IconButton
               size="small"
               onClick={() => execCommand('formatBlock', 'blockquote')}
@@ -158,7 +160,7 @@ const RichTextEditor = ({ value, onChange, onBlur, error, helperText, placeholde
             </IconButton>
           </Tooltip>
           <Divider orientation="vertical" flexItem sx={{ mx: 0.5 }} />
-          <Tooltip title="Insert Link">
+          <Tooltip title={t('Insert Link')}>
             <IconButton
               size="small"
               onClick={() => {

@@ -10,7 +10,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   Chip,
@@ -35,12 +34,18 @@ import {
   CheckCircle,
   Cancel,
 } from "@mui/icons-material";
+import Countdown from "../../components/Countdown";
 import Page from "../../components/Page";
+import ResponsiveTable from "../../components/ResponsiveTable";
+import ProductImage from "../../components/ProductImage";
+import StatusChip from "../../components/StatusChip";
 import { formatPrice } from "../../utils/formatNumber";
 import { normalizeTimestamp } from "../../utils/formatTime";
 import { sellerApi } from "../../services/sellerApi";
+import { useTranslation } from '../../i18n/useTranslation';
 
 const SellerProductsPage = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [tabValue, setTabValue] = useState(0); // 0: All, 1: Active (Đang bid), 2: Not Started (Chưa bid)
   const [loading, setLoading] = useState(false);
@@ -95,26 +100,6 @@ const SellerProductsPage = () => {
 
     fetchData();
   }, []);
-
-  const getTimeLeft = (endTime) => {
-    if (!endTime) return "N/A";
-    const end = normalizeTimestamp(endTime);
-    const now = new Date();
-    const diff = end - now;
-
-    if (diff <= 0) return "Ended";
-
-    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-    const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-    const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-
-    const pad = (num) => String(num).padStart(2, "0");
-
-    if (days > 0) return `${days}d ${pad(hours)}h ${pad(minutes)}m`;
-    if (hours > 0) return `${pad(hours)}h ${pad(minutes)}m ${pad(seconds)}s`;
-    return `${pad(minutes)}m ${pad(seconds)}s`;
-  };
 
   const hasStartedBidding = (product) => {
     return (product.bidCount || 0) > 0;
@@ -183,40 +168,15 @@ const SellerProductsPage = () => {
     setPagination((prev) => ({ ...prev, currentPage: 1 })); // Reset to first page
   };
 
-  const getStatusChip = (product) => {
-    // Get product status from API response
-    const productStatus = product.status?.toLowerCase() || "active";
-
-    // Map product status to display format
-    switch (productStatus) {
-      case "active":
-        return { label: "Active", color: "success", icon: <CheckCircle /> };
-      case "ended":
-        return { label: "Ended", color: "default", icon: <Cancel /> };
-      case "pending":
-        return { label: "Pending", color: "warning", icon: <AccessTime /> };
-      case "cancelled":
-        return { label: "Cancelled", color: "error", icon: <Cancel /> };
-      default:
-        // Fallback: check endTime if status is not available
-        const now = new Date();
-        const endTime = normalizeTimestamp(product.endTime);
-        const isEnded = endTime <= now;
-        return isEnded
-          ? { label: "Ended", color: "default", icon: <Cancel /> }
-          : { label: "Active", color: "success", icon: <CheckCircle /> };
-    }
-  };
-
   return (
-    <Page title="My Products - Seller Dashboard">
+    <Page title={t('My Products - Seller Dashboard')}>
       <Container maxWidth="lg" sx={{ py: 4 }}>
         <Box sx={{ mb: 4 }}>
           <Typography variant="h4" component="h1" gutterBottom fontWeight={700}>
-            My Products
+            {t('My Products')}
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Manage your auction listings
+            {t('Manage your auction listings')}
           </Typography>
         </Box>
 
@@ -235,11 +195,11 @@ const SellerProductsPage = () => {
             <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1 }}>
               <Inventory sx={{ fontSize: 28 }} />
               <Typography variant="h5" fontWeight={700}>
-                My Listings
+                {t('My Listings')}
               </Typography>
             </Box>
             <Typography variant="body2" sx={{ opacity: 0.9 }}>
-              View and manage all your auction products
+              {t('View and manage all your auction products')}
             </Typography>
           </Box>
 
@@ -260,7 +220,7 @@ const SellerProductsPage = () => {
               <Tab
                 label={
                   <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                    <Inventory /> All ({allProducts.filter((p) => p.status === "active").length}
+                    <Inventory /> {t('All (')}{allProducts.filter((p) => p.status === "active").length}
                     )
                   </Box>
                 }
@@ -268,7 +228,7 @@ const SellerProductsPage = () => {
               <Tab
                 label={
                   <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                    <Gavel /> Bidding Started (
+                    <Gavel /> {t('Bidding Started (')}
                     {
                       allProducts.filter((p) => {
                         const now = new Date();
@@ -283,7 +243,7 @@ const SellerProductsPage = () => {
               <Tab
                 label={
                   <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                    <AccessTime /> Not Bid Yet (
+                    <AccessTime /> {t('Not Bid Yet (')}
                     {
                       allProducts.filter((p) => {
                         return !hasStartedBidding(p) && p.status === "active";
@@ -307,59 +267,58 @@ const SellerProductsPage = () => {
                 <Inventory sx={{ fontSize: 64, color: "grey.300", mb: 2 }} />
                 <Typography variant="h6" color="text.secondary" gutterBottom>
                   {tabValue === 1
-                    ? "No Active Listings with Bids"
+                    ? t('No Active Listings with Bids')
                     : tabValue === 2
-                    ? "No Listings Waiting for Bids"
-                    : "No Active Listings"}
+                    ? t('No Listings Waiting for Bids')
+                    : t('No Active Listings')}
                 </Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                   {tabValue === 1
-                    ? "You have no active listings with bids at the moment."
+                    ? t('You have no active listings with bids at the moment.')
                     : tabValue === 2
-                    ? "All your listings have received bids."
-                    : "Start selling by creating your first auction listing"}
+                    ? t('All your listings have received bids.')
+                    : t('Start selling by creating your first auction listing')}
                 </Typography>
-                {tabValue === 2 && (
+                {tabValue !== 1 && (
                   <Button
                     variant="contained"
                     onClick={() => navigate("/seller/create-auction")}
                     startIcon={<AddBox />}
                   >
-                    Create Auction
+                    {t('Create Auction')}
                   </Button>
                 )}
               </Box>
             ) : (
               <>
-                <TableContainer>
+                <ResponsiveTable>
                   <Table>
                     <TableHead>
                       <TableRow sx={{ bgcolor: "grey.50" }}>
-                        <TableCell sx={{ fontWeight: "bold", py: 2 }}>Product</TableCell>
+                        <TableCell sx={{ fontWeight: "bold", py: 2 }}>{t('Product')}</TableCell>
                         <TableCell align="center" sx={{ fontWeight: "bold", py: 2 }}>
-                          Starting Price
+                          {t('Starting Price')}
                         </TableCell>
                         <TableCell align="center" sx={{ fontWeight: "bold", py: 2 }}>
-                          Current Price
+                          {t('Current Price')}
                         </TableCell>
                         <TableCell align="center" sx={{ fontWeight: "bold", py: 2 }}>
-                          Bids
+                          {t('Bids')}
                         </TableCell>
 
                         <TableCell align="center" sx={{ fontWeight: "bold", py: 2 }}>
-                          Status
+                          {t('Status')}
                         </TableCell>
                         <TableCell align="center" sx={{ fontWeight: "bold", py: 2 }}>
-                          Time Left
+                          {t('Time Left')}
                         </TableCell>
                         <TableCell align="center" sx={{ fontWeight: "bold", py: 2 }}>
-                          Actions
+                          {t('Actions')}
                         </TableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
                       {paginatedProducts.map((product) => {
-                        const status = getStatusChip(product);
                         const hasBids = hasStartedBidding(product);
 
                         return (
@@ -373,13 +332,9 @@ const SellerProductsPage = () => {
                           >
                             <TableCell>
                               <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-                                <Box
-                                  component="img"
-                                  src={product.image || "/logo.png"}
+                                <ProductImage
+                                  src={product.image}
                                   alt={product.title}
-                                  onError={(e) => {
-                                    e.target.src = "/logo.png";
-                                  }}
                                   sx={{
                                     width: 60,
                                     height: 60,
@@ -408,7 +363,7 @@ const SellerProductsPage = () => {
                                 </Box>
                               </Box>
                             </TableCell>
-                            <TableCell align="center">
+                            <TableCell data-label={t('Starting Price')} align="center">
                               <Typography
                                 variant="body2"
                                 fontWeight={600}
@@ -417,7 +372,7 @@ const SellerProductsPage = () => {
                                 {formatPrice(product.startingPrice)}
                               </Typography>
                             </TableCell>
-                            <TableCell align="center">
+                            <TableCell data-label={t('Current Price')} align="center">
                               <Typography
                                 variant="body2"
                                 fontWeight={600}
@@ -426,7 +381,7 @@ const SellerProductsPage = () => {
                                 {formatPrice(product.currentPrice)}
                               </Typography>
                             </TableCell>
-                            <TableCell align="center">
+                            <TableCell data-label={t('Bids')} align="center">
                               <Chip
                                 icon={<Gavel sx={{ fontSize: 12 }} />}
                                 label={product.bidCount || 0}
@@ -436,27 +391,16 @@ const SellerProductsPage = () => {
                               />
                             </TableCell>
 
-                            <TableCell align="center">
-                              <Chip
-                                icon={status.icon}
-                                label={status.label}
-                                size="small"
-                                color={status.color}
-                                sx={{ fontWeight: "bold" }}
-                              />
+                            <TableCell data-label={t('Status')} align="center">
+                              <StatusChip status={product.status} />
                             </TableCell>
-                            <TableCell align="center">
-                              <Typography
-                                variant="caption"
-                                color="error.main"
-                                fontWeight="bold"
-                              >
-                                {getTimeLeft(product.endTime)}
-                              </Typography>
+                            <TableCell data-label={t('Time Left')} align="center">
+                              <Countdown endTime={product.endTime} />
                             </TableCell>
-                            <TableCell align="center">
+                            <TableCell data-label={t('Actions')} align="center">
                               <IconButton
                                 size="small"
+                                aria-label={t("View Product")}
                                 onClick={() =>
                                   navigate(`/product/${product.productId || product.id}`)
                                 }
@@ -470,7 +414,7 @@ const SellerProductsPage = () => {
                       })}
                     </TableBody>
                   </Table>
-                </TableContainer>
+                </ResponsiveTable>
 
                 {/* Pagination */}
                 {filteredProducts.length > 0 && (
@@ -488,13 +432,13 @@ const SellerProductsPage = () => {
                   >
                     <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
                       <Typography variant="body2" color="text.secondary">
-                        Showing {pagination.currentSize} of {pagination.totalItems} products
+                        {t('Showing')} {pagination.currentSize} {t('of')} {pagination.totalItems} {t('products')}
                       </Typography>
                       <FormControl size="small" sx={{ minWidth: 120 }}>
-                        <InputLabel>Page Size</InputLabel>
+                        <InputLabel>{t('Page Size')}</InputLabel>
                         <Select
                           value={pageSize}
-                          label="Page Size"
+                          label={t('Page Size')}
                           onChange={handlePageSizeChange}
                         >
                           <MenuItem value={5}>5</MenuItem>
@@ -506,7 +450,7 @@ const SellerProductsPage = () => {
                     </Box>
                     <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
                       <Typography variant="body2" color="text.secondary">
-                        Page {pagination.currentPage} of {pagination.totalPages}
+                        {t('Page')} {pagination.currentPage} {t('of')} {pagination.totalPages}
                       </Typography>
                       <Pagination
                         count={pagination.totalPages}

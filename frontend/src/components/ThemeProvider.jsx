@@ -11,12 +11,16 @@ const ThemeProvider = ({ children }) => {
             main: '#1976d2',
             light: '#42a5f5',
             dark: '#1565c0',
+            lighter: '#e3f2fd',
           },
           secondary: {
             main: '#dc004e',
             light: '#ff4081',
             dark: '#c51162',
           },
+          success: { main: '#2e7d32', lighter: '#e8f5e9' },
+          info: { main: '#0288d1', lighter: '#e1f5fe' },
+          error: { main: '#d32f2f', lighter: '#ffebee' },
           background: {
             default: '#fafafa',
             paper: '#ffffff',

@@ -1,4 +1,5 @@
 import axios from "axios";
+import { loginPathFor } from "./returnTo";
 
 // ----------------------------------------------------------------------
 
@@ -53,6 +54,11 @@ axiosInstance.interceptors.response.use(
 
     // If error is 401 and we haven't tried to refresh yet
     if (error.response?.status === 401 && !originalRequest._retry) {
+      // Visitors without a session have nothing to refresh. Let the page decide what to show.
+      if (!localStorage.getItem("accessToken")) {
+        return Promise.reject(error);
+      }
+
       // Skip refresh for auth endpoints to avoid infinite loop
       if (originalRequest.url?.includes('/api/auth/refresh') || 
           originalRequest.url?.includes('/api/auth/login') ||
@@ -104,7 +110,7 @@ axiosInstance.interceptors.response.use(
         
         // Only redirect if we're not already on login page
         if (!window.location.pathname.includes('/auth/login')) {
-          window.location.href = '/auth/login';
+          window.location.href = loginPathFor(window.location);
         }
         
         return Promise.reject(refreshError);

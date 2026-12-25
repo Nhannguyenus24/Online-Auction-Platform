@@ -18,7 +18,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   TablePagination,
@@ -59,8 +58,11 @@ import * as XLSX from 'xlsx';
 
 import StatCard from '../../components/StatCard';
 import { adminApi } from '../../services/adminApi';
+import { useTranslation } from '../../i18n/useTranslation';
+import ResponsiveTable from '../../components/ResponsiveTable';
 
 const UserManagementPage = () => {
+  const { t } = useTranslation();
   const theme = useTheme();
   
   // State management
@@ -365,12 +367,12 @@ const UserManagementPage = () => {
       return (
         <Box py={8} textAlign="center">
           <Typography variant="h6" color="text.secondary">
-            No users found
+            {t('No users found')}
           </Typography>
           <Typography variant="body2" color="text.secondary" mt={1}>
             {searchQuery || roleFilter !== 'All' 
-              ? 'Try adjusting your filters' 
-              : 'There are no users at this time'}
+              ? t('Try adjusting your filters') 
+              : t('There are no users at this time')}
           </Typography>
         </Box>
       );
@@ -378,18 +380,18 @@ const UserManagementPage = () => {
 
     return (
       <>
-        <TableContainer>
+        <ResponsiveTable>
           <Table>
             <TableHead>
               <TableRow>
-                <TableCell>User ID</TableCell>
-                <TableCell>User</TableCell>
-                <TableCell>Email</TableCell>
-                <TableCell>Phone</TableCell>
-                <TableCell>Role</TableCell>
-                <TableCell>Status</TableCell>
-                <TableCell>Reviews</TableCell>
-                <TableCell>Created Date</TableCell>
+                <TableCell>{t('User ID')}</TableCell>
+                <TableCell>{t('User')}</TableCell>
+                <TableCell>{t('Email')}</TableCell>
+                <TableCell>{t('Phone')}</TableCell>
+                <TableCell>{t('Role')}</TableCell>
+                <TableCell>{t('Status')}</TableCell>
+                <TableCell>{t('Reviews')}</TableCell>
+                <TableCell>{t('Created Date')}</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -400,13 +402,13 @@ const UserManagementPage = () => {
                     '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.05) },
                   }}
                 >
-                  <TableCell>
+                  <TableCell data-label={t('User ID')}>
                     <Typography variant="body2" fontWeight={600}>
                       #{user.id}
                     </Typography>
                   </TableCell>
                   
-                  <TableCell>
+                  <TableCell data-label={t('User')}>
                     <Stack direction="row" spacing={2} alignItems="center">
                       <Avatar sx={{ bgcolor: theme.palette.primary.main }}>
                         {user.fullName?.charAt(0).toUpperCase() || 'U'}
@@ -419,37 +421,37 @@ const UserManagementPage = () => {
                     </Stack>
                   </TableCell>
                   
-                  <TableCell>
+                  <TableCell data-label={t('Email')}>
                     <Typography variant="body2" color="text.secondary">
                       {user.email || 'N/A'}
                     </Typography>
                   </TableCell>
                   
-                  <TableCell>
+                  <TableCell data-label={t('Phone')}>
                     <Typography variant="body2" color="text.secondary">
                       {user.phone || 'N/A'}
                     </Typography>
                   </TableCell>
                   
-                  <TableCell>
+                  <TableCell data-label={t('Role')}>
                     <Chip
-                      label={user.role?.toUpperCase() || 'BIDDER'}
+                      label={user.role?.toUpperCase() || t('BIDDER')}
                       size="small"
                       color={getRoleColor(user.role)}
                       variant="outlined"
                     />
                   </TableCell>
                   
-                  <TableCell>
+                  <TableCell data-label={t('Status')}>
                     <Chip
-                      label={user.isEmailVerified ? 'VERIFIED' : 'UNVERIFIED'}
+                      label={user.isEmailVerified ? t('VERIFIED') : t('UNVERIFIED')}
                       size="small"
                       color={user.isEmailVerified ? 'success' : 'warning'}
                       icon={user.isEmailVerified ? <CheckCircle fontSize="small" /> : <Warning fontSize="small" />}
                     />
                   </TableCell>
                   
-                  <TableCell>
+                  <TableCell data-label={t('Reviews')}>
                     <Box>
                       <Typography variant="body2" color="success.main">
                         👍 {user.positiveReviews || 0}
@@ -460,7 +462,7 @@ const UserManagementPage = () => {
                     </Box>
                   </TableCell>
                   
-                  <TableCell>
+                  <TableCell data-label={t('Created Date')}>
                     <Typography variant="body2" color="text.secondary">
                       {formatDate(user.createdAt)}
                     </Typography>
@@ -469,9 +471,10 @@ const UserManagementPage = () => {
               ))}
             </TableBody>
           </Table>
-        </TableContainer>
+        </ResponsiveTable>
 
         <TablePagination
+          labelRowsPerPage={t('Rows per page')}
           component="div"
           count={usersTotalCount}
           page={page}
@@ -499,12 +502,12 @@ const UserManagementPage = () => {
       return (
         <Box py={8} textAlign="center">
           <Typography variant="h6" color="text.secondary">
-            No upgrade requests found
+            {t('No upgrade requests found')}
           </Typography>
           <Typography variant="body2" color="text.secondary" mt={1}>
             {searchQuery || statusFilter !== 'All' 
-              ? 'Try adjusting your filters' 
-              : 'There are no upgrade requests at this time'}
+              ? t('Try adjusting your filters') 
+              : t('There are no upgrade requests at this time')}
           </Typography>
         </Box>
       );
@@ -512,19 +515,19 @@ const UserManagementPage = () => {
 
     return (
       <>
-        <TableContainer>
+        <ResponsiveTable>
           <Table>
             <TableHead>
               <TableRow>
-                <TableCell>Request ID</TableCell>
-                <TableCell>User</TableCell>
-                <TableCell>Email</TableCell>
-                <TableCell>User ID</TableCell>
-                <TableCell>Requested Role</TableCell>
-                <TableCell>Status</TableCell>
-                <TableCell>Created Date</TableCell>
-                <TableCell>Reviewed Date</TableCell>
-                <TableCell align="center">Actions</TableCell>
+                <TableCell>{t('Request ID')}</TableCell>
+                <TableCell>{t('User')}</TableCell>
+                <TableCell>{t('Email')}</TableCell>
+                <TableCell>{t('User ID')}</TableCell>
+                <TableCell>{t('Requested Role')}</TableCell>
+                <TableCell>{t('Status')}</TableCell>
+                <TableCell>{t('Created Date')}</TableCell>
+                <TableCell>{t('Reviewed Date')}</TableCell>
+                <TableCell align="center">{t('Actions')}</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -535,13 +538,13 @@ const UserManagementPage = () => {
                     '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.05) },
                   }}
                 >
-                  <TableCell>
+                  <TableCell data-label={t('Request ID')}>
                     <Typography variant="body2" fontWeight={600}>
                       #{request.id}
                     </Typography>
                   </TableCell>
                   
-                  <TableCell>
+                  <TableCell data-label={t('User')}>
                     <Stack direction="row" spacing={2} alignItems="center">
                       <Avatar sx={{ bgcolor: theme.palette.primary.main }}>
                         {request.userFullName?.charAt(0).toUpperCase()}
@@ -554,30 +557,30 @@ const UserManagementPage = () => {
                     </Stack>
                   </TableCell>
                   
-                  <TableCell>
+                  <TableCell data-label={t('Email')}>
                     <Typography variant="body2" color="text.secondary">
                       {request.userEmail || 'N/A'}
                     </Typography>
                   </TableCell>
                   
-                  <TableCell>
+                  <TableCell data-label={t('User ID')}>
                     <Typography variant="body2" color="text.secondary">
                       #{request.userId}
                     </Typography>
                   </TableCell>
                   
-                  <TableCell>
+                  <TableCell data-label={t('Requested Role')}>
                     <Chip
-                      label={request.requestedRole?.toUpperCase() || 'SELLER'}
+                      label={request.requestedRole?.toUpperCase() || t('SELLER')}
                       size="small"
                       color="primary"
                       variant="outlined"
                     />
                   </TableCell>
                   
-                  <TableCell>
+                  <TableCell data-label={t('Status')}>
                     <Chip
-                      label={request.status?.toUpperCase() || 'PENDING'}
+                      label={request.status?.toUpperCase() || t('PENDING')}
                       size="small"
                       color={getStatusColor(request.status)}
                       icon={
@@ -587,19 +590,19 @@ const UserManagementPage = () => {
                     />
                   </TableCell>
                   
-                  <TableCell>
+                  <TableCell data-label={t('Created Date')}>
                     <Typography variant="body2" color="text.secondary">
                       {formatDate(request.createdAt)}
                     </Typography>
                   </TableCell>
                   
-                  <TableCell>
+                  <TableCell data-label={t('Reviewed Date')}>
                     <Typography variant="body2" color="text.secondary">
                       {formatDate(request.reviewedAt)}
                     </Typography>
                   </TableCell>
                   
-                  <TableCell align="center">
+                  <TableCell data-label={t('Actions')} align="center">
                     <IconButton
                       size="small"
                       onClick={(e) => handleMenuOpen(e, request)}
@@ -612,9 +615,10 @@ const UserManagementPage = () => {
               ))}
             </TableBody>
           </Table>
-        </TableContainer>
+        </ResponsiveTable>
 
         <TablePagination
+          labelRowsPerPage={t('Rows per page')}
           component="div"
           count={totalCount}
           page={page}
@@ -641,10 +645,10 @@ const UserManagementPage = () => {
         {/* Header */}
         <Box mb={4}>
           <Typography variant="h3" fontWeight={700} gutterBottom>
-            User Management
+            {t('User Management')}
           </Typography>
           <Typography variant="body1" color="text.secondary">
-            Manage all users, upgrade requests and monitor statistics
+            {t('Manage all users, upgrade requests and monitor statistics')}
           </Typography>
         </Box>
 
@@ -660,7 +664,7 @@ const UserManagementPage = () => {
               <People />
             </Avatar>
             <Typography variant="h5" fontWeight={700}>
-              Overview
+              {t('Overview')}
             </Typography>
           </Stack>
           
@@ -670,36 +674,36 @@ const UserManagementPage = () => {
             </Box>
           ) : statistics ? (
             <Grid container spacing={3}>
-              <Grid item xs={12} sm={6} lg={3}>
+              <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
                 <StatCard
-                  title="Total Users"
+                  title={t('Total Users')}
                   value={statistics.totalUsers || 0}
                   icon={People}
                   trend={12}
                   color={theme.palette.primary.main}
                 />
               </Grid>
-              <Grid item xs={12} sm={6} lg={3}>
+              <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
                 <StatCard
-                  title="Total Bidders"
+                  title={t('Total Bidders')}
                   value={statistics.totalBidders || 0}
                   icon={Gavel}
                   trend={8}
                   color={theme.palette.info.main}
                 />
               </Grid>
-              <Grid item xs={12} sm={6} lg={3}>
+              <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
                 <StatCard
-                  title="Total Sellers"
+                  title={t('Total Sellers')}
                   value={statistics.totalSellers || 0}
                   icon={PersonAdd}
                   trend={15}
                   color={theme.palette.success.main}
                 />
               </Grid>
-              <Grid item xs={12} sm={6} lg={3}>
+              <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
                 <StatCard
-                  title="Verified Users"
+                  title={t('Verified Users')}
                   value={statistics.verifiedUsers || 0}
                   icon={CheckCircle}
                   trend={-5}
@@ -708,7 +712,7 @@ const UserManagementPage = () => {
               </Grid>
             </Grid>
           ) : (
-            <Alert severity="error">Failed to load statistics</Alert>
+            <Alert severity="error">{t('Failed to load statistics')}</Alert>
           )}
         </Paper>
 
@@ -717,8 +721,8 @@ const UserManagementPage = () => {
           {/* Tabs */}
           <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 3 }}>
             <Tabs value={activeTab} onChange={handleTabChange}>
-              <Tab label="All Users" icon={<People />} iconPosition="start" />
-              <Tab label="Upgrade Requests" icon={<PersonAdd />} iconPosition="start" />
+              <Tab label={t('All Users')} icon={<People />} iconPosition="start" />
+              <Tab label={t('Upgrade Requests')} icon={<PersonAdd />} iconPosition="start" />
             </Tabs>
           </Box>
 
@@ -732,15 +736,15 @@ const UserManagementPage = () => {
               <FilterList />
             </Avatar>
             <Typography variant="h5" fontWeight={700}>
-              {activeTab === 0 ? 'All Users' : 'Upgrade Requests (Bidder → Seller)'}
+              {activeTab === 0 ? t('All Users') : t('Upgrade Requests (Bidder → Seller)')}
             </Typography>
             <Box sx={{ flexGrow: 1 }} />
-            <Tooltip title="Refresh">
+            <Tooltip title={t('Refresh')}>
               <IconButton color="primary" onClick={handleRefresh}>
                 <Refresh />
               </IconButton>
             </Tooltip>
-            <Tooltip title="Export to Excel">
+            <Tooltip title={t('Export to Excel')}>
               <IconButton color="primary" onClick={handleExportToExcel}>
                 <FileDownload />
               </IconButton>
@@ -751,7 +755,7 @@ const UserManagementPage = () => {
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} mb={3}>
             <TextField
               fullWidth
-              placeholder={activeTab === 0 ? "Search by name, email, or phone..." : "Search by name, email, or ID..."}
+              placeholder={activeTab === 0 ? t('Search by name, email, or phone...') : t('Search by name, email, or ID...')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               InputProps={{
@@ -766,30 +770,30 @@ const UserManagementPage = () => {
 
             {activeTab === 0 ? (
               <FormControl sx={{ minWidth: 150 }}>
-                <InputLabel>Role</InputLabel>
+                <InputLabel>{t('Role')}</InputLabel>
                 <Select
                   value={roleFilter}
-                  label="Role"
+                  label={t('Role')}
                   onChange={(e) => setRoleFilter(e.target.value)}
                 >
-                  <MenuItem value="All">All Roles</MenuItem>
-                  <MenuItem value="Bidder">Bidder</MenuItem>
-                  <MenuItem value="Seller">Seller</MenuItem>
-                  <MenuItem value="Admin">Admin</MenuItem>
+                  <MenuItem value="All">{t('All Roles')}</MenuItem>
+                  <MenuItem value="Bidder">{t('Bidder')}</MenuItem>
+                  <MenuItem value="Seller">{t('Seller')}</MenuItem>
+                  <MenuItem value="Admin">{t('Admin')}</MenuItem>
                 </Select>
               </FormControl>
             ) : (
               <FormControl sx={{ minWidth: 150 }}>
-                <InputLabel>Status</InputLabel>
+                <InputLabel>{t('Status')}</InputLabel>
                 <Select
                   value={statusFilter}
-                  label="Status"
+                  label={t('Status')}
                   onChange={(e) => setStatusFilter(e.target.value)}
                 >
-                  <MenuItem value="All">All Status</MenuItem>
-                  <MenuItem value="Pending">Pending</MenuItem>
-                  <MenuItem value="Approved">Approved</MenuItem>
-                  <MenuItem value="Rejected">Rejected</MenuItem>
+                  <MenuItem value="All">{t('All Status')}</MenuItem>
+                  <MenuItem value="Pending">{t('Pending')}</MenuItem>
+                  <MenuItem value="Approved">{t('Approved')}</MenuItem>
+                  <MenuItem value="Rejected">{t('Rejected')}</MenuItem>
                 </Select>
               </FormControl>
             )}
@@ -803,7 +807,7 @@ const UserManagementPage = () => {
                 setSearchQuery('');
               }}
             >
-              Clear Filters
+              {t('Clear Filters')}
             </Button>
           </Stack>
 
@@ -811,8 +815,8 @@ const UserManagementPage = () => {
           <Box mb={2}>
             <Typography variant="body2" color="text.secondary">
               {activeTab === 0 
-                ? `Showing ${users.length} of ${usersTotalCount} users${(roleFilter !== 'All' || searchQuery) ? ' (filtered)' : ''}`
-                : `Showing ${filteredRequests.length} of ${totalCount} requests${(statusFilter !== 'All' || searchQuery) ? ' (filtered)' : ''}`
+                ? t('Showing {n} of {total} users', { n: users.length, total: usersTotalCount })
+                : t('Showing {n} of {total} requests', { n: filteredRequests.length, total: totalCount })
               }
             </Typography>
           </Box>
@@ -833,13 +837,13 @@ const UserManagementPage = () => {
             <ListItemIcon>
               <ThumbUp fontSize="small" color="success" />
             </ListItemIcon>
-            <ListItemText>Approve Request</ListItemText>
+            <ListItemText>{t('Approve Request')}</ListItemText>
           </MenuItem>
           <MenuItem onClick={() => handleOpenApprovalDialog(selectedRequest, 'reject')}>
             <ListItemIcon>
               <ThumbDown fontSize="small" color="error" />
             </ListItemIcon>
-            <ListItemText>Reject Request</ListItemText>
+            <ListItemText>{t('Reject Request')}</ListItemText>
           </MenuItem>
         </Menu>
 
@@ -851,26 +855,26 @@ const UserManagementPage = () => {
           fullWidth
         >
           <DialogTitle>
-            {approvalDialog.action === 'approve' ? 'Approve Upgrade Request' : 'Reject Upgrade Request'}
+            {approvalDialog.action === 'approve' ? t('Approve Upgrade Request') : t('Reject Upgrade Request')}
           </DialogTitle>
           <DialogContent>
             <Typography variant="body1" gutterBottom>
-              Are you sure you want to {approvalDialog.action} this upgrade request?
+              {t('Are you sure you want to')} {t(approvalDialog.action)} {t('this upgrade request?')}
             </Typography>
             {approvalDialog.request && (
               <Box mt={2} p={2} bgcolor={alpha(theme.palette.primary.main, 0.05)} borderRadius={1}>
                 <Typography variant="body2" color="text.secondary">
-                  <strong>User:</strong> {approvalDialog.request.userFullName}
+                  <strong>{t('User:')}</strong> {approvalDialog.request.userFullName}
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
-                  <strong>Email:</strong> {approvalDialog.request.userEmail}
+                  <strong>{t('Email:')}</strong> {approvalDialog.request.userEmail}
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
-                  <strong>Requested Role:</strong> {approvalDialog.request.requestedRole?.toUpperCase()}
+                  <strong>{t('Requested Role:')}</strong> {approvalDialog.request.requestedRole?.toUpperCase()}
                 </Typography>
                 {approvalDialog.request.reason && (
                   <Typography variant="body2" color="text.secondary" mt={1}>
-                    <strong>Reason:</strong> {approvalDialog.request.reason}
+                    <strong>{t('Reason:')}</strong> {approvalDialog.request.reason}
                   </Typography>
                 )}
               </Box>
@@ -878,7 +882,7 @@ const UserManagementPage = () => {
           </DialogContent>
           <DialogActions>
             <Button onClick={handleCloseApprovalDialog}>
-              Cancel
+              {t('Cancel')}
             </Button>
             <Button
               onClick={handleProcessRequest}
@@ -886,7 +890,7 @@ const UserManagementPage = () => {
               color={approvalDialog.action === 'approve' ? 'success' : 'error'}
               startIcon={approvalDialog.action === 'approve' ? <ThumbUp /> : <ThumbDown />}
             >
-              {approvalDialog.action === 'approve' ? 'Approve' : 'Reject'}
+              {approvalDialog.action === 'approve' ? t('Approve') : t('Reject')}
             </Button>
           </DialogActions>
         </Dialog>
@@ -903,7 +907,7 @@ const UserManagementPage = () => {
             severity={snackbar.severity}
             sx={{ width: '100%' }}
           >
-            {snackbar.message}
+            {t(snackbar.message)}
           </Alert>
         </Snackbar>
       </Container>

@@ -6,16 +6,23 @@ import {
   Divider,
   Skeleton,
 } from '@mui/material';
-import { fVNDate } from '../utils/formatTime';
+import { useNavigate } from 'react-router-dom';
+import { fVNDateTime } from '../utils/formatTime';
+import { useTranslation } from '../i18n/useTranslation';
 
 const NotificationMenu = ({ anchorEl, open, onClose, notifications, loading, onMarkAsRead }) => {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
 
   const handleNotificationClick = (notification) => {
     // Mark as read only if not already read
     if (!notification.isRead && onMarkAsRead) {
       onMarkAsRead(notification.id);
     }
-
+    if (notification.relatedProductId) {
+      onClose();
+      navigate(`/product/${notification.relatedProductId}`);
+    }
   };
   const TITLE_MAP = {
     "BID_OUTBID": 'You have been outbid',
@@ -29,7 +36,7 @@ const NotificationMenu = ({ anchorEl, open, onClose, notifications, loading, onM
     "OTP_VERIFICATION": 'OTP Verification',
   };
 
-  const title = (notification) => TITLE_MAP[notification.type] || 'Unknown Notification';
+  const title = (notification) => TITLE_MAP[notification.type] || notification.title;
   return (
     <Menu
       anchorEl={anchorEl}
@@ -41,6 +48,7 @@ const NotificationMenu = ({ anchorEl, open, onClose, notifications, loading, onM
         sx: {
           mt: 1.5,
           width: 360,
+          maxWidth: 'calc(100vw - 32px)',
           maxHeight: 400,
           borderRadius: 2,
           boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
@@ -49,7 +57,7 @@ const NotificationMenu = ({ anchorEl, open, onClose, notifications, loading, onM
     >
       <Box sx={{ px: 2, py: 1.5, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <Typography variant="h6" fontWeight="bold">
-          Notifications
+          {t('Notifications')}
         </Typography>
       </Box>
       <Divider />
@@ -67,7 +75,7 @@ const NotificationMenu = ({ anchorEl, open, onClose, notifications, loading, onM
       ) : notifications.length === 0 ? (
         <Box sx={{ py: 4, textAlign: 'center' }}>
           <Typography variant="body2" color="text.secondary">
-            No notifications yet
+            {t('No notifications yet')}
           </Typography>
         </Box>
       ) : (
@@ -78,6 +86,7 @@ const NotificationMenu = ({ anchorEl, open, onClose, notifications, loading, onM
             sx={{
               py: 1.5,
               px: 2,
+              whiteSpace: 'normal',
               bgcolor: notif.isRead ? 'transparent' : 'primary.lighter',
               '&:hover': { bgcolor: 'grey.100' },
             }}
@@ -85,13 +94,13 @@ const NotificationMenu = ({ anchorEl, open, onClose, notifications, loading, onM
             <Box sx={{ width: '100%', display: 'flex', alignItems: 'flex-start', gap: 1 }}>
               <Box sx={{ flexGrow: 1 }}>
                 <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
-                  {title(notif)}
+                  {t(title(notif))}
                 </Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
-                  {notif.message}
+                  {t(notif.message)}
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
-                  {fVNDate(notif.createdAt)}
+                  {fVNDateTime(notif.createdAt)}
                 </Typography>
               </Box>
               {!notif.isRead && (

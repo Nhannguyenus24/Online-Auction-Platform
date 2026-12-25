@@ -9,7 +9,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   Paper,
@@ -36,12 +35,18 @@ import {
   EmojiEvents,
   Gavel
 } from '@mui/icons-material';
+import Countdown from '../../components/Countdown';
 import Page from '../../components/Page';
+import ResponsiveTable from '../../components/ResponsiveTable';
+import ProductImage from '../../components/ProductImage';
+import StatusChip from '../../components/StatusChip';
 import { formatPrice } from '../../utils/formatNumber';
 import { fVNDate, normalizeTimestamp } from '../../utils/formatTime';
 import { bidderApi } from '../../services/bidderApi';
+import { useTranslation } from '../../i18n/useTranslation';
 
 const BidderAuctionHistoryPage = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [tabValue, setTabValue] = useState(0); // 0: All, 1: Active, 2: Ended, 3: Won
   const [loading, setLoading] = useState(false);
@@ -100,56 +105,10 @@ const BidderAuctionHistoryPage = () => {
     fetchData();
   }, []);
 
-  const getTimeLeft = (endTime) => {
-    const end = normalizeTimestamp(endTime);
-    const now = new Date();
-    const diff = end - now;
-
-    if (diff <= 0) return 'Ended';
-
-    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-    const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-
-    const pad = (num) => String(num).padStart(2, '0');
-
-    if (days > 0) return `${days}d ${pad(hours)}h ${pad(minutes)}m`;
-    if (hours > 0) return `${pad(hours)}h ${pad(minutes)}m`;
-    return `${pad(minutes)}m`;
-  };
-
+  // The clock wins over a stale "active" status from the server
   const getStatus = (bid) => {
-    // Get product status from API response
-    const productStatus = bid.productStatus?.toLowerCase() || 'active';
-    
-    // Check if auction has actually ended by comparing endTime
-    const endTime = normalizeTimestamp(bid.endTime);
-    const now = new Date();
-    const isActuallyEnded = endTime <= now;
-    
-    // If endTime has passed, override status to 'ended' for consistency
-    // This handles cases where backend hasn't updated status yet
-    if (isActuallyEnded && productStatus === 'active') {
-      return { label: 'Ended', color: 'default', icon: <Cancel /> };
-    }
-    
-    // Map product status to display format
-    switch (productStatus) {
-      case 'active':
-        return { label: 'Active', color: 'success', icon: <CheckCircle /> };
-      case 'ended':
-        return { label: 'Ended', color: 'default', icon: <Cancel /> };
-      case 'pending':
-        return { label: 'Pending', color: 'warning', icon: <AccessTime /> };
-      case 'cancelled':
-        return { label: 'Cancelled', color: 'error', icon: <Cancel /> };
-      default: {
-        // Fallback: check endTime if status is not available
-        return isActuallyEnded 
-          ? { label: 'Ended', color: 'default', icon: <Cancel /> }
-          : { label: 'Active', color: 'success', icon: <CheckCircle /> };
-      }
-    }
+    const status = bid.productStatus?.toLowerCase() || 'active';
+    return status === 'active' && normalizeTimestamp(bid.endTime) <= new Date() ? 'ended' : status;
   };
 
   // Check if a bid is won (user won the auction for this product)
@@ -291,14 +250,14 @@ const BidderAuctionHistoryPage = () => {
   };
 
   return (
-    <Page title="Auction History - Bidder Dashboard">
+    <Page title={t('Auction History - Bidder Dashboard')}>
       <Container maxWidth="lg" sx={{ py: 4 }}>
         <Box sx={{ mb: 4 }}>
           <Typography variant="h4" component="h1" gutterBottom fontWeight={700}>
-            Auction History
+            {t('Auction History')}
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            View your complete bidding history and track your auction activity
+            {t('View your complete bidding history and track your auction activity')}
           </Typography>
         </Box>
 
@@ -312,7 +271,7 @@ const BidderAuctionHistoryPage = () => {
             }}
           >
             <Typography variant="h5" fontWeight="bold" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <History /> Bidding History
+              <History /> {t('Bidding History')}
             </Typography>
           </Box>
 
@@ -333,14 +292,14 @@ const BidderAuctionHistoryPage = () => {
               <Tab
                 label={
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <Gavel /> All ({allBiddingHistory.length})
+                    <Gavel /> {t('All (')}{allBiddingHistory.length})
                   </Box>
                 }
               />
                <Tab
                  label={
                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                     <AccessTime /> Active ({allBiddingHistory.filter((bid) => {
+                     <AccessTime /> {t('Active (')}{allBiddingHistory.filter((bid) => {
                        const endTime = normalizeTimestamp(bid.endTime);
                        const now = new Date();
                        return endTime > now; // Still ongoing
@@ -351,7 +310,7 @@ const BidderAuctionHistoryPage = () => {
                <Tab
                  label={
                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                     <Cancel /> Ended ({allBiddingHistory.filter((bid) => {
+                     <Cancel /> {t('Ended (')}{allBiddingHistory.filter((bid) => {
                        const endTime = normalizeTimestamp(bid.endTime);
                        const now = new Date();
                        return endTime <= now && !isWon(bid); // Ended but not won
@@ -362,7 +321,7 @@ const BidderAuctionHistoryPage = () => {
                <Tab
                  label={
                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                     <EmojiEvents /> Won ({allBiddingHistory.filter((bid) => isWon(bid)).length})
+                     <EmojiEvents /> {t('Won (')}{allBiddingHistory.filter((bid) => isWon(bid)).length})
                    </Box>
                  }
                />
@@ -378,44 +337,44 @@ const BidderAuctionHistoryPage = () => {
               <Box sx={{ textAlign: 'center', py: 8, px: 3 }}>
                 <History sx={{ fontSize: 64, color: 'grey.300', mb: 2 }} />
                 <Typography variant="h6" color="text.secondary" gutterBottom>
-                  No Bidding History
+                  {t('No Bidding History')}
                 </Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                   {tabValue === 1
-                    ? 'You have no active bids at the moment.'
+                    ? t('You have no active bids at the moment.')
                     : tabValue === 2
-                    ? 'You have no ended bids.'
+                    ? t('You have no ended bids.')
                     : tabValue === 3
-                    ? 'You have not won any auctions yet.'
-                    : 'Start bidding on products to see your history here.'}
+                    ? t('You have not won any auctions yet.')
+                    : t('Start bidding on products to see your history here.')}
                 </Typography>
                 <Button variant="contained" onClick={() => navigate('/')}>
-                  Browse Products
+                  {t('Browse Products')}
                 </Button>
               </Box>
             ) : (
-              <TableContainer>
+              <ResponsiveTable>
                 <Table>
                   <TableHead>
                     <TableRow sx={{ bgcolor: 'grey.50' }}>
-                      <TableCell sx={{ fontWeight: 'bold', py: 2 }}>Product</TableCell>
+                      <TableCell sx={{ fontWeight: 'bold', py: 2 }}>{t('Product')}</TableCell>
                       <TableCell align="center" sx={{ fontWeight: 'bold', py: 2 }}>
-                        Your Bid
+                        {t('Your Bid')}
                       </TableCell>
                       <TableCell align="center" sx={{ fontWeight: 'bold', py: 2 }}>
-                        Current Price
+                        {t('Current Price')}
                       </TableCell>
                       <TableCell align="center" sx={{ fontWeight: 'bold', py: 2 }}>
-                        Status
+                        {t('Status')}
                       </TableCell>
                       <TableCell align="center" sx={{ fontWeight: 'bold', py: 2 }}>
-                        Bid Date
+                        {t('Bid Date')}
                       </TableCell>
                       <TableCell align="center" sx={{ fontWeight: 'bold', py: 2 }}>
-                        Time Left
+                        {t('Time Left')}
                       </TableCell>
                       <TableCell align="center" sx={{ fontWeight: 'bold', py: 2 }}>
-                        Actions
+                        {t('Actions')}
                       </TableCell>
                     </TableRow>
                   </TableHead>
@@ -437,8 +396,7 @@ const BidderAuctionHistoryPage = () => {
                         >
                           <TableCell>
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                              <Box
-                                component="img"
+                              <ProductImage
                                 src={bid.image}
                                 alt={bid.title}
                                 sx={{
@@ -463,24 +421,16 @@ const BidderAuctionHistoryPage = () => {
                                       sx={{ height: 20, fontSize: '0.7rem' }}
                                     />
                                   )}
-                                  {bid.bidCount !== undefined && bid.bidCount !== null && (
-                                    <Chip
-                                      icon={<Gavel sx={{ fontSize: 12 }} />}
-                                      label={`${bid.bidCount} bids`}
-                                      size="small"
-                                      sx={{ height: 20, fontSize: '0.7rem' }}
-                                    />
-                                  )}
                                 </Box>
                               </Box>
                             </Box>
                           </TableCell>
-                          <TableCell align="center">
+                          <TableCell data-label={t('Your Bid')} align="center">
                             <Typography variant="body2" fontWeight={600} color="primary">
                               {formatPrice(bid.myBid)}
                             </Typography>
                           </TableCell>
-                          <TableCell align="center">
+                          <TableCell data-label={t('Current Price')} align="center">
                             <Typography
                               variant="body2"
                               fontWeight={600}
@@ -490,46 +440,29 @@ const BidderAuctionHistoryPage = () => {
                             </Typography>
                             {bid.isHighestBidder && !isEnded && (
                               <Chip
-                                label="Leading"
+                                label={t('Leading')}
                                 size="small"
                                 color="success"
                                 sx={{ mt: 0.5, height: 18, fontSize: '0.65rem' }}
                               />
                             )}
                           </TableCell>
-                          <TableCell align="center">
-                            <Chip
-                              icon={status.icon}
-                              label={status.label}
-                              size="small"
-                              color={status.color}
-                              sx={{ fontWeight: 'bold' }}
-                            />
+                          <TableCell data-label={t('Status')} align="center">
+                            <StatusChip status={status} />
                           </TableCell>
-                          <TableCell align="center">
+                          <TableCell data-label={t('Bid Date')} align="center">
                             <Typography variant="caption" color="text.secondary">
                               {fVNDate(bid.bidDate)}
                             </Typography>
                           </TableCell>
-                          <TableCell align="center">
-                            {isEnded ? (
-                              <Typography variant="caption" color="text.secondary">
-                                Ended
-                              </Typography>
-                            ) : (
-                              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, justifyContent: 'center' }}>
-                                <AccessTime sx={{ fontSize: 14, color: 'error.main' }} />
-                                <Typography variant="caption" color="error.main" fontWeight="bold">
-                                  {getTimeLeft(bid.endTime)}
-                                </Typography>
-                              </Box>
-                            )}
+                          <TableCell data-label={t('Time Left')} align="center">
+                            <Countdown endTime={bid.endTime} />
                           </TableCell>
-                          <TableCell align="center">
+                          <TableCell data-label={t('Actions')} align="center">
                             <IconButton
                               size="small"
                               onClick={() => navigate(`/product/${bid.productId}`)}
-                              title="View Product"
+                              title={t('View Product')}
                             >
                               <Visibility fontSize="small" />
                             </IconButton>
@@ -539,7 +472,7 @@ const BidderAuctionHistoryPage = () => {
                     })}
                   </TableBody>
                 </Table>
-              </TableContainer>
+              </ResponsiveTable>
             )}
 
             {/* Pagination */}
@@ -558,13 +491,13 @@ const BidderAuctionHistoryPage = () => {
               >
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                   <Typography variant="body2" color="text.secondary">
-                    Showing {pagination.currentSize} of {pagination.totalItems} items
+                    {t('Showing')} {pagination.currentSize} {t('of')} {pagination.totalItems} {t('items')}
                   </Typography>
                   <FormControl size="small" sx={{ minWidth: 120 }}>
-                    <InputLabel>Page Size</InputLabel>
+                    <InputLabel>{t('Page Size')}</InputLabel>
                     <Select
                       value={pageSize}
-                      label="Page Size"
+                      label={t('Page Size')}
                       onChange={handlePageSizeChange}
                     >
                       <MenuItem value={5}>5</MenuItem>
@@ -577,7 +510,7 @@ const BidderAuctionHistoryPage = () => {
 
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                   <Typography variant="body2" color="text.secondary">
-                    Page {pagination.currentPage} of {pagination.totalPages}
+                    {t('Page')} {pagination.currentPage} {t('of')} {pagination.totalPages}
                   </Typography>
                   <Pagination
                     count={pagination.totalPages}

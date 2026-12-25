@@ -1,31 +1,12 @@
-import { useNavigate } from 'react-router-dom';
-import {
-  Box,
-  Card,
-  CardContent,
-  CardMedia,
-  Typography,
-  Chip,
-  Button,
-} from '@mui/material';
-import {
-  AccessTime,
-  LocalOffer,
-  CheckCircle,
-  Visibility,
-  Bolt,
-} from '@mui/icons-material';
+import { Link as RouterLink } from 'react-router-dom';
+import { Box, Button, Card, CardContent, Chip, Link, Typography } from '@mui/material';
+import { Bolt, CheckCircle, Gavel, Visibility } from '@mui/icons-material';
+import Countdown from './Countdown';
+import ProductImage from './ProductImage';
+import StatusChip from './StatusChip';
+import { useTranslation } from '../i18n/useTranslation';
 import { formatPrice } from '../utils/formatNumber';
-import { normalizeTimestamp } from '../utils/formatTime';
-
-// Check if product is newly listed (within 30 minutes)
-const isNewlyListed = (createdAt) => {
-  if (!createdAt) return false;
-  const created = normalizeTimestamp(createdAt);
-  const now = new Date();
-  const diffMinutes = (now - created) / (1000 * 60);
-  return diffMinutes <= 30;
-};
+import { getProductImage, isNewlyListed } from '../utils/product';
 
 const ProductCard = ({
   product,
@@ -35,269 +16,132 @@ const ProductCard = ({
   showWinner = false,
   onCompleteOrder,
 }) => {
-  const navigate = useNavigate();
-
-  const getTimeLeft = (endTime) => {
-    if (!endTime) return 'N/A';
-    const end = normalizeTimestamp(endTime);
-    const now = new Date();
-    const diff = end - now;
-
-    if (diff <= 0) return 'Ended';
-
-    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-    const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-    const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-
-    const pad = (num) => String(num).padStart(2, '0');
-
-    if (days > 0) return `${days}d ${pad(hours)}h ${pad(minutes)}m`;
-    if (hours > 0) return `${pad(hours)}h ${pad(minutes)}m ${pad(seconds)}s`;
-    return `${pad(minutes)}m ${pad(seconds)}s`;
-  };
+  const { t } = useTranslation();
+  const views = product.views ?? product.viewsCount;
+  const bidCount = product.bidCount ?? product.bidsCount;
+  const endTime = product.endTime || product.endsAt;
+  const isWon = isWonItem && product.isHighestBidder;
 
   return (
     <Card
-      elevation={0}
+      variant="outlined"
       sx={{
-        cursor: 'pointer',
         height: '100%',
-        width: 350,
         display: 'flex',
         flexDirection: 'column',
-        border: '1px solid',
-        borderColor: 'grey.200',
-        borderRadius: 2,
-        overflow: 'hidden',
-        transition: 'all 0.3s',
         position: 'relative',
-        '&:hover': {
-          boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
-          transform: 'translateY(-4px)',
-          borderColor: 'primary.main',
-        },
+        transition: 'box-shadow 0.2s, border-color 0.2s',
+        '&:hover, &:focus-within': { boxShadow: 4, borderColor: 'primary.main' },
       }}
-      onClick={() => navigate(`/product/${product.productId || product.id}`)}
     >
-      <Box sx={{ position: 'relative', paddingTop: '75%', bgcolor: 'grey.50' }}>
-        <CardMedia
-          component="img"
-          image={product.image || product.primaryImageUrl || '/placeholder-image.jpg'}
-          alt={product.title}
-          sx={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover',
-          }}
+      <Box sx={{ position: 'relative', aspectRatio: '4 / 3', bgcolor: 'grey.50' }}>
+        <ProductImage
+          src={getProductImage(product)}
+          sx={{ width: '100%', height: '100%', display: 'block' }}
         />
-        <Box
-          sx={{
-            position: 'absolute',
-            top: 12,
-            right: 12,
-            bgcolor: 'rgba(255,255,255,0.95)',
-            backdropFilter: 'blur(10px)',
-            px: 1.5,
-            py: 0.5,
-            borderRadius: 1.5,
-            boxShadow: 1,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 0.5,
-          }}
-        >
-          <LocalOffer sx={{ fontSize: 14, color: 'primary.main' }} />
-          <Typography variant="caption" fontWeight="bold" color="primary">
-            {product.bidCount || product.bidsCount || 0} bids
-          </Typography>
+        <Box sx={{ position: 'absolute', top: 12, left: 12, display: 'flex', gap: 1 }}>
+          {isNewlyListed(product.createdAt) && (
+            <Chip icon={<Bolt />} label={t('New')} size="small" color="error" />
+          )}
+          {isWon && <Chip icon={<CheckCircle />} label={t('Won')} size="small" color="success" />}
         </Box>
-        {isNewlyListed(product.createdAt) && (
+        {bidCount !== null && bidCount !== undefined && (
           <Chip
-            icon={<Bolt />}
-            label="New"
+            icon={<Gavel />}
+            label={t('{n} bids', { n: bidCount })}
             size="small"
-            variant="filled"
-            sx={{
-              position: 'absolute',
-              top: 12,
-              left: 12,
-              fontWeight: 'bold',
-              fontSize: '0.75rem',
-              background: 'linear-gradient(135deg, #ff6b6b 0%, #ff8787 100%)',
-              color: 'white',
-              animation: 'pulse 2s infinite',
-              '@keyframes pulse': {
-                '0%': { boxShadow: '0 0 0 0 rgba(255, 107, 107, 0.7)' },
-                '70%': { boxShadow: '0 0 0 6px rgba(255, 107, 107, 0)' },
-                '100%': { boxShadow: '0 0 0 0 rgba(255, 107, 107, 0)' },
-              },
-            }}
+            sx={{ position: 'absolute', top: 12, right: 12, bgcolor: 'background.paper', fontWeight: 'bold' }}
           />
         )}
-        {product.condition && (
-          <Chip
-            label={product.condition}
-            size="small"
-            color={product.condition === 'New' ? 'success' : 'default'}
-            sx={{
-              position: 'absolute',
-              bottom: 12,
-              left: 12,
-              fontWeight: 'bold',
-              fontSize: '0.7rem',
-            }}
-          />
+        {showStatus && product.status && (
+          <StatusChip status={product.status} sx={{ position: 'absolute', bottom: 12, left: 12 }} />
         )}
-        {isWonItem && product.isHighestBidder && (
-          <Chip
-            icon={<CheckCircle />}
-            label="Won"
-            size="small"
-            color="success"
-            sx={{
-              position: 'absolute',
-              top: 12,
-              left: 12,
-              fontWeight: 'bold',
-            }}
-          />
-        )}
-        {showStatus && product.status && (() => {
-          const status = product.status?.toLowerCase() || 'active';
-          const statusMap = {
-            'active': { label: 'Active', color: 'success' },
-            'ended': { label: 'Ended', color: 'default' },
-            'pending': { label: 'Pending', color: 'warning' },
-            'cancelled': { label: 'Cancelled', color: 'error' },
-          };
-          const statusInfo = statusMap[status] || { label: status, color: 'default' };
-          return (
-            <Chip
-              label={statusInfo.label}
-              size="small"
-              color={statusInfo.color}
-              sx={{
-                position: 'absolute',
-                bottom: 12,
-                left: 12,
-                fontWeight: 'bold',
-              }}
-            />
-          );
-        })()}
       </Box>
-      <CardContent sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', p: 2 }}>
-        <Typography
-          variant="body1"
-          gutterBottom
+
+      <CardContent sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
+        {/* The link covers the whole card, so it works with keyboard and "open in new tab" */}
+        <Link
+          component={RouterLink}
+          to={`/product/${product.productId || product.id}`}
+          state={product.images ? { product } : undefined}
+          color="text.primary"
+          underline="none"
           sx={{
+            fontWeight: 600,
+            lineHeight: 1.4,
+            minHeight: '2.8em',
+            mb: 1.5,
             overflow: 'hidden',
-            textOverflow: 'ellipsis',
             display: '-webkit-box',
             WebkitLineClamp: 2,
             WebkitBoxOrient: 'vertical',
-            minHeight: 48,
-            fontWeight: 600,
-            lineHeight: 1.4,
-            mb: 2,
+            '&::after': { content: '""', position: 'absolute', inset: 0, zIndex: 1 },
           }}
         >
           {product.title}
-        </Typography>
+        </Link>
+
         <Box sx={{ mt: 'auto' }}>
-          {isWonItem ? (
-            <>
-              <Typography variant="body2" color="text.secondary" gutterBottom>
-                Winning Price
+          <Typography variant="body2" color="text.secondary">
+            {isWonItem ? t('Winning Price') : t('Current Bid')}
+          </Typography>
+          <Typography variant="h6" component="p" color="primary" fontWeight="bold">
+            {formatPrice(isWonItem ? product.winningPrice : product.currentPrice || product.winningPrice || 0)}
+          </Typography>
+
+          {!isWonItem && product.myBid && (
+            <Box sx={{ mt: 0.5, display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+              <Typography variant="caption" color="text.secondary">
+                {t('Your bid')}: {formatPrice(product.myBid)}
               </Typography>
-              <Typography variant="h6" color="primary" fontWeight="bold" sx={{ mb: 1.5 }}>
-                {formatPrice(product.winningPrice)}
-              </Typography>
-              {product.status && (
-                <Chip
-                  label={product.status.replace(/_/g, ' ')}
-                  size="small"
-                  color={
-                    product.status === 'completed'
-                      ? 'success'
-                      : product.status === 'pending_payment'
-                      ? 'warning'
-                      : 'info'
-                  }
-                  sx={{ textTransform: 'capitalize', fontSize: '0.7rem', mb: 1.5 }}
-                />
-              )}
-              {(product.status === 'pending_payment' || product.status === 'paid' || product.status === 'shipping') && onCompleteOrder && (
-                <Button
-                  variant="contained"
-                  size="small"
-                  fullWidth
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onCompleteOrder(product);
-                  }}
-                  sx={{ mt: 1, fontWeight: 'bold' }}
-                >
-                  Complete Order
-                </Button>
-              )}
-            </>
-          ) : (
-            <>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-                <Box>
-                  <Typography variant="body2" color="text.secondary" gutterBottom>
-                    {product.isHighestBidder ? 'Your Bid (Leading)' : 'Current Bid'}
-                  </Typography>
-                  <Typography
-                    variant="h6"
-                    color={product.isHighestBidder ? 'success.main' : 'primary'}
-                    fontWeight="bold"
-                  >
-                    {formatPrice(product.currentPrice || product.winningPrice || 0)}
-                  </Typography>
-                </Box>
-                {showViews && (product.views !== undefined || product.viewsCount !== undefined) && (
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                    <Visibility sx={{ fontSize: 16, color: 'text.secondary' }} />
-                    <Typography variant="caption" color="text.secondary">
-                      {product.views || product.viewsCount || 0}
-                    </Typography>
-                  </Box>
-                )}
-              </Box>
-              {product.myBid && product.myBid !== product.currentPrice && (
-                <Typography variant="caption" color="text.secondary" sx={{ mb: 1, display: 'block' }}>
-                  Your bid: {formatPrice(product.myBid)}
-                </Typography>
-              )}
-              {(product.endTime || product.endsAt) && (
+              <Chip
+                size="small"
+                color={product.isHighestBidder ? 'success' : 'warning'}
+                label={product.isHighestBidder ? t('Leading') : t('Outbid')}
+              />
+            </Box>
+          )}
+
+          {!isWonItem && (
+            <Box
+              sx={{
+                mt: 1.5,
+                pt: 1.5,
+                borderTop: 1,
+                borderColor: 'divider',
+                display: 'flex',
+                justifyContent: 'space-between',
+              }}
+            >
+              <Countdown endTime={endTime} />
+              {showViews && views !== undefined && (
                 <Box
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 0.5,
-                    pt: 1.5,
-                    borderTop: 1,
-                    borderColor: 'divider',
-                  }}
+                  sx={{ display: 'flex', alignItems: 'center', gap: 0.5, color: 'text.secondary' }}
+                  aria-label={t('{n} views', { n: views || 0 })}
                 >
-                  <AccessTime sx={{ fontSize: 16, color: 'error.main' }} />
-                  <Typography variant="caption" color="error.main" fontWeight="bold">
-                    {getTimeLeft(product.endTime || (typeof product.endsAt === 'string' ? parseInt(product.endsAt) : product.endsAt))} left
-                  </Typography>
+                  <Visibility sx={{ fontSize: 16 }} />
+                  <Typography variant="caption">{views || 0}</Typography>
                 </Box>
               )}
-              {showWinner && product.winnerName && (
-                <Typography variant="caption" color="success.main" sx={{ mt: 1, display: 'block' }}>
-                  Winner: {product.winnerName}
-                </Typography>
-              )}
-            </>
+            </Box>
+          )}
+
+          {showWinner && product.winnerName && (
+            <Typography variant="caption" color="success.main" sx={{ mt: 1, display: 'block' }}>
+              {t('Winner')}: {product.winnerName}
+            </Typography>
+          )}
+
+          {isWon && onCompleteOrder && (
+            <Button
+              variant="contained"
+              size="small"
+              fullWidth
+              onClick={() => onCompleteOrder(product)}
+              sx={{ mt: 1.5, position: 'relative', zIndex: 2 }}
+            >
+              {t('View Order')}
+            </Button>
           )}
         </Box>
       </CardContent>
@@ -306,4 +150,3 @@ const ProductCard = ({
 };
 
 export default ProductCard;
-
