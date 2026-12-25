@@ -27,6 +27,8 @@
 		<url/>
 	</scm>
 	<properties>
+		<!-- Newer than Spring Boot 3.5.16 brings: GHSA-7hhh-6rmp-j9qf, GHSA-p6pp-m3f8-5c89 -->
+		<jackson-bom.version>2.21.10</jackson-bom.version>
 		<java.version>21</java.version>
 		<springdoc.version>2.7.0</springdoc.version>
 	</properties>
