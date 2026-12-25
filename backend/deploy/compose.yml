@@ -207,7 +207,22 @@ services:
       - ../../monitoring/prometheus:/etc/prometheus:ro
       - prometheus:/prometheus
 
+  # Only reachable from this machine; from elsewhere: ssh -L 3000:localhost:3000 <server>
+  grafana:
+    image: grafana/grafana:12.2.0
+    restart: unless-stopped
+    ports: ["127.0.0.1:${GRAFANA_PORT:-3000}:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - ../../monitoring/grafana/prometheus-datasource.yml:/etc/grafana/provisioning/datasources/prometheus.yml:ro
+      - ../../monitoring/grafana/provisioning/dashboards/dashboard.yml:/etc/grafana/provisioning/dashboards/dashboard.yml:ro
+      - ../../monitoring/grafana/dashboards/backend-metrics.json:/etc/grafana/provisioning/dashboards/backend-metrics.json:ro
+      - grafana:/var/lib/grafana
+
 volumes:
   mysql:
   rabbitmq:
   prometheus:
+  grafana:

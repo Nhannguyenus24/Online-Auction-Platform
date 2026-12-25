@@ -1,9 +1,12 @@
 """One auction from registration to the closing mails, against a running stack."""
 import base64
 import json
+import os
 import re
+import time
 import urllib.request
 import uuid
+from urllib.parse import urlencode
 
 from stack import (API, CHAT, ENV, MAIL, PASSWORD, PROMETHEUS, Client, app_code, check, eventually, fetch,
                    load_sample_data, mails, refresh, sql, value)
@@ -129,6 +132,25 @@ def targets_up():
 eventually("Prometheus reaches every service", targets_up)
 rules = [rule for group in fetch(f"{PROMETHEUS}/rules")[1]["data"]["groups"] for rule in group["rules"]]
 check("the alert rules work", rules and all(rule["health"] == "ok" for rule in rules), rules)
+
+login = base64.b64encode(f"admin:{ENV['GRAFANA_PASSWORD']}".encode()).decode()
+status, answer, _ = fetch(f"http://localhost:{os.environ['GRAFANA_PORT']}/api/dashboards/uid/backend-metrics",
+                          headers={"Authorization": f"Basic {login}"})
+check("Grafana has the dashboard", status == 200, answer)
+queries = {(panel["title"], target["expr"].replace("$__rate_interval", "5m"))
+           for panel in answer["dashboard"]["panels"] for target in panel.get("targets", [])}
+
+
+def panels_without_data():
+    return [title for title, query in queries
+            if not fetch(f"{PROMETHEUS}/query?{urlencode({'query': query})}")[1].get("data", {}).get("result")]
+
+
+# A rate needs two scrapes, 15 seconds apart
+end = time.time() + 60
+while (missing := panels_without_data()) and time.time() < end:
+    time.sleep(2)
+check("every panel of the dashboard has data", not missing, missing)
 
 attempts = [Client().call("POST", "/api/auth/login", {"email": "nobody@example.com", "password": "x"})[0] for _ in range(65)]
 check("guessing passwords is limited", attempts[-1] == 429, attempts)

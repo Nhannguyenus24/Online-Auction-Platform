@@ -123,7 +123,7 @@ that must be rebuilt, so a frontend-only change never waits for a backend build.
 | `backend/pom.xml`, `backend/Dockerfile` | build and test **all** services |
 | `.github/workflows/**`, `.github/scripts/**` | full backend and frontend build, to validate the pipeline itself |
 | `frontend/**` | lint and build the SPA |
-| `backend/deploy/**`, `monitoring/prometheus/**` | run the full stack |
+| `backend/deploy/**`, `monitoring/prometheus/**`, `monitoring/grafana/**` | run the full stack |
 | `docs/**`, `*.md`, other `monitoring/**`, `docker-compose.yml` | no build |
 
 ```bash

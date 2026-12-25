@@ -110,6 +110,11 @@ Prometheus is part of the setup and collects them. Its
 [alerts](../monitoring/prometheus/alerts.yml) are not sent anywhere yet: add an
 Alertmanager with your own receiver.
 
+Grafana shows them on the dashboard "Backend metrics": requests, bids, queues and
+the state of each service. It only listens on the server itself, so open a tunnel
+with `ssh -L 3000:localhost:3000 <server>`, go to http://localhost:3000 and log in
+as `admin` with `GRAFANA_PASSWORD`.
+
 ## Before going live
 
 - [ ] New secrets, not the ones that were ever committed to this repository

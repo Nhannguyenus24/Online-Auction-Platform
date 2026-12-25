@@ -19,7 +19,7 @@ test=${1:-smoke}
 
 work=$(mktemp -d)
 export COMPOSE_PROJECT_NAME=auction-smoke
-export GATEWAY_PORT=18080 CHAT_PORT=18085 MAIL_UI_PORT=18025 PROMETHEUS_PORT=19090
+export GATEWAY_PORT=18080 CHAT_PORT=18085 MAIL_UI_PORT=18025 PROMETHEUS_PORT=19090 GRAFANA_PORT=13000
 {
   # Every variable of .env.example with a random value, then the ones with a meaning
   grep -oE '^[A-Z_]+=' .env.example | while IFS= read -r name; do echo "${name}$(openssl rand -hex 32)"; done

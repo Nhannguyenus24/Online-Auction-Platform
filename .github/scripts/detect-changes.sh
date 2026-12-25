@@ -71,7 +71,7 @@ while IFS= read -r file; do
       mark_all_modules
       BUILD_FRONTEND=true
       ;;
-    backend/deploy/*|monitoring/prometheus/*|monitoring/rabbitmq.conf|docs/sample_data.sql)
+    backend/deploy/*|monitoring/prometheus/*|monitoring/grafana/*|monitoring/rabbitmq.conf|docs/sample_data.sql)
       add_unique COMPONENTS deploy
       STACK=true
       ;;
