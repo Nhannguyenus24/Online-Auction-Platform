@@ -45,8 +45,7 @@ permissions:
 env:
   JAVA_VERSION: '21'
   JAVA_DISTRIBUTION: temurin
-  # Maven Central answers 429 when many jobs start at once: wait longer than the default 3 tries
-  MAVEN_ARGS: '-B -ntp -Dstyle.color=always -Daether.connector.http.retryHandler.count=8'
+  MAVEN_ARGS: '-B -ntp -Dstyle.color=always'
 
 jobs:
   # ---------------------------------------------------------------------------
