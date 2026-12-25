@@ -17,14 +17,13 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   Badge,
   CircularProgress,
+  Skeleton,
   Alert,
   TextField,
-  Skeleton 
 } from '@mui/material';
 import {
   TrendingUp,
@@ -43,8 +42,11 @@ import { LineChart } from '@mui/x-charts/LineChart';
 import StatCard from '../../components/StatCard';
 import { normalizeTimestamp } from '../../utils/formatTime';
 import adminApi from '../../services/adminApi';
+import { useTranslation } from '../../i18n/useTranslation';
+import ResponsiveTable from '../../components/ResponsiveTable';
 
 const DashBoardPage = () => {
+  const { t } = useTranslation();
   const theme = useTheme();
   const [bidderPeriod, setBidderPeriod] = useState('month');
   const [revenuePeriod, setRevenuePeriod] = useState('month');
@@ -135,7 +137,7 @@ const DashBoardPage = () => {
         setError(null);
       } catch (err) {
         console.error('Failed to fetch upgrade requests:', err);
-        setError('Không thể tải dữ liệu. Vui lòng thử lại sau.');
+        setError('Failed to load data. Please try again later.');
       } finally {
         setLoading(false);
       }
@@ -152,9 +154,8 @@ const DashBoardPage = () => {
       };
     }
 
-    const statsArray = bidderPeriod === 'year' 
-      ? registrationStats.monthly 
-      : registrationStats.daily;
+    const statsArray =
+      (bidderPeriod === 'year' ? registrationStats.monthly : registrationStats.daily) || [];
     
     return {
       userGrowthData: statsArray.map(item => item.period),
@@ -216,16 +217,16 @@ const DashBoardPage = () => {
       </Stack>
       {period !== undefined && setPeriod && (
         <FormControl sx={{ minWidth: 150 }}>
-          <InputLabel>Period</InputLabel>
+          <InputLabel>{t('Period')}</InputLabel>
           <Select
             value={period}
-            label="Period"
+            label={t('Period')}
             onChange={(e) => setPeriod(e.target.value)}
             size="small"
           >
-            <MenuItem value="week">This Week</MenuItem>
-            <MenuItem value="month">This Month</MenuItem>
-            <MenuItem value="year">This Year</MenuItem>
+            <MenuItem value="week">{t('This Week')}</MenuItem>
+            <MenuItem value="month">{t('This Month')}</MenuItem>
+            <MenuItem value="year">{t('This Year')}</MenuItem>
           </Select>
         </FormControl>
       )}
@@ -260,7 +261,7 @@ const DashBoardPage = () => {
       >
         <Container maxWidth="xl">
           <Alert severity="error" sx={{ mt: 3 }}>
-            {error}
+            {t(error)}
           </Alert>
         </Container>
       </Box>
@@ -282,15 +283,15 @@ const DashBoardPage = () => {
           <Stack direction="row" justifyContent="space-between" alignItems="flex-start" mb={2}>
             <Box>
               <Typography variant="h3" fontWeight={700} gutterBottom>
-                Dashboard Overview
+                {t('Dashboard Overview')}
               </Typography>
               <Typography variant="body1" color="text.secondary">
-                Welcome back! Here's what's happening with your auction platform.
+                {t('Welcome back! Here\'s what\'s happening with your auction platform.')}
               </Typography>
             </Box>
-            <Stack direction="row" spacing={2}>
+            <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap>
               <TextField
-                label="Select Month"
+                label={t('Select Month')}
                 type="month"
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(e.target.value)}
@@ -302,7 +303,7 @@ const DashBoardPage = () => {
                 }}
               />
               <TextField
-                label="Select Year"
+                label={t('Select Year')}
                 type="number"
                 value={selectedYear}
                 onChange={(e) => setSelectedYear(e.target.value)}
@@ -322,7 +323,7 @@ const DashBoardPage = () => {
         {/* Loading state or error */}
         {!userStats && (
           <Alert severity="info" sx={{ mb: 4 }}>
-            Đang tải dữ liệu thống kê...
+            {t('Loading statistics...')}
           </Alert>
         )}
 
@@ -330,43 +331,43 @@ const DashBoardPage = () => {
         {userStats && (
           <Paper sx={{ p: 4, mb: 4, bgcolor: alpha(theme.palette.primary.main, 0.02) }}>
             <SectionHeader
-              title="User Statistics"
+              title={t('User Statistics')}
               icon={People}
               period={bidderPeriod}
               setPeriod={setBidderPeriod}
             />
             
             <Grid container spacing={3} mb={4}>
-              <Grid item xs={12} sm={6} lg={3}>
+              <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
                 <StatCard
-                  title="Total Users"
+                  title={t('Total Users')}
                   value={userStats.totalUsers}
                   icon={People}
                   trend={5}
                   color={theme.palette.info.main}
                 />
               </Grid>
-              <Grid item xs={12} sm={6} lg={3}>
+              <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
                 <StatCard
-                  title="Total Bidders"
+                  title={t('Total Bidders')}
                   value={userStats.totalBidders}
                   icon={Gavel}
                   trend={8}
                   color={theme.palette.primary.main}
                 />
               </Grid>
-              <Grid item xs={12} sm={6} lg={3}>
+              <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
                 <StatCard
-                  title="Total Sellers"
+                  title={t('Total Sellers')}
                   value={userStats.totalSellers}
                   icon={Store}
                   trend={3}
                   color={theme.palette.warning.main}
                 />
               </Grid>
-              <Grid item xs={12} sm={6} lg={3}>
+              <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
                 <StatCard
-                  title="Total Admins"
+                  title={t('Total Admins')}
                   value={userStats.totalAdmins}
                   icon={Security}
                   trend={0}
@@ -376,36 +377,36 @@ const DashBoardPage = () => {
             </Grid>
 
             <Grid container spacing={3}>
-              <Grid item xs={12} sm={6} lg={3}>
+              <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
                 <StatCard
-                  title="Verified Users"
+                  title={t('Verified Users')}
                   value={userStats.verifiedUsers}
                   icon={Assignment}
                   trend={10}
                   color={theme.palette.success.main}
                 />
               </Grid>
-              <Grid item xs={12} sm={6} lg={3}>
+              <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
                 <StatCard
-                  title="Unverified Users"
+                  title={t('Unverified Users')}
                   value={userStats.unverifiedUsers}
                   icon={History}
                   trend={-2}
                   color={theme.palette.grey[600]}
                 />
               </Grid>
-              <Grid item xs={12} sm={6} lg={3}>
+              <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
                 <StatCard
-                  title="Avg Rating"
+                  title={t('Avg Rating')}
                   value={userStats.averageRating.toFixed(1)}
                   icon={TrendingUp}
                   trend={2}
                   color={theme.palette.info.main}
                 />
               </Grid>
-              <Grid item xs={12} sm={6} lg={3}>
+              <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
                 <StatCard
-                  title="Positive Reviews"
+                  title={t('Positive Reviews')}
                   value={userStats.positiveReviews}
                   icon={TrendingUp}
                   trend={15}
@@ -420,20 +421,20 @@ const DashBoardPage = () => {
         {registrationStats && userGrowthData.length > 0 && (
           <Paper sx={{ p: 4, mb: 4, bgcolor: alpha(theme.palette.info.main, 0.02) }}>
             <SectionHeader
-              title="Registration Analytics"
+              title={t('Registration Analytics')}
               icon={People}
               period={bidderPeriod}
               setPeriod={setBidderPeriod}
             />
             
             <Grid container spacing={3}>
-              <Grid item xs={12}>
+              <Grid size={12}>
                 <Paper sx={{ p: 3 }}>
                   <Typography variant="h6" fontWeight={600} gutterBottom>
-                    User Registration Trends
+                    {t('User Registration Trends')}
                   </Typography>
                   <Typography variant="body2" color="text.secondary" mb={3}>
-                    Monitor user registration over time
+                    {t('Monitor user registration over time')}
                   </Typography>
                   <Box sx={{ width: '100%', height: { xs: 300, sm: 350, md: 400, lg: 450 } }}>
                     <BarChart
@@ -441,7 +442,7 @@ const DashBoardPage = () => {
                       series={[
                         { 
                           data: userGrowthValues, 
-                          label: 'New Users', 
+                          label: t('New Users'), 
                           color: theme.palette.info.main,
                         },
                       ]}
@@ -460,16 +461,16 @@ const DashBoardPage = () => {
         {profitStats && (
           <Paper sx={{ p: 4, mb: 4, bgcolor: alpha(theme.palette.success.main, 0.02) }}>
             <SectionHeader
-              title="Revenue Analytics"
+              title={t('Revenue Analytics')}
               icon={AttachMoney}
               period={revenuePeriod}
               setPeriod={setRevenuePeriod}
             />
             
             <Grid container spacing={3} mb={4}>
-              <Grid item xs={12} sm={6} lg={3}>
+              <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
                 <StatCard
-                  title="Total Revenue"
+                  title={t('Total Revenue')}
                   value={Math.floor(
                     (revenuePeriod === 'year' && profitStats.yearlyProfit)
                       ? profitStats.yearlyProfit.totalSales
@@ -481,9 +482,9 @@ const DashBoardPage = () => {
                   prefix="$"
                 />
               </Grid>
-              <Grid item xs={12} sm={6} lg={3}>
+              <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
                 <StatCard
-                  title="Commission Earned"
+                  title={t('Commission Earned')}
                   value={Math.floor(
                     (revenuePeriod === 'year' && profitStats.yearlyProfit)
                       ? profitStats.yearlyProfit.profit
@@ -495,9 +496,9 @@ const DashBoardPage = () => {
                   prefix="$"
                 />
               </Grid>
-              <Grid item xs={12} sm={6} lg={3}>
+              <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
                 <StatCard
-                  title="Completed Orders"
+                  title={t('Completed Orders')}
                   value={
                     (revenuePeriod === 'year' && profitStats.yearlyProfit)
                       ? profitStats.yearlyProfit.completedOrders
@@ -508,9 +509,9 @@ const DashBoardPage = () => {
                   color={theme.palette.info.main}
                 />
               </Grid>
-              <Grid item xs={12} sm={6} lg={3}>
+              <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
                 <StatCard
-                  title="Avg Transaction"
+                  title={t('Avg Transaction')}
                   value={Math.floor(
                     ((revenuePeriod === 'year' && profitStats.yearlyProfit)
                       ? profitStats.yearlyProfit.totalSales / Math.max(profitStats.yearlyProfit.completedOrders, 1)
@@ -526,13 +527,13 @@ const DashBoardPage = () => {
 
             {revenueData.length > 0 && (
               <Grid container spacing={3}>
-                <Grid item xs={12}>
+                <Grid size={12}>
                   <Paper sx={{ p: 3 }}>
                     <Typography variant="h6" fontWeight={600} gutterBottom>
-                      Revenue Trend Analysis
+                      {t('Revenue Trend Analysis')}
                     </Typography>
                     <Typography variant="body2" color="text.secondary" mb={3}>
-                      Track your revenue performance over time
+                      {t('Track your revenue performance over time')}
                     </Typography>
                     <Box sx={{ width: '100%', height: { xs: 300, sm: 350, md: 400, lg: 450 } }}>
                       <LineChart
@@ -540,7 +541,7 @@ const DashBoardPage = () => {
                         series={[
                           {
                             data: revenueData.map(d => d.revenue),
-                            label: 'Revenue ($)',
+                            label: t('Revenue ($)'),
                             color: theme.palette.success.main,
                             showMark: true,
                             curve: 'catmullRom',
@@ -572,42 +573,42 @@ const DashBoardPage = () => {
                   <Assignment />
                 </Avatar>
                 <Typography variant="h5" fontWeight={700}>
-                  Pending Upgrade Requests
+                  {t('Pending Upgrade Requests')}
                 </Typography>
               </Stack>
               <Chip 
-                label={`${upgradeRequests.totalCount} total`} 
+                label={t('{n} total', { n: upgradeRequests.totalCount })} 
                 color="warning" 
                 variant="outlined" 
               />
             </Stack>
             
-            <TableContainer>
+            <ResponsiveTable>
               <Table>
                 <TableHead>
                   <TableRow>
-                    <TableCell>User</TableCell>
-                    <TableCell>Email</TableCell>
-                    <TableCell>Requested Role</TableCell>
-                    <TableCell>Status</TableCell>
-                    <TableCell>Created At</TableCell>
+                    <TableCell>{t('User')}</TableCell>
+                    <TableCell>{t('Email')}</TableCell>
+                    <TableCell>{t('Requested Role')}</TableCell>
+                    <TableCell>{t('Status')}</TableCell>
+                    <TableCell>{t('Created At')}</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {upgradeRequests.upgradeRequests.map((request) => (
+                  {(upgradeRequests.upgradeRequests || []).map((request) => (
                     <TableRow
                       key={request.id}
                       sx={{
                         '&:hover': { bgcolor: alpha(theme.palette.primary.main, 0.05) },
                       }}
                     >
-                      <TableCell>
+                      <TableCell data-label={t('User')}>
                         <Typography fontWeight={500}>{request.userFullName}</Typography>
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label={t('Email')}>
                         <Typography color="text.secondary">{request.userEmail}</Typography>
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label={t('Requested Role')}>
                         <Chip
                           label={request.requestedRole}
                           size="small"
@@ -615,14 +616,14 @@ const DashBoardPage = () => {
                           variant="outlined"
                         />
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label={t('Status')}>
                         <Chip
-                          label={request.status}
+                          label={t(request.status)}
                           size="small"
                           color={request.status === 'pending' ? 'warning' : 'default'}
                         />
                       </TableCell>
-                      <TableCell>
+                      <TableCell data-label={t('Created At')}>
                         <Typography variant="caption" color="text.secondary">
                           {normalizeTimestamp(request.createdAt).toLocaleString()}
                         </Typography>
@@ -631,7 +632,7 @@ const DashBoardPage = () => {
                   ))}
                 </TableBody>
               </Table>
-            </TableContainer>
+            </ResponsiveTable>
           </Paper>
         )}
 

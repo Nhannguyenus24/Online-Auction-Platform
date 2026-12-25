@@ -1,4 +1,5 @@
 import axios from "axios";
+import { loginPathFor } from "./returnTo";
 
 // ----------------------------------------------------------------------
 
@@ -46,13 +47,29 @@ const processQueue = (error, token = null) => {
   failedQueue = [];
 };
 
+// The gateway answers { success, message, data: { products, ... } }. The app reads the
+// fields at the top level, so lift them up and keep the overall success flag.
+export const unwrapEnvelope = (body) => {
+  const isEnvelope =
+    body && typeof body.success === 'boolean' && 'statusCode' in body && body.data && !Array.isArray(body.data);
+  return isEnvelope && typeof body.data === 'object' ? { ...body, ...body.data, success: body.success } : body;
+};
+
 axiosInstance.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    response.data = unwrapEnvelope(response.data);
+    return response;
+  },
   async (error) => {
     const originalRequest = error.config;
 
     // If error is 401 and we haven't tried to refresh yet
     if (error.response?.status === 401 && !originalRequest._retry) {
+      // Visitors without a session have nothing to refresh. Let the page decide what to show.
+      if (!localStorage.getItem("accessToken")) {
+        return Promise.reject(error);
+      }
+
       // Skip refresh for auth endpoints to avoid infinite loop
       if (originalRequest.url?.includes('/api/auth/refresh') || 
           originalRequest.url?.includes('/api/auth/login') ||
@@ -83,8 +100,9 @@ axiosInstance.interceptors.response.use(
           { withCredentials: true }
         );
 
-        if (response.data.accessToken) {
-          const newToken = response.data.accessToken;
+        const refreshed = unwrapEnvelope(response.data);
+        if (refreshed.accessToken) {
+          const newToken = refreshed.accessToken;
           localStorage.setItem("accessToken", newToken);
           
           // Update authorization header
@@ -104,7 +122,7 @@ axiosInstance.interceptors.response.use(
         
         // Only redirect if we're not already on login page
         if (!window.location.pathname.includes('/auth/login')) {
-          window.location.href = '/auth/login';
+          window.location.href = loginPathFor(window.location);
         }
         
         return Promise.reject(refreshError);

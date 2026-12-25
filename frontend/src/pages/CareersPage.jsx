@@ -233,7 +233,7 @@ const CareersPage = () => {
             </Typography>
             <Grid container spacing={4}>
               {/* Column 1 */}
-              <Grid item xs={12} md={6}>
+              <Grid size={{ xs: 12, md: 6 }}>
                 <Stack spacing={4}>
                   {col1.map((value, index) => (
                     <Stack direction="row" spacing={2} key={index}>
@@ -252,7 +252,7 @@ const CareersPage = () => {
               </Grid>
 
               {/* Column 2 */}
-              <Grid item xs={12} md={6}>
+              <Grid size={{ xs: 12, md: 6 }}>
                 <Stack spacing={4}>
                   {col2.map((value, index) => (
                     <Stack direction="row" spacing={2} key={index}>

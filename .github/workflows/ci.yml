@@ -83,7 +83,18 @@ jobs:
           echo "Validating commits in ${range}"
 
       - name: Validate commit messages
-        run: .github/scripts/validate-commit-msg.sh --range '${{ steps.range.outputs.range }}'
+        env:
+          RANGE: ${{ steps.range.outputs.range }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          # Merging the default branch into a feature branch brings its commits
+          # along. They are already merged, so only check what the branch adds.
+          if [ "$GITHUB_REF_NAME" != "$DEFAULT_BRANCH" ]; then
+            git fetch --no-tags origin "$DEFAULT_BRANCH"
+            export EXCLUDE_REF="origin/$DEFAULT_BRANCH"
+          fi
+          .github/scripts/validate-commit-msg.sh --range "$RANGE"
 
   # ---------------------------------------------------------------------------
   # 2. Branch freshness: the code must be based on the latest base branch
@@ -239,17 +250,18 @@ jobs:
         working-directory: backend
 
     # Spring context tests boot against real infrastructure, mirroring
-    # docker-compose.yml so the defaults in application.properties just work.
+    # docker-compose.yml. The passwords are made per run and only guard these
+    # throwaway containers.
     services:
       mysql:
         image: mysql:8.0
         env:
-          MYSQL_ROOT_PASSWORD: root123
+          MYSQL_ROOT_PASSWORD: ci-${{ github.run_id }}
           MYSQL_DATABASE: mydb
         ports:
           - 3306:3306
         options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot123"
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci-${{ github.run_id }}"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=12
@@ -266,7 +278,7 @@ jobs:
         image: rabbitmq:3.13-management-alpine
         env:
           RABBITMQ_DEFAULT_USER: admin
-          RABBITMQ_DEFAULT_PASS: admin123
+          RABBITMQ_DEFAULT_PASS: ci-${{ github.run_id }}
         ports:
           - 5672:5672
           - 15672:15672
@@ -280,13 +292,14 @@ jobs:
       JWT_SECRET: ci-secret-key-minimum-32-characters-long-value
       MYSQL_URL: r2dbc:mysql://localhost:3306/mydb
       MYSQL_USER: root
-      MYSQL_PASSWORD: root123
+      MYSQL_PASSWORD: ci-${{ github.run_id }}
+      CHAT_DB_PASSWORD: ci-${{ github.run_id }}
       REDIS_HOST: localhost
       REDIS_PORT: '6379'
       RABBITMQ_HOST: localhost
       RABBITMQ_PORT: '5672'
       RABBITMQ_USER: admin
-      RABBITMQ_PASSWORD: admin123
+      RABBITMQ_PASSWORD: ci-${{ github.run_id }}
 
     steps:
       - uses: actions/checkout@v4
@@ -302,8 +315,9 @@ jobs:
         working-directory: .
         run: |
           set -euo pipefail
-          docker run --rm --network host -v "$PWD/docs:/sql:ro" mysql:8.0 \
-            sh -c 'mysql -h 127.0.0.1 -P 3306 -uroot -proot123 mydb < /sql/mysqldb.sql'
+          docker run --rm --network host -e MYSQL_PWD="$MYSQL_PASSWORD" \
+            -v "$PWD/docs:/sql:ro" mysql:8.0 \
+            sh -c 'mysql -h 127.0.0.1 -P 3306 -uroot mydb < /sql/mysqldb.sql'
           echo "Schema loaded into mydb"
 
       - name: Declare the notification queue
@@ -311,7 +325,7 @@ jobs:
           set -euo pipefail
           # The consumer subscribes on startup, so the queue has to exist before
           # a context test boots or the subscription fails.
-          curl -sS -u admin:admin123 -X PUT \
+          curl -sS --fail -u "$RABBITMQ_USER:$RABBITMQ_PASSWORD" -X PUT \
             -H 'content-type: application/json' \
             -d '{"durable": true}' \
             http://localhost:15672/api/queues/%2F/dev

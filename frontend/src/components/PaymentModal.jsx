@@ -18,6 +18,7 @@ import { loadStripe } from '@stripe/stripe-js';
 import { Elements } from '@stripe/react-stripe-js';
 import StripePaymentForm from './StripePaymentForm';
 import { formatPrice } from '../utils/formatNumber';
+import { useTranslation } from '../i18n/useTranslation';
 
 // Initialize Stripe
 const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || 'pk_test_YOUR_PUBLISHABLE_KEY');
@@ -34,6 +35,7 @@ const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || 
  * @param {Function} props.onError - Callback when payment fails
  */
 const PaymentModal = ({ open, onClose, order, onSuccess, onError, userProfile }) => {
+  const { t } = useTranslation();
   const [error, setError] = useState(null);
   const [shippingInfo, setShippingInfo] = useState({
     fullName: userProfile?.fullName || '',
@@ -118,11 +120,11 @@ const PaymentModal = ({ open, onClose, order, onSuccess, onError, userProfile })
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Payment color="primary" />
             <Typography variant="h6" fontWeight="bold">
-              Complete Payment
+              {t('Complete Payment')}
             </Typography>
           </Box>
           <IconButton
-            aria-label="close"
+            aria-label={t('close')}
             onClick={handleClose}
             sx={{
               color: (theme) => theme.palette.grey[500],
@@ -136,21 +138,21 @@ const PaymentModal = ({ open, onClose, order, onSuccess, onError, userProfile })
       <DialogContent>
         {error && (
           <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
-            {error}
+            {t(error)}
           </Alert>
         )}
 
         <Box sx={{ mb: 3 }}>
           <Typography variant="subtitle2" color="text.secondary" gutterBottom>
-            Order #{order.id}
+            {t('Order #')}{order.id}
           </Typography>
           <Typography variant="h6" fontWeight="bold" gutterBottom>
-            {order.productTitle || 'Product'}
+            {order.productTitle || t('Product')}
           </Typography>
           <Divider sx={{ my: 2 }} />
           <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
             <Typography variant="body2" color="text.secondary">
-              Amount
+              {t('Amount')}
             </Typography>
             <Typography variant="body2" fontWeight={600}>
               {formatPrice(order.amount)}
@@ -163,44 +165,44 @@ const PaymentModal = ({ open, onClose, order, onSuccess, onError, userProfile })
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
             <LocalShipping color="primary" />
             <Typography variant="subtitle2" fontWeight="bold">
-              Shipping Information
+              {t('Shipping Information')}
             </Typography>
           </Box>
           <Grid container spacing={2}>
-            <Grid item xs={12}>
+            <Grid size={12}>
               <TextField
                 fullWidth
-                label="Full Name"
+                label={t('Full Name')}
                 value={shippingInfo.fullName}
                 onChange={handleShippingChange('fullName')}
                 required
                 size="small"
               />
             </Grid>
-            <Grid item xs={12} sm={6}>
+            <Grid size={{ xs: 12, sm: 6 }}>
               <TextField
                 fullWidth
-                label="Phone"
+                label={t('Phone')}
                 value={shippingInfo.phone}
                 onChange={handleShippingChange('phone')}
                 required
                 size="small"
               />
             </Grid>
-            <Grid item xs={12} sm={6}>
+            <Grid size={{ xs: 12, sm: 6 }}>
               <TextField
                 fullWidth
-                label="Postal Code"
+                label={t('Postal Code')}
                 value={shippingInfo.postalCode}
                 onChange={handleShippingChange('postalCode')}
                 required
                 size="small"
               />
             </Grid>
-            <Grid item xs={12}>
+            <Grid size={12}>
               <TextField
                 fullWidth
-                label="Address"
+                label={t('Address')}
                 value={shippingInfo.address}
                 onChange={handleShippingChange('address')}
                 required
@@ -209,30 +211,30 @@ const PaymentModal = ({ open, onClose, order, onSuccess, onError, userProfile })
                 size="small"
               />
             </Grid>
-            <Grid item xs={12} sm={6}>
+            <Grid size={{ xs: 12, sm: 6 }}>
               <TextField
                 fullWidth
-                label="City"
+                label={t('City')}
                 value={shippingInfo.city}
                 onChange={handleShippingChange('city')}
                 required
                 size="small"
               />
             </Grid>
-            <Grid item xs={12} sm={6}>
+            <Grid size={{ xs: 12, sm: 6 }}>
               <TextField
                 fullWidth
-                label="State/Province"
+                label={t('State/Province')}
                 value={shippingInfo.state}
                 onChange={handleShippingChange('state')}
                 required
                 size="small"
               />
             </Grid>
-            <Grid item xs={12}>
+            <Grid size={12}>
               <TextField
                 fullWidth
-                label="Country"
+                label={t('Country')}
                 value={shippingInfo.country}
                 onChange={handleShippingChange('country')}
                 required
@@ -246,10 +248,10 @@ const PaymentModal = ({ open, onClose, order, onSuccess, onError, userProfile })
 
         <Box sx={{ mt: 3 }}>
           <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
-            Payment Method
+            {t('Payment Method')}
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            Enter your card details to complete the payment
+            {t('Enter your card details to complete the payment')}
           </Typography>
           <Elements stripe={stripePromise}>
             <StripePaymentForm
@@ -266,7 +268,7 @@ const PaymentModal = ({ open, onClose, order, onSuccess, onError, userProfile })
 
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={handleClose} variant="outlined">
-          Cancel
+          {t('Cancel')}
         </Button>
       </DialogActions>
     </Dialog>

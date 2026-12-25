@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import {
   Box,
   Container,
@@ -39,11 +38,11 @@ import {
   ThumbDown,
 } from '@mui/icons-material';
 import Page from '../../components/Page';
-import { formatPrice } from '../../utils/formatNumber';
-import { fVNDate, normalizeTimestamp } from '../../utils/formatTime';
+import { fVNDate } from '../../utils/formatTime';
 import { authApi } from '../../utils/api';
 import { bidderApi } from '../../services/bidderApi';
 import { orderApi } from '../../services/orderApi';
+import { useTranslation } from '../../i18n/useTranslation';
 
 // Default profile data structure
 const defaultProfileData = {
@@ -60,7 +59,7 @@ const defaultProfileData = {
 };
 
 const BidderProfilePage = () => {
-  const navigate = useNavigate();
+  const { t } = useTranslation();
   const [tabValue, setTabValue] = useState(0);
   const [isEditing, setIsEditing] = useState(false);
   const [showOldPassword, setShowOldPassword] = useState(false);
@@ -364,7 +363,7 @@ const BidderProfilePage = () => {
                 orderId: order.id,
                 sellerId: order.sellerId,
                 title: order.productTitle || 'Product',
-                image: order.productImage || '/placeholder-image.jpg',
+                image: order.productImage || '/placeholder-image.svg',
                 sellerName: order.sellerName || order.seller?.name || 'Seller',
                 completedDate: order.createdAt || order.updatedAt,
                 isRated: !!existingRating,
@@ -391,211 +390,6 @@ const BidderProfilePage = () => {
     fetchData();
   }, [tabValue]);
 
-  // Calculate time left
-  const getTimeLeft = (endTime) => {
-    const end = normalizeTimestamp(endTime);
-    const now = new Date();
-    const diff = end - now;
-
-    if (diff <= 0) return 'Ended';
-
-    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-    const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-    const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-
-    const pad = (num) => String(num).padStart(2, '0');
-
-    if (days > 0) return `${days}d ${pad(hours)}h ${pad(minutes)}m`;
-    if (hours > 0) return `${pad(hours)}h ${pad(minutes)}m ${pad(seconds)}s`;
-    return `${pad(minutes)}m ${pad(seconds)}s`;
-  };
-
-  // Product Card Component
-  const ProductCard = ({ product, showRemove = false, showBidInfo = false, showStatus = false }) => (
-    <Card
-      elevation={0}
-      sx={{
-        cursor: 'pointer',
-        height: '100%',
-        display: 'flex',
-        flexDirection: 'column',
-        border: '1px solid',
-        borderColor: 'grey.200',
-        borderRadius: 2,
-        overflow: 'hidden',
-        transition: 'all 0.3s',
-        position: 'relative',
-        '&:hover': {
-          boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
-          transform: 'translateY(-4px)',
-          borderColor: 'primary.main',
-        },
-      }}
-      onClick={() => navigate(`/product/${product.productId || product.id}`)}
-    >
-      <Box sx={{ position: 'relative', paddingTop: '75%', bgcolor: 'grey.50' }}>
-        <CardMedia
-          component="img"
-          image={product.image || '/placeholder-image.jpg'}
-          alt={product.title}
-          sx={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover',
-          }}
-        />
-        <Box
-          sx={{
-            position: 'absolute',
-            top: 12,
-            right: 12,
-            bgcolor: 'rgba(255,255,255,0.95)',
-            backdropFilter: 'blur(10px)',
-            px: 1.5,
-            py: 0.5,
-            borderRadius: 1.5,
-            boxShadow: 1,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 0.5,
-          }}
-        >
-          <LocalOffer sx={{ fontSize: 14, color: 'primary.main' }} />
-          <Typography variant="caption" fontWeight="bold" color="primary">
-            {product.bidCount || 0} bids
-          </Typography>
-        </Box>
-        {showRemove && (
-          <IconButton
-            onClick={(e) => {
-              e.stopPropagation();
-            }}
-            sx={{
-              position: 'absolute',
-              top: 12,
-              left: 12,
-              bgcolor: 'rgba(255,255,255,0.95)',
-              backdropFilter: 'blur(10px)',
-              boxShadow: 1,
-              '&:hover': {
-                bgcolor: 'error.main',
-                color: 'white',
-              },
-              transition: 'all 0.2s',
-            }}
-            size="small"
-          >
-            <DeleteIcon fontSize="small" />
-          </IconButton>
-        )}
-        {product.condition && (
-          <Chip
-            label={product.condition}
-            size="small"
-            color={product.condition === 'New' ? 'success' : 'default'}
-            sx={{
-              position: 'absolute',
-              bottom: 12,
-              left: 12,
-              fontWeight: 'bold',
-              fontSize: '0.7rem',
-            }}
-          />
-        )}
-        {showBidInfo && product.isHighestBidder && (
-          <Chip
-            label="Highest Bidder"
-            size="small"
-            color="success"
-            sx={{
-              position: 'absolute',
-              bottom: 12,
-              right: 12,
-              fontWeight: 'bold',
-            }}
-          />
-        )}
-      </Box>
-      <CardContent sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', p: 2 }}>
-        <Typography
-          variant="body1"
-          gutterBottom
-          sx={{
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            display: '-webkit-box',
-            WebkitLineClamp: 2,
-            WebkitBoxOrient: 'vertical',
-            minHeight: 48,
-            fontWeight: 600,
-            lineHeight: 1.4,
-            mb: 2,
-          }}
-        >
-          {product.title}
-        </Typography>
-        <Box sx={{ mt: 'auto' }}>
-          <Typography variant="body2" color="text.secondary" gutterBottom>
-            {showBidInfo ? 'My Bid' : 'Current Bid'}
-          </Typography>
-          <Typography variant="h6" color="primary" fontWeight="bold" sx={{ mb: 1.5 }}>
-            {formatPrice(showBidInfo ? product.myBid : product.currentPrice || product.winningPrice)}
-          </Typography>
-          {showBidInfo && product.currentPrice !== product.myBid && (
-            <Typography variant="caption" color="text.secondary" sx={{ mb: 1, display: 'block' }}>
-              Current: {formatPrice(product.currentPrice)}
-            </Typography>
-          )}
-          {showStatus && (
-            <>
-              <Chip
-                label={product.status === 'pending_payment' ? 'Pending Payment' : product.status === 'paid' ? 'Paid' : product.status === 'shipping' ? 'Shipping' : 'Completed'}
-                size="small"
-                color={product.status === 'completed' ? 'success' : product.status === 'pending_payment' ? 'warning' : 'info'}
-                sx={{ mb: 1.5 }}
-              />
-              {(product.status === 'pending_payment' || product.status === 'paid' || product.status === 'shipping') && (
-                <Button
-                  variant="contained"
-                  size="small"
-                  fullWidth
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    // Generate orderId from productId (in real app, this would come from API)
-                    const orderId = `ORD-${String(product.productId || product.id).padStart(3, '0')}`;
-                    navigate(`/bidder/order-completion/${orderId}`);
-                  }}
-                  sx={{ mb: 1.5, fontWeight: 'bold' }}
-                >
-                  Complete Order
-                </Button>
-              )}
-            </>
-          )}
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 0.5,
-              pt: 1.5,
-              borderTop: 1,
-              borderColor: 'divider',
-            }}
-          >
-            <AccessTime sx={{ fontSize: 16, color: 'error.main' }} />
-            <Typography variant="caption" color="error.main" fontWeight="bold">
-              {product.endTime ? getTimeLeft(product.endTime) : 'Ended'}
-            </Typography>
-          </Box>
-        </Box>
-      </CardContent>
-    </Card>
-  );
-
   const tabs = [
     { label: 'Personal Info', icon: <Person />, value: 0 },
     { label: 'Change Password', icon: <Lock />, value: 1 },
@@ -603,27 +397,27 @@ const BidderProfilePage = () => {
   ];
 
   return (
-    <Page title="Profile - Online Auction Platform">
+    <Page title={t('Profile - Online Auction Platform')}>
       <Container maxWidth="lg" sx={{ py: 4 }}>
         {/* Header */}
         <Box sx={{ mb: 4 }}>
           <Typography variant="h4" component="h1" gutterBottom fontWeight={700}>
-            My Profile
+            {t('My Profile')}
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Manage your account information and preferences
+            {t('Manage your account information and preferences')}
           </Typography>
         </Box>
 
         {/* Success/Error Messages */}
         {successMessage && (
           <Alert severity="success" sx={{ mb: 3 }} onClose={() => setSuccessMessage('')}>
-            {successMessage}
+            {t(successMessage)}
           </Alert>
         )}
         {errorMessage && (
           <Alert severity="error" sx={{ mb: 3 }} onClose={() => setErrorMessage('')}>
-            {errorMessage}
+            {t(errorMessage)}
           </Alert>
         )}
 
@@ -641,7 +435,7 @@ const BidderProfilePage = () => {
                 <Tab
                   key={tab.value}
                   icon={tab.icon}
-                  label={tab.label}
+                  label={t(tab.label)}
                   iconPosition="start"
                   sx={{ minHeight: 72 }}
                 />
@@ -668,10 +462,10 @@ const BidderProfilePage = () => {
                       </Avatar>
                       <Box>
                         <Typography variant="h5" fontWeight={600}>
-                          {profileData.name || 'No name'}
+                          {profileData.name || t('No name')}
                         </Typography>
                         <Typography variant="body2" color="text.secondary">
-                          {profileData.email || 'No email'}
+                          {profileData.email || t('No email')}
                         </Typography>
                         {profileData.totalRatings > 0 && (
                           <Box sx={{ mt: 1, display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -688,7 +482,7 @@ const BidderProfilePage = () => {
                               </Typography>
                             </Stack>
                             <Typography variant="body2" color="text.secondary" sx={{ ml: 1 }}>
-                              • {profileData.totalRatings} ratings
+                              • {profileData.totalRatings} {t('ratings')}
                             </Typography>
                           </Box>
                         )}
@@ -700,7 +494,7 @@ const BidderProfilePage = () => {
                           startIcon={<Edit />}
                           onClick={() => setIsEditing(true)}
                         >
-                          Edit Profile
+                          {t('Edit Profile')}
                         </Button>
                       )}
                     </Stack>
@@ -711,29 +505,29 @@ const BidderProfilePage = () => {
                       <Stack spacing={3}>
                         <TextField
                           fullWidth
-                          label="Full Name"
+                          label={t('Full Name')}
                           value={profileData.name}
                           onChange={handleProfileChange('name')}
                           disabled={!isEditing || loading.saving}
                         />
                         <TextField
                           fullWidth
-                          label="Email"
+                          label={t('Email')}
                           type="email"
                           value={profileData.email}
                           disabled
-                          helperText="Email cannot be changed"
+                          helperText={t('Email cannot be changed')}
                         />
                         <TextField
                           fullWidth
-                          label="Phone Number"
+                          label={t('Phone Number')}
                           value={profileData.phone}
                           onChange={handleProfileChange('phone')}
                           disabled={!isEditing || loading.saving}
                         />
                         <TextField
                           fullWidth
-                          label="Address"
+                          label={t('Address')}
                           multiline
                           rows={3}
                           value={profileData.address}
@@ -750,7 +544,7 @@ const BidderProfilePage = () => {
                             onClick={handleSaveProfile}
                             disabled={loading.saving}
                           >
-                            {loading.saving ? 'Saving...' : 'Save Changes'}
+                            {loading.saving ? t('Saving...') : t('Save Changes')}
                           </Button>
                           <Button
                             variant="outlined"
@@ -758,7 +552,7 @@ const BidderProfilePage = () => {
                             onClick={handleCancelEdit}
                             disabled={loading.saving}
                           >
-                            Cancel
+                            {t('Cancel')}
                           </Button>
                         </Stack>
                       )}
@@ -772,16 +566,16 @@ const BidderProfilePage = () => {
             {tabValue === 1 && (
               <Box sx={{ maxWidth: 600 }}>
                 <Typography variant="h6" gutterBottom fontWeight={600}>
-                  Change Password
+                  {t('Change Password')}
                 </Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 4 }}>
-                  Enter your current password and choose a new one
+                  {t('Enter your current password and choose a new one')}
                 </Typography>
 
                 <Stack spacing={3}>
                   <TextField
                     fullWidth
-                    label="Current Password"
+                    label={t('Current Password')}
                     type={showOldPassword ? 'text' : 'password'}
                     value={passwordData.oldPassword}
                     onChange={handlePasswordChange('oldPassword')}
@@ -802,12 +596,12 @@ const BidderProfilePage = () => {
                   />
                   <TextField
                     fullWidth
-                    label="New Password"
+                    label={t('New Password')}
                     type={showNewPassword ? 'text' : 'password'}
                     value={passwordData.newPassword}
                     onChange={handlePasswordChange('newPassword')}
                     disabled={loading.changingPassword}
-                    helperText="Password must be at least 6 characters"
+                    helperText={t('Password must be at least 6 characters')}
                     InputProps={{
                       endAdornment: (
                         <InputAdornment position="end">
@@ -824,7 +618,7 @@ const BidderProfilePage = () => {
                   />
                   <TextField
                     fullWidth
-                    label="Confirm New Password"
+                    label={t('Confirm New Password')}
                     type={showConfirmPassword ? 'text' : 'password'}
                     value={passwordData.confirmPassword}
                     onChange={handlePasswordChange('confirmPassword')}
@@ -850,7 +644,7 @@ const BidderProfilePage = () => {
                     disabled={loading.changingPassword}
                     sx={{ mt: 2 }}
                   >
-                    {loading.changingPassword ? 'Changing Password...' : 'Change Password'}
+                    {loading.changingPassword ? t('Changing Password...') : t('Change Password')}
                   </Button>
                 </Stack>
               </Box>
@@ -870,7 +664,7 @@ const BidderProfilePage = () => {
                     <Card sx={{ mb: 3, bgcolor: 'primary.50' }}>
                       <CardContent>
                         <Grid container spacing={3} alignItems="center">
-                          <Grid item xs={12} md={4}>
+                          <Grid size={{ xs: 12, md: 4 }}>
                             <Box sx={{ textAlign: 'center' }}>
                               <Stack direction="row" spacing={2} justifyContent="center" alignItems="center" sx={{ mb: 1 }}>
                                 <Stack direction="row" spacing={0.5} alignItems="center">
@@ -887,15 +681,15 @@ const BidderProfilePage = () => {
                                 </Stack>
                               </Stack>
                               <Typography variant="body2" color="text.secondary">
-                                {profileData.totalRatings} ratings
+                                {profileData.totalRatings} {t('ratings')}
                               </Typography>
                             </Box>
                           </Grid>
-                          <Grid item xs={12} md={8}>
+                          <Grid size={{ xs: 12, md: 8 }}>
                             <Stack spacing={1}>
                               <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                                 <Typography variant="body2" sx={{ minWidth: 100 }}>
-                                  Positive:
+                                  {t('Positive:')}
                                 </Typography>
                                 <Box sx={{ flexGrow: 1, display: 'flex', alignItems: 'center', gap: 1 }}>
                                   <Box
@@ -913,7 +707,7 @@ const BidderProfilePage = () => {
                               </Box>
                               <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                                 <Typography variant="body2" sx={{ minWidth: 100 }}>
-                                  Negative:
+                                  {t('Negative:')}
                                 </Typography>
                                 <Box sx={{ flexGrow: 1, display: 'flex', alignItems: 'center', gap: 1 }}>
                                   <Box
@@ -930,7 +724,7 @@ const BidderProfilePage = () => {
                                 </Box>
                               </Box>
                               <Typography variant="caption" color="text.secondary" sx={{ mt: 1 }}>
-                                Rating: {ratingPercent > 0 ? ratingPercent.toFixed(1) : (profileData.totalRatings > 0 ? ((profileData.positiveRatings / profileData.totalRatings) * 100).toFixed(1) : 0)}% positive
+                                {t('Rating:')} {ratingPercent > 0 ? ratingPercent.toFixed(1) : (profileData.totalRatings > 0 ? ((profileData.positiveRatings / profileData.totalRatings) * 100).toFixed(1) : 0)}{t('% positive')}
                               </Typography>
                             </Stack>
                           </Grid>
@@ -944,8 +738,8 @@ const BidderProfilePage = () => {
                       onChange={(e, newValue) => setRatingSubTab(newValue)}
                       sx={{ mb: 3, borderBottom: 1, borderColor: 'divider' }}
                     >
-                      <Tab label={`Received (${ratingsReceived.length})`} />
-                      <Tab label={`Rate Sellers (${itemsNeedingRating.length})`} />
+                      <Tab label={`${t('Received')} (${ratingsReceived.length})`} />
+                      <Tab label={`${t('Rate Sellers')} (${itemsNeedingRating.length})`} />
                     </Tabs>
 
                     {/* Sub Tab 0: Ratings Received */}
@@ -954,10 +748,10 @@ const BidderProfilePage = () => {
                         {ratingsReceived.length === 0 ? (
                           <Box sx={{ textAlign: 'center', py: 8 }}>
                             <Typography variant="h6" color="text.secondary" gutterBottom>
-                              No Ratings Received Yet
+                              {t('No Ratings Received Yet')}
                             </Typography>
                             <Typography variant="body2" color="text.secondary">
-                              Complete transactions to receive ratings from sellers
+                              {t('Complete transactions to receive ratings from sellers')}
                             </Typography>
                           </Box>
                         ) : (
@@ -991,10 +785,10 @@ const BidderProfilePage = () => {
                         {itemsNeedingRating.length === 0 ? (
                           <Box sx={{ textAlign: 'center', py: 8 }}>
                             <Typography variant="h6" color="text.secondary" gutterBottom>
-                              No completed transactions yet
+                              {t('No completed transactions yet')}
                             </Typography>
                             <Typography variant="body2" color="text.secondary">
-                              Completed transactions will appear here for rating
+                              {t('Completed transactions will appear here for rating')}
                             </Typography>
                           </Box>
                         ) : (
@@ -1027,10 +821,10 @@ const BidderProfilePage = () => {
                                         {item.title}
                                       </Typography>
                                       <Typography variant="body2" color="text.secondary">
-                                        Seller: {item.sellerName}
+                                        {t('Seller:')} {item.sellerName}
                                       </Typography>
                                       <Typography variant="caption" color="text.secondary">
-                                        Completed: {fVNDate(item.completedDate)}
+                                        {t('Completed:')} {fVNDate(item.completedDate)}
                                       </Typography>
                                     </Box>
                                     <Box sx={{ flexShrink: 0, width: { xs: '100%', sm: 250 } }}>
@@ -1039,21 +833,21 @@ const BidderProfilePage = () => {
                                           <>
                                             <Box>
                                               <Typography variant="body2" gutterBottom>
-                                                Your Rating
+                                                {t('Your Rating')}
                                               </Typography>
                                               <Stack direction="row" spacing={1} alignItems="center">
                                                 {item.existingRating?.like !== false ? (
                                                   <>
                                                     <ThumbUp fontSize="small" color="success" />
                                                     <Typography variant="body2" color="text.secondary">
-                                                      Positive
+                                                      {t('Positive')}
                                                     </Typography>
                                                   </>
                                                 ) : (
                                                   <>
                                                     <ThumbDown fontSize="small" color="error" />
                                                     <Typography variant="body2" color="text.secondary">
-                                                      Negative
+                                                      {t('Negative')}
                                                     </Typography>
                                                   </>
                                                 )}
@@ -1065,7 +859,7 @@ const BidderProfilePage = () => {
                                               </Typography>
                                             )}
                                             <Chip
-                                              label="Rated"
+                                              label={t('Rated')}
                                               color="success"
                                               size="small"
                                               sx={{ alignSelf: 'flex-start' }}
@@ -1075,7 +869,7 @@ const BidderProfilePage = () => {
                                           <>
                                             <Box>
                                               <Typography variant="body2" gutterBottom>
-                                                Rate Seller
+                                                {t('Rate Seller')}
                                               </Typography>
                                               <Stack direction="row" spacing={2}>
                                                 <Button
@@ -1095,7 +889,7 @@ const BidderProfilePage = () => {
                                                   }}
                                                   size="small"
                                                 >
-                                                  Positive
+                                                  {t('Positive')}
                                                 </Button>
                                                 <Button
                                                   variant={ratingForm[item.productId]?.like === false ? "contained" : "outlined"}
@@ -1114,7 +908,7 @@ const BidderProfilePage = () => {
                                                   }}
                                                   size="small"
                                                 >
-                                                  Negative
+                                                  {t('Negative')}
                                                 </Button>
                                               </Stack>
                                             </Box>
@@ -1122,7 +916,7 @@ const BidderProfilePage = () => {
                                               fullWidth
                                               multiline
                                               rows={3}
-                                              placeholder="Leave a comment (optional)"
+                                              placeholder={t('Leave a comment (optional)')}
                                               value={ratingForm[item.productId]?.comment || ''}
                                               onChange={(e) =>
                                                 setRatingForm({
@@ -1223,7 +1017,7 @@ const BidderProfilePage = () => {
                                                 }
                                               }}
                                             >
-                                              {loading.saving ? <CircularProgress size={20} /> : 'Submit Rating'}
+                                              {loading.saving ? <CircularProgress size={20} /> : t('Submit Rating')}
                                             </Button>
                                           </>
                                         )}
