@@ -8,7 +8,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import com.auction.proto.admin.user.*;
-import com.auction.utils.JsonUtils;
 
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
@@ -52,32 +51,32 @@ public class AdminUserGrpcClient {
     }
 
     public Mono<UserStatisticsResponse> getUserStatistics(UserStatisticsRequest request) {
-        log.info("gRPC getUserStatistics request: {}", JsonUtils.toJson(request));
+        log.debug("gRPC getUserStatistics request");
         return adminUserServiceStub.getUserStatistics(Mono.just(request));
     }
 
     public Mono<RegistrationStatisticsResponse> getRegistrationStatistics(RegistrationStatisticsRequest request) {
-        log.info("gRPC getRegistrationStatistics request: {}", JsonUtils.toJson(request));
+        log.debug("gRPC getRegistrationStatistics request");
         return adminUserServiceStub.getRegistrationStatistics(Mono.just(request));
     }
 
     public Mono<GetUpgradeRequestsResponse> getUpgradeRequests(GetUpgradeRequestsRequest request) {
-        log.info("gRPC getUpgradeRequests request: {}", JsonUtils.toJson(request));
+        log.debug("gRPC getUpgradeRequests request");
         return adminUserServiceStub.getUpgradeRequests(Mono.just(request));
     }
 
     public Mono<ApproveUpgradeRequestResponse> approveUpgradeRequest(ApproveUpgradeRequestRequest request) {
-        log.info("gRPC approveUpgradeRequest request: {}", JsonUtils.toJson(request));
+        log.debug("gRPC approveUpgradeRequest request");
         return adminUserServiceStub.approveUpgradeRequest(Mono.just(request));
     }
 
     public Mono<ProfitStatisticsResponse> getProfitStatistics(ProfitStatisticsRequest request) {
-        log.info("gRPC getProfitStatistics request: {}", JsonUtils.toJson(request));
+        log.debug("gRPC getProfitStatistics request");
         return adminUserServiceStub.getProfitStatistics(Mono.just(request));
     }
 
     public Mono<GetAllUsersResponse> getAllUsers(GetAllUsersRequest request) {
-        log.info("gRPC getAllUsers request: {}", JsonUtils.toJson(request));
+        log.debug("gRPC getAllUsers request");
         return adminUserServiceStub.getAllUsers(Mono.just(request));
     }
 }

@@ -32,6 +32,9 @@ public class EmailService {
     @Value("${app.mail.from-name}")
     private String fromName;
 
+    @Value("${app.frontend-url}")
+    private String frontendUrl;
+
     private EmailService(JavaMailSender mailSender, TemplateEngine templateEngine,
                          NotificationService notificationService,  UserRepository userRepository) {
         this.mailSender = mailSender;
@@ -54,6 +57,7 @@ public class EmailService {
             // Tạo context cho template
             Context context = new Context();
             context.setVariables(variables);
+            context.setVariable("frontendUrl", frontendUrl);
 
             // Process template
             String htmlContent = templateEngine.process(templateName, context);

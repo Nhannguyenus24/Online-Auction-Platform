@@ -1,5 +1,9 @@
 package gateway.controller;
 
+import org.springframework.web.bind.annotation.RequestHeader;
+import com.auction.constants.ServiceConstants;
+import java.math.BigDecimal;
+import java.util.UUID;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -39,6 +43,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 @Tag(name = "Bidder", description = "Bidder user endpoints - requires authentication")
 @SecurityRequirement(name = "bearerAuth")
 public class BidderController {
+    private static final BigDecimal MAX_BID = BigDecimal.valueOf(ServiceConstants.MAX_PRICE);
     private static final Logger log = LoggerFactory.getLogger(BidderController.class);
     private static final String INVALID_PRODUCT_ID = "Invalid productId";
     private static final String INVALID_PAGINATION = "Invalid page or limit";
@@ -464,24 +469,29 @@ public class BidderController {
     public ResponseEntity<ApiResponse<Map<String, Object>>> placeBid(
             @Parameter(description = "Product ID", required = true)
             @PathVariable int productId,
+            @Parameter(description = "UUID of this bid. Sending it again never bids twice")
+            @RequestHeader(value = "Idempotency-Key", required = false) UUID idempotencyKey,
             @RequestBody com.auction.entities.dto.PlaceBidRequest requestBody) {
 
         int userId = getUserId();
-        log.info("Place bid request [userId={}] - productId: {}, amount: {}", userId, productId, requestBody != null ? requestBody.bidAmount() : "null");
+        log.info("Place bid request [userId={}] - productId: {}", userId, productId);
 
         // Validate input
-        if (productId <= 0 || requestBody == null || requestBody.bidAmount() <= 0) {
+        if (productId <= 0 || requestBody == null || requestBody.bidAmount() == null
+                || requestBody.bidAmount().signum() <= 0
+                || requestBody.bidAmount().stripTrailingZeros().scale() > 2
+                || requestBody.bidAmount().compareTo(MAX_BID) > 0) {
             log.warn("Invalid request [userId={}] - productId: {}", userId, productId);
             return ResponseEntity.badRequest().body(ApiResponse.badRequest(INVALID_BID_AMOUNT));
         }
-
-        double bidAmount = requestBody.bidAmount();
 
         try {
             PlaceBidRequest grpcRequest = PlaceBidRequest.newBuilder()
                     .setProductId(productId)
                     .setUserId(userId)
-                    .setBidAmount(bidAmount)
+                    .setBidAmount(requestBody.bidAmount().doubleValue())
+                    .setIdempotencyKey(idempotencyKey != null ? idempotencyKey.toString() : "")
+                    .setConfirmed(Boolean.TRUE.equals(requestBody.confirmed()))
                     .build();
 
             var response = bidderGrpcClient.placeBid(grpcRequest).block();
@@ -498,14 +508,17 @@ public class BidderController {
                 result.put("nextMinBid", response.getNextMinBid());
                 result.put("createdAt", response.getCreatedAt());
                 result.put("isHighestBidder", response.getIsHighestBidder());
-                log.info("Place bid successful [userId={}, productId={}, bidId={}, amount={}]", userId, productId, response.getBidId(), bidAmount);
+                log.info("Place bid successful [userId={}, productId={}, bidId={}]", userId, productId, response.getBidId());
                 return ResponseEntity.ok(ApiResponse.ok(result));
+            } else if (response.getConfirmationRequired()) {
+                return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(ApiResponse.conflict(ServiceConstants.ERROR_BID_NEEDS_CONFIRMATION));
             } else {
                 log.warn("Place bid failed [userId={}, productId={}, message={}]", userId, productId, response.getMessage());
                 return ResponseEntity.badRequest().body(ApiResponse.badRequest(response.getMessage()));
             }
         } catch (Exception e) {
-            log.error("Place bid error [userId={}, productId={}, amount={}]: {}", userId, productId, bidAmount, e.getMessage(), e);
+            log.error("Place bid error [userId={}, productId={}]: {}", userId, productId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(ApiResponse.internalServerError("Failed to place bid: " + e.getMessage()));
         }
@@ -587,6 +600,7 @@ public class BidderController {
         productMap.put("startingPrice", product.getStartingPrice());
         productMap.put("currentPrice", product.getCurrentPrice());
         productMap.put("stepPrice", product.getStepPrice());
+        productMap.put("nextMinBid", product.getNextMinBid());
         productMap.put("buyNowPrice", product.getBuyNowPrice());
         productMap.put("startsAt", product.getStartsAt());
         productMap.put("endsAt", product.getEndsAt());
@@ -609,7 +623,6 @@ public class BidderController {
             Map<String, Object> sellerInfoMap = new HashMap<>();
             sellerInfoMap.put("id", sellerInfo.getId());
             sellerInfoMap.put("fullName", sellerInfo.getFullName());
-            sellerInfoMap.put("email", sellerInfo.getEmail());
             sellerInfoMap.put("positiveReviews", sellerInfo.getPositiveReviews());
             sellerInfoMap.put("negativeReviews", sellerInfo.getNegativeReviews());
             productMap.put("sellerInfo", sellerInfoMap);
@@ -851,6 +864,7 @@ public class BidderController {
             GetTopBiddersRequest grpcRequest = GetTopBiddersRequest.newBuilder()
                     .setProductId(productId)
                     .setLimit(limit)
+                    .setUserId(userId)
                     .build();
 
             var response = bidderGrpcClient.getTopBidders(grpcRequest)

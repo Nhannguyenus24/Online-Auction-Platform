@@ -1,12 +1,14 @@
 package products.grpc;
 
+import java.math.BigDecimal;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.grpc.server.service.GrpcService;
 
 import com.auction.proto.user.*;
-import com.auction.utils.JsonUtils;
 
+import products.service.AuctionService;
 import products.service.BidderService;
 import reactor.core.publisher.Mono;
 
@@ -18,14 +20,21 @@ import reactor.core.publisher.Mono;
 public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBase {
     private static final Logger log = LoggerFactory.getLogger(BidderGrpcService.class);
     private final BidderService bidderService;
+    private final AuctionService auctionService;
 
-    public BidderGrpcService(BidderService bidderService) {
+    public BidderGrpcService(BidderService bidderService, AuctionService auctionService) {
         this.bidderService = bidderService;
+        this.auctionService = auctionService;
+    }
+
+    /** Exact for every amount the auction accepts; null for NaN and infinity, which it refuses. */
+    private static BigDecimal toMoney(double amount) {
+        return Double.isFinite(amount) ? BigDecimal.valueOf(amount) : null;
     }
 
     @Override
     public Mono<GetProductDetailsResponse> getProductDetails(Mono<GetProductDetailsRequest> request) {
-        return request.doOnNext(req -> log.info("Raw get product details request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("get product details request"))
                 .flatMap(req ->
                     bidderService.getProductDetails(req.getProductId(), req.getUserId())
                         .map(product -> GetProductDetailsResponse.newBuilder()
@@ -33,7 +42,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             .setSuccess(true)
                             .setMessage("Product details retrieved successfully")
                             .build())
-                        .doOnNext(resp -> log.info("Raw get product details response: {}", JsonUtils.toJson(resp)))
+                        .doOnNext(resp -> log.debug("get product details response"))
                         .onErrorResume(e -> {
                             log.error("Get product details error for productId={}, userId={}: {}", 
                                 req.getProductId(), req.getUserId(), e.getMessage(), e);
@@ -55,7 +64,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
 
     @Override
     public Mono<GetRelatedProductsResponse> getRelatedProducts(Mono<GetRelatedProductsRequest> request) {
-        return request.doOnNext(req -> log.info("Raw get related products request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("get related products request"))
                 .flatMap(req ->
                     bidderService.getRelatedProducts(req.getProductId(), req.getLimit())
                         .collectList()
@@ -64,7 +73,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             .setSuccess(true)
                             .setMessage("Related products retrieved successfully")
                             .build())
-                        .doOnNext(resp -> log.info("Raw get related products response: {}", JsonUtils.toJson(resp)))
+                        .doOnNext(resp -> log.debug("get related products response"))
                         .onErrorResume(e -> {
                             log.error("Get related products error: {}", e.getMessage());
                             return Mono.just(GetRelatedProductsResponse.newBuilder()
@@ -77,7 +86,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
 
     @Override
     public Mono<AddToWatchlistResponse> addToWatchlist(Mono<AddToWatchlistRequest> request) {
-        return request.doOnNext(req -> log.info("Raw add to watchlist request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("add to watchlist request"))
                 .flatMap(req ->
                     bidderService.addToWatchlist(req.getProductId(), req.getUserId())
                         .map(watchlistId -> AddToWatchlistResponse.newBuilder()
@@ -85,7 +94,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             .setMessage("Product added to watchlist successfully")
                             .setWatchlistId(watchlistId)
                             .build())
-                        .doOnNext(resp -> log.info("Raw add to watchlist response: {}", JsonUtils.toJson(resp)))
+                        .doOnNext(resp -> log.debug("add to watchlist response"))
                         .onErrorResume(e -> {
                             log.error("Add to watchlist error: {}", e.getMessage());
                             return Mono.just(AddToWatchlistResponse.newBuilder()
@@ -98,14 +107,14 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
 
     @Override
     public Mono<RemoveFromWatchlistResponse> removeFromWatchlist(Mono<RemoveFromWatchlistRequest> request) {
-        return request.doOnNext(req -> log.info("Raw remove from watchlist request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("remove from watchlist request"))
                 .flatMap(req ->
                     bidderService.removeFromWatchlist(req.getProductId(), req.getUserId())
                         .map(message -> RemoveFromWatchlistResponse.newBuilder()
                             .setSuccess(true)
                             .setMessage(message)
                             .build())
-                        .doOnNext(resp -> log.info("Raw remove from watchlist response: {}", JsonUtils.toJson(resp)))
+                        .doOnNext(resp -> log.debug("remove from watchlist response"))
                         .onErrorResume(e -> {
                             log.error("Remove from watchlist error: {}", e.getMessage());
                             return Mono.just(RemoveFromWatchlistResponse.newBuilder()
@@ -118,7 +127,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
 
     @Override
     public Mono<GetWatchlistResponse> getWatchlist(Mono<GetWatchlistRequest> request) {
-        return request.doOnNext(req -> log.info("Raw get watchlist request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("get watchlist request"))
                 .flatMap(req ->
                     bidderService.getWatchlist(req.getUserId(), req.getPage(), req.getLimit(), req.getStatus())
                         .map(result -> GetWatchlistResponse.newBuilder()
@@ -127,7 +136,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             .setSuccess(true)
                             .setMessage("Watchlist retrieved successfully")
                             .build())
-                        .doOnNext(resp -> log.info("Raw get watchlist response: {}", JsonUtils.toJson(resp)))
+                        .doOnNext(resp -> log.debug("get watchlist response"))
                         .onErrorResume(e -> {
                             log.error("Get watchlist error: {}", e.getMessage());
                             return Mono.just(GetWatchlistResponse.newBuilder()
@@ -140,7 +149,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
 
     @Override
     public Mono<AskQuestionResponse> askQuestion(Mono<AskQuestionRequest> request) {
-        return request.doOnNext(req -> log.info("Raw ask question request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("ask question request"))
                 .flatMap(req ->
                     bidderService.askQuestion(req.getProductId(), req.getUserId(), req.getQuestion())
                         .map(result -> AskQuestionResponse.newBuilder()
@@ -149,7 +158,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             .setQuestionId(result.questionId())
                             .setCreatedAt(result.createdAt())
                             .build())
-                        .doOnNext(resp -> log.info("Raw ask question response: {}", JsonUtils.toJson(resp)))
+                        .doOnNext(resp -> log.debug("ask question response"))
                         .onErrorResume(e -> {
                             log.error("Ask question error: {}", e.getMessage());
                             return Mono.just(AskQuestionResponse.newBuilder()
@@ -162,7 +171,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
 
     @Override
     public Mono<GetProductQuestionsResponse> getProductQuestions(Mono<GetProductQuestionsRequest> request) {
-        return request.doOnNext(req -> log.info("Raw get product questions request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("get product questions request"))
                 .flatMap(req ->
                     bidderService.getProductQuestions(req.getProductId(), req.getPage(), req.getLimit())
                         .map(result -> GetProductQuestionsResponse.newBuilder()
@@ -171,7 +180,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             .setSuccess(true)
                             .setMessage("Product questions retrieved successfully")
                             .build())
-                        .doOnNext(resp -> log.info("Raw get product questions response: {}", JsonUtils.toJson(resp)))
+                        .doOnNext(resp -> log.debug("get product questions response"))
                         .onErrorResume(e -> {
                             log.error("Get product questions error: {}", e.getMessage());
                             return Mono.just(GetProductQuestionsResponse.newBuilder()
@@ -184,7 +193,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
 
     @Override
     public Mono<GetProductBidsResponse> getProductBids(Mono<GetProductBidsRequest> request) {
-        return request.doOnNext(req -> log.info("Raw get product bids request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("get product bids request"))
                 .flatMap(req ->
                     bidderService.getProductBids(req.getProductId(), req.getUserId(), req.getPage(), req.getLimit())
                         .map(result -> GetProductBidsResponse.newBuilder()
@@ -193,7 +202,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             .setSuccess(true)
                             .setMessage("Product bids retrieved successfully")
                             .build())
-                        .doOnNext(resp -> log.info("Raw get product bids response: {}", JsonUtils.toJson(resp)))
+                        .doOnNext(resp -> log.debug("get product bids response"))
                         .onErrorResume(e -> {
                             log.error("Get product bids error: {}", e.getMessage());
                             return Mono.just(GetProductBidsResponse.newBuilder()
@@ -206,24 +215,26 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
 
     @Override
     public Mono<PlaceBidResponse> placeBid(Mono<PlaceBidRequest> request) {
-        return request.doOnNext(req -> log.info("Raw place bid request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("place bid request"))
                 .flatMap(req ->
-                    bidderService.placeBid(req.getProductId(), req.getUserId(), req.getBidAmount())
+                    auctionService.placeBid(new AuctionService.BidRequest(req.getProductId(), req.getUserId(),
+                            toMoney(req.getBidAmount()), req.getIdempotencyKey(), req.getConfirmed()))
                         .map(result -> PlaceBidResponse.newBuilder()
                             .setSuccess(true)
                             .setMessage("Bid placed successfully")
                             .setBidId(result.bidId())
-                            .setCurrentPrice(result.currentPrice())
-                            .setNextMinBid(result.nextMinBid())
+                            .setCurrentPrice(result.currentPrice().doubleValue())
+                            .setNextMinBid(result.nextMinBid().doubleValue())
                             .setCreatedAt(result.createdAt())
                             .setIsHighestBidder(result.isHighestBidder())
                             .build())
-                        .doOnNext(resp -> log.info("Raw place bid response: {}", JsonUtils.toJson(resp)))
+                        .doOnNext(resp -> log.debug("place bid response"))
                         .onErrorResume(e -> {
                             log.error("Place bid error: {}", e.getMessage());
                             return Mono.just(PlaceBidResponse.newBuilder()
                                 .setSuccess(false)
                                 .setMessage("Failed to place bid: " + e.getMessage())
+                                .setConfirmationRequired(e instanceof AuctionService.ConfirmationRequiredException)
                                 .build());
                         })
                 );
@@ -231,7 +242,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
 
     @Override
     public Mono<GetMyBidsResponse> getMyBids(Mono<GetMyBidsRequest> request) {
-        return request.doOnNext(req -> log.info("Raw get my bids request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("get my bids request"))
                 .flatMap(req ->
                     bidderService.getMyBids(req.getUserId(), req.getPage(), req.getLimit(), req.getFilter())
                         .map(result -> GetMyBidsResponse.newBuilder()
@@ -240,7 +251,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             .setSuccess(true)
                             .setMessage("Bid history retrieved successfully")
                             .build())
-                        .doOnNext(resp -> log.info("Raw get my bids response: {}", JsonUtils.toJson(resp)))
+                        .doOnNext(resp -> log.debug("get my bids response"))
                         .onErrorResume(e -> {
                             log.error("Get my bids error: {}", e.getMessage());
                             return Mono.just(GetMyBidsResponse.newBuilder()
@@ -253,7 +264,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
 
     @Override
     public Mono<GetUserNotificationsResponse> getUserNotifications(Mono<GetUserNotificationsRequest> request) {
-        return request.doOnNext(req -> log.info("Raw get user notifications request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("get user notifications request"))
                 .flatMap(req ->
                     bidderService.getUserNotifications(req.getUserId())
                         .map(result -> GetUserNotificationsResponse.newBuilder()
@@ -262,7 +273,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             .setSuccess(true)
                             .setMessage("Notifications retrieved successfully")
                             .build())
-                        .doOnNext(resp -> log.info("Raw get user notifications response: {}", JsonUtils.toJson(resp)))
+                        .doOnNext(resp -> log.debug("get user notifications response"))
                         .onErrorResume(e -> {
                             log.error("Get user notifications error: {}", e.getMessage());
                             return Mono.just(GetUserNotificationsResponse.newBuilder()
@@ -275,14 +286,14 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
 
     @Override
     public Mono<MarkNotificationAsReadResponse> markNotificationAsRead(Mono<MarkNotificationAsReadRequest> request) {
-        return request.doOnNext(req -> log.info("Raw mark notification as read request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("mark notification as read request"))
                 .flatMap(req ->
                     bidderService.markNotificationAsRead(req.getNotificationId(), req.getUserId())
                         .map(message -> MarkNotificationAsReadResponse.newBuilder()
                             .setSuccess(true)
                             .setMessage(message)
                             .build())
-                        .doOnNext(resp -> log.info("Raw mark notification as read response: {}", JsonUtils.toJson(resp)))
+                        .doOnNext(resp -> log.debug("mark notification as read response"))
                         .onErrorResume(e -> {
                             log.error("Mark notification as read error: {}", e.getMessage());
                             return Mono.just(MarkNotificationAsReadResponse.newBuilder()
@@ -295,7 +306,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
 
     @Override
     public Mono<GetBidderRatingsResponse> getBidderRatings(Mono<GetBidderRatingsRequest> request) {
-        return request.doOnNext(req -> log.info("Get bidder ratings request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("Get bidder ratings request"))
             .flatMap(req ->
                 bidderService.getBidderRatings(req.getBidderId(), req.getPage(), req.getPageSize())
                     .map(result -> {
@@ -319,7 +330,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                         return responseBuilder.build();
                     })
             )
-            .doOnNext(resp -> log.info("Get bidder ratings response: {}", JsonUtils.toJson(resp)))
+            .doOnNext(resp -> log.debug("Get bidder ratings response"))
             .onErrorResume(e -> {
                 log.error("Get bidder ratings error: {}", e.getMessage(), e);
                 return Mono.just(GetBidderRatingsResponse.newBuilder().build());
@@ -328,17 +339,17 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
     
     @Override
     public Mono<BuyNowProductResponse> buyNowProduct(Mono<BuyNowProductRequest> request) {
-        return request.doOnNext(req -> log.info("Buy now product request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("Buy now product request"))
             .flatMap(req ->
-                bidderService.buyNowProduct(req.getProductId(), req.getUserId())
+                auctionService.buyNow(req.getProductId(), req.getUserId())
                     .map(result -> BuyNowProductResponse.newBuilder()
                         .setSuccess(true)
                         .setMessage("Product purchased successfully via Buy Now")
                         .setOrderId(result.orderId())
-                        .setPrice(result.price())
+                        .setPrice(result.price().doubleValue())
                         .setCreatedAt(result.createdAt())
                         .build())
-                    .doOnNext(resp -> log.info("Buy now product response: {}", JsonUtils.toJson(resp)))
+                    .doOnNext(resp -> log.debug("Buy now product response"))
                     .onErrorResume(e -> {
                         log.error("Buy now product error: {}", e.getMessage(), e);
                         return Mono.just(BuyNowProductResponse.newBuilder()
@@ -351,9 +362,9 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
     
     @Override
     public Mono<GetTopBiddersResponse> getTopBidders(Mono<GetTopBiddersRequest> request) {
-        return request.doOnNext(req -> log.info("Raw get top bidders request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("get top bidders request"))
                 .flatMap(req ->
-                    bidderService.getTopBidders(req.getProductId(), req.getLimit())
+                    bidderService.getTopBidders(req.getProductId(), req.getUserId(), req.getLimit())
                         .map(result -> {
                             var responseBuilder = GetTopBiddersResponse.newBuilder()
                                 .setSuccess(true)
@@ -372,7 +383,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             
                             return responseBuilder.build();
                         })
-                        .doOnNext(resp -> log.info("Raw get top bidders response: {}", JsonUtils.toJson(resp)))
+                        .doOnNext(resp -> log.debug("get top bidders response"))
                         .onErrorResume(e -> {
                             log.error("Error getting top bidders: {}", e.getMessage(), e);
                             return Mono.just(GetTopBiddersResponse.newBuilder()
@@ -385,7 +396,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
     
     @Override
     public Mono<RequestRoleUpgradeResponse> requestRoleUpgrade(Mono<RequestRoleUpgradeRequest> request) {
-        return request.doOnNext(req -> log.info("Raw request role upgrade request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("request role upgrade request"))
                 .flatMap(req ->
                     bidderService.requestRoleUpgrade(req.getUserId())
                         .map(result -> RequestRoleUpgradeResponse.newBuilder()
@@ -393,7 +404,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             .setMessage(result.message())
                             .setRequestId(result.requestId())
                             .build())
-                        .doOnNext(resp -> log.info("Raw request role upgrade response: {}", JsonUtils.toJson(resp)))
+                        .doOnNext(resp -> log.debug("request role upgrade response"))
                         .onErrorResume(e -> {
                             log.error("Error requesting role upgrade: {}", e.getMessage(), e);
                             return Mono.just(RequestRoleUpgradeResponse.newBuilder()
@@ -407,7 +418,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
     
     @Override
     public Mono<GetRoleUpgradeRequestStatusResponse> getRoleUpgradeRequestStatus(Mono<GetRoleUpgradeRequestStatusRequest> request) {
-        return request.doOnNext(req -> log.info("Raw get role upgrade request status request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("get role upgrade request status request"))
                 .flatMap(req ->
                     bidderService.getRoleUpgradeRequestStatus(req.getUserId())
                         .map(result -> GetRoleUpgradeRequestStatusResponse.newBuilder()
@@ -417,7 +428,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             .setStatus(result.status())
                             .setCreatedAt(result.createdAt())
                             .build())
-                        .doOnNext(resp -> log.info("Raw get role upgrade request status response: {}", JsonUtils.toJson(resp)))
+                        .doOnNext(resp -> log.debug("get role upgrade request status response"))
                         .onErrorResume(e -> {
                             log.error("Error getting role upgrade request status: {}", e.getMessage(), e);
                             return Mono.just(GetRoleUpgradeRequestStatusResponse.newBuilder()
@@ -432,7 +443,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
     
     @Override
     public Mono<GetBidderListOrderResponse> getBidderListOrder(Mono<GetBidderListOrderRequest> request) {
-        return request.doOnNext(req -> log.info("Raw get bidder list order request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("get bidder list order request"))
                 .flatMap(req ->
                     bidderService.getBidderListOrder(req.getUserId(), req.getPage(), req.getLimit(), req.getStatus())
                         .map(result -> GetBidderListOrderResponse.newBuilder()
@@ -441,7 +452,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             .setSuccess(true)
                             .setMessage("Orders retrieved successfully")
                             .build())
-                        .doOnNext(resp -> log.info("Raw get bidder list order response: {}", JsonUtils.toJson(resp)))
+                        .doOnNext(resp -> log.debug("get bidder list order response"))
                         .onErrorResume(e -> {
                             log.error("Error getting bidder list order: {}", e.getMessage(), e);
                             return Mono.just(GetBidderListOrderResponse.newBuilder()
@@ -454,7 +465,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
     
     @Override
     public Mono<GetBannedProductsResponse> getBannedProducts(Mono<GetBannedProductsRequest> request) {
-        return request.doOnNext(req -> log.info("Raw get banned products request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("get banned products request"))
                 .flatMap(req ->
                     bidderService.getBannedProducts(req.getUserId(), req.getPage(), req.getLimit())
                         .map(result -> GetBannedProductsResponse.newBuilder()
@@ -463,7 +474,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             .setSuccess(true)
                             .setMessage("Banned products retrieved successfully")
                             .build())
-                        .doOnNext(resp -> log.info("Raw get banned products response: {}", JsonUtils.toJson(resp)))
+                        .doOnNext(resp -> log.debug("get banned products response"))
                         .onErrorResume(e -> {
                             log.error("Error getting banned products: {}", e.getMessage(), e);
                             return Mono.just(GetBannedProductsResponse.newBuilder()
@@ -476,7 +487,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
     
     @Override
     public Mono<GetOrderByIdResponse> getOrderById(Mono<GetOrderByIdRequest> request) {
-        return request.doOnNext(req -> log.info("Raw get order by ID request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("get order by ID request"))
                 .flatMap(req ->
                     bidderService.getOrderById(req.getOrderId(), req.getUserId())
                         .map(order -> GetOrderByIdResponse.newBuilder()
@@ -484,7 +495,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             .setMessage("Order retrieved successfully")
                             .setOrder(order)
                             .build())
-                        .doOnNext(resp -> log.info("Raw get order by ID response: {}", JsonUtils.toJson(resp)))
+                        .doOnNext(resp -> log.debug("get order by ID response"))
                         .onErrorResume(e -> {
                             log.error("Error getting order by ID: {}", e.getMessage(), e);
                             return Mono.just(GetOrderByIdResponse.newBuilder()
@@ -497,7 +508,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
     
     @Override
     public Mono<UpdateOrderPaymentIntentResponse> updateOrderPaymentIntent(Mono<UpdateOrderPaymentIntentRequest> request) {
-        return request.doOnNext(req -> log.info("Raw update order payment intent request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("update order payment intent request"))
                 .flatMap(req ->
                     bidderService.updateOrderPaymentIntent(
                         req.getOrderId(), 
@@ -511,7 +522,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             .setMessage("Order payment intent updated successfully")
                             .setOrder(order)
                             .build())
-                        .doOnNext(resp -> log.info("Raw update order payment intent response: {}", JsonUtils.toJson(resp)))
+                        .doOnNext(resp -> log.debug("update order payment intent response"))
                         .onErrorResume(e -> {
                             log.error("Error updating order payment intent: {}", e.getMessage(), e);
                             return Mono.just(UpdateOrderPaymentIntentResponse.newBuilder()
@@ -524,7 +535,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
     
     @Override
     public Mono<ConfirmPaymentResponse> confirmPayment(Mono<ConfirmPaymentRequest> request) {
-        return request.doOnNext(req -> log.info("Raw confirm payment request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("confirm payment request"))
                 .flatMap(req ->
                     bidderService.confirmPayment(
                         req.getOrderId(),
@@ -536,7 +547,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             .setMessage("Payment confirmed successfully")
                             .setOrder(order)
                             .build())
-                        .doOnNext(resp -> log.info("Raw confirm payment response: {}", JsonUtils.toJson(resp)))
+                        .doOnNext(resp -> log.debug("confirm payment response"))
                         .onErrorResume(e -> {
                             log.error("Error confirming payment: {}", e.getMessage(), e);
                             return Mono.just(ConfirmPaymentResponse.newBuilder()

@@ -12,8 +12,11 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
+import org.springframework.web.bind.MissingRequestValueException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 
 import java.util.HashMap;
@@ -51,6 +54,14 @@ public class GlobalExceptionHandler {
         response.setData(errors);
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
+    }
+
+    /** A path, query or header value of the wrong type, or a body that is not valid JSON. */
+    @ExceptionHandler({MethodArgumentTypeMismatchException.class, MissingRequestValueException.class,
+        HttpMessageNotReadableException.class})
+    public ResponseEntity<ApiResponse<Void>> handleUnreadableRequest(Exception ex) {
+        log.warn("Unreadable request: {}", ex.getClass().getSimpleName());
+        return ResponseEntity.badRequest().body(ApiResponse.badRequest("The request is invalid"));
     }
 
     @ExceptionHandler(AuthenticationException.class)

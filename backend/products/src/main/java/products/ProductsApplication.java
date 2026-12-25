@@ -7,7 +7,7 @@ import org.springframework.data.r2dbc.repository.config.EnableR2dbcRepositories;
 
 @EnableR2dbcRepositories(basePackages = "products.repository")
 @SpringBootApplication
-@ComponentScan(basePackages = {"products", "com.auction.redis", "com.auction.utils", "com.auction.rabbitmq"})
+@ComponentScan(basePackages = {"products", "com.auction.utils", "com.auction.rabbitmq"})
 public class ProductsApplication {
 
 	public static void main(String[] args) {

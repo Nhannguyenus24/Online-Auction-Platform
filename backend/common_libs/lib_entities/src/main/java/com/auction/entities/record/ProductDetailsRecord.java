@@ -29,5 +29,6 @@ public record ProductDetailsRecord(
     String sellerName,
     String sellerEmail,
     int sellerPositiveReviews,
-    int sellerNegativeReviews
+    int sellerNegativeReviews,
+    Integer highestBidderId
 ) {}

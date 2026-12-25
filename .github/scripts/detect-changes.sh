@@ -30,6 +30,7 @@ ALL_MODULES="gateway user products notification chat"
 COMPONENTS=""
 MODULES=""
 BUILD_ALL=false
+BUILD_FRONTEND=false
 
 # add_unique <list-variable-name> <value>
 add_unique() {
@@ -66,6 +67,7 @@ while IFS= read -r file; do
       # Validate the pipeline itself against the full build.
       add_unique COMPONENTS ci
       mark_all_modules
+      BUILD_FRONTEND=true
       ;;
     backend/*)
       module=${file#backend/}
@@ -99,7 +101,7 @@ fi
 backend=false
 [ -n "${selected// /}" ] && backend=true
 
-frontend=false
+frontend=$BUILD_FRONTEND
 case " $COMPONENTS " in *" frontend "*) frontend=true ;; esac
 
 # The shared libraries are also rebuilt whenever something forces a full build.

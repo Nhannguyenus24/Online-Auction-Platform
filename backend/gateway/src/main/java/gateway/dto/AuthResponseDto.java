@@ -11,7 +11,6 @@ public class AuthResponseDto {
 
     private String email;
     private String userId;
-    private String otp;
     private int otpExpiryMinutes;
     private String accessToken;
     private int expiresIn;
@@ -33,14 +32,6 @@ public class AuthResponseDto {
 
     public void setUserId(String userId) {
         this.userId = userId;
-    }
-
-    public String getOtp() {
-        return otp;
-    }
-
-    public void setOtp(String otp) {
-        this.otp = otp;
     }
 
     public int getOtpExpiryMinutes() {

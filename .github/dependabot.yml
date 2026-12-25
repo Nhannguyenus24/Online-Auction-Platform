@@ -1,0 +1,32 @@
+# Weekly dependency updates. Minor and patch updates come in one pull request
+# per ecosystem; major updates come one by one because they need a closer look.
+version: 2
+
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    commit-message: { prefix: ci, include: scope }
+    groups:
+      actions: { patterns: ['*'] }
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: weekly }
+    commit-message: { prefix: build, include: scope }
+    open-pull-requests-limit: 5
+    groups:
+      frontend: { update-types: [minor, patch] }
+
+  - package-ecosystem: maven
+    directories: ['/backend/*', '/backend/common_libs', '/backend/common_libs/*']
+    schedule: { interval: weekly }
+    commit-message: { prefix: build, include: scope }
+    open-pull-requests-limit: 5
+    groups:
+      backend: { update-types: [minor, patch] }
+
+  - package-ecosystem: docker
+    directory: /backend
+    schedule: { interval: weekly }
+    commit-message: { prefix: build, include: scope }

@@ -8,7 +8,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import com.auction.proto.auth.*;
-import com.auction.utils.JsonUtils;
 
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
@@ -52,73 +51,73 @@ public class UserGrpcClient {
 
     // Register
     public Mono<RegisterResponse> register(RegisterRequest request) {
-        log.info("gRPC register request: {}", JsonUtils.toJson(request));
+        log.debug("gRPC register request");
         return authServiceStub.register(Mono.just(request));
     }
 
     // Login
     public Mono<LoginResponse> login(LoginRequest request) {
-        log.info("gRPC login request: {}", JsonUtils.toJson(request));
+        log.debug("gRPC login request");
         return authServiceStub.login(Mono.just(request));
     }
 
     // Refresh Token
     public Mono<RefreshTokenResponse> refreshToken(RefreshTokenRequest request) {
-        log.info("gRPC refreshToken request: {}", JsonUtils.toJson(request));
+        log.debug("gRPC refreshToken request");
         return authServiceStub.refreshToken(Mono.just(request));
     }
 
     // Validate Token
     public Mono<ValidateTokenResponse> validateToken(ValidateTokenRequest request) {
-        log.info("gRPC validateToken request: {}", JsonUtils.toJson(request));
+        log.debug("gRPC validateToken request");
         return authServiceStub.validateToken(Mono.just(request));
     }
 
     // Change Password
     public Mono<ChangePasswordResponse> changePassword(ChangePasswordRequest request) {
-        log.info("gRPC changePassword request: {}", JsonUtils.toJson(request));
+        log.debug("gRPC changePassword request");
         return authServiceStub.changePassword(Mono.just(request));
     }
 
     // Verify OTP
     public Mono<VerifyOTPResponse> verifyOTP(VerifyOTPRequest request) {
-        log.info("gRPC verifyOTP request: {}", JsonUtils.toJson(request));
+        log.debug("gRPC verifyOTP request");
         return authServiceStub.verifyOTP(Mono.just(request));
     }
 
     // Reproduce OTP
     public Mono<ReproduceOTPResponse> reproduceOTP(ReproduceOTPRequest request) {
-        log.info("gRPC reproduceOTP request: {}", JsonUtils.toJson(request));
+        log.debug("gRPC reproduceOTP request");
         return authServiceStub.reproduceOTP(Mono.just(request));
     }
 
     // Get Profile
     public Mono<GetProfileResponse> getProfile(GetProfileRequest request) {
-        log.info("gRPC getProfile request: {}", JsonUtils.toJson(request));
+        log.debug("gRPC getProfile request");
         return authServiceStub.getProfile(Mono.just(request));
     }
 
     // Update Profile
     public Mono<UpdateProfileResponse> updateProfile(UpdateProfileRequest request) {
-        log.info("gRPC updateProfile request: {}", JsonUtils.toJson(request));
+        log.debug("gRPC updateProfile request");
         return authServiceStub.updateProfile(Mono.just(request));
     }
 
     // Login with Google
     public Mono<LoginResponse> loginWithGoogle(LoginWithGoogleRequest request) {
-        log.info("gRPC loginWithGoogle request: {}", JsonUtils.toJson(request));
+        log.debug("gRPC loginWithGoogle request");
         return authServiceStub.loginWithGoogle(Mono.just(request));
     }
 
     // Forgot Password
     public Mono<ForgotPasswordResponse> forgotPassword(ForgotPasswordRequest request) {
-        log.info("gRPC forgotPassword request: {}", JsonUtils.toJson(request));
+        log.debug("gRPC forgotPassword request");
         return authServiceStub.forgotPassword(Mono.just(request));
     }
 
     // Reset Password
     public Mono<ResetPasswordResponse> resetPassword(ResetPasswordRequest request) {
-        log.info("gRPC resetPassword request: {}", JsonUtils.toJson(request));
+        log.debug("gRPC resetPassword request");
         return authServiceStub.resetPassword(Mono.just(request));
     }
 }
