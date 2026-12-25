@@ -16,6 +16,7 @@ import {
   VerifiedUser,
   Security,
 } from "@mui/icons-material";
+import { useTranslation } from '../i18n/useTranslation';
 
 const heroHighlights = [
   {
@@ -32,7 +33,9 @@ const heroHighlights = [
   },
 ];
 
-const AuthLayout = ({ title, subtitle, icon, footerLinks = [], children }) => (
+const AuthLayout = ({ title, subtitle, icon, footerLinks = [], children }) => {
+  const { t } = useTranslation();
+  return (
   <Box
     sx={{
       minHeight: { xs: "100vh" },
@@ -72,14 +75,13 @@ const AuthLayout = ({ title, subtitle, icon, footerLinks = [], children }) => (
         <Stack spacing={4} justifyContent="space-between">
           <Stack spacing={1}>
             <Typography variant="subtitle2" sx={{ opacity: 0.7 }}>
-              Online Auction Platform
+              {t('Online Auction Platform')}
             </Typography>
             <Typography variant="h3" fontWeight={600}>
-              Secure, fast, and transparent bidding experience
+              {t('Secure, fast, and transparent bidding experience')}
             </Typography>
             <Typography variant="body1" sx={{ opacity: 0.8 }}>
-              Manage listings, monitor bids, and stay ahead with insights built
-              for serious sellers and collectors.
+              {t('Manage listings, monitor bids, and stay ahead with insights built for serious sellers and collectors.')}
             </Typography>
           </Stack>
 
@@ -106,7 +108,7 @@ const AuthLayout = ({ title, subtitle, icon, footerLinks = [], children }) => (
                     color: "white",
                   }}
                 />
-                <Typography variant="body1">{item.label}</Typography>
+                <Typography variant="body1">{t(item.label)}</Typography>
               </Stack>
             ))}
           </Stack>
@@ -115,10 +117,10 @@ const AuthLayout = ({ title, subtitle, icon, footerLinks = [], children }) => (
             <Security fontSize="large" />
             <Stack spacing={0}>
               <Typography variant="subtitle2">
-                2FA & transaction monitoring
+                {t('2FA & transaction monitoring')}
               </Typography>
               <Typography variant="body2" sx={{ opacity: 0.7 }}>
-                Every session is protected with adaptive security checks.
+                {t('Every session is protected with adaptive security checks.')}
               </Typography>
             </Stack>
           </Stack>
@@ -149,7 +151,7 @@ const AuthLayout = ({ title, subtitle, icon, footerLinks = [], children }) => (
             <Stack direction="row" spacing={1.5} alignItems="center">
               {icon}
               <Typography variant="overline" color="text.secondary">
-                Access Portal
+                {t('Access Portal')}
               </Typography>
             </Stack>
             <Typography variant="h5" fontWeight={600}>
@@ -178,7 +180,7 @@ const AuthLayout = ({ title, subtitle, icon, footerLinks = [], children }) => (
                   variant="body2"
                   color="primary"
                 >
-                  {link.label}
+                  {t(link.label)}
                 </Link>
               ))}
             </Stack>
@@ -187,6 +189,7 @@ const AuthLayout = ({ title, subtitle, icon, footerLinks = [], children }) => (
       </Grid>
     </Grid>
   </Box>
-);
+  );
+};
 
 export default AuthLayout;

@@ -11,6 +11,7 @@ import {
 import { Email, Update } from "@mui/icons-material";
 import AuthLayout from "../../layouts/AuthLayout";
 import { authApi } from "../../utils/api";
+import { useTranslation } from '../../i18n/useTranslation';
 
 const forgotSchema = yup.object({
   email: yup
@@ -24,6 +25,7 @@ const defaultValues = {
 };
 
 const ForgotPassword = () => {
+  const { t } = useTranslation();
   const [formValues, setFormValues] = useState(defaultValues);
   const [formErrors, setFormErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
@@ -92,8 +94,8 @@ const ForgotPassword = () => {
 
   return (
     <AuthLayout
-      title="Reset access link"
-      subtitle="Enter the email linked to your auction account. We’ll send a secure recovery link."
+      title={t('Reset access link')}
+      subtitle={t('Enter the email linked to your auction account. We’ll send a secure recovery link.')}
       icon={<Update color="primary" fontSize="large" />}
       footerLinks={[
         { label: "Back to login", to: "/auth/login" },
@@ -103,17 +105,17 @@ const ForgotPassword = () => {
       <Stack component="form" spacing={2.5} onSubmit={handleSubmit}>
         {status === "sent" && (
           <Alert severity="success" sx={{ py: 1 }}>
-            We emailed a reset code to {formValues.email}. It expires in 10 minutes. Please check your email and use the code to reset your password.
+            {t('We emailed a reset code to')} {formValues.email}{t('. It expires in 10 minutes. Please check your email and use the code to reset your password.')}
           </Alert>
         )}
         {status === "error" && (
           <Alert severity="error" sx={{ py: 1 }}>
-            {errorMessage}
+            {t(errorMessage)}
           </Alert>
         )}
 
         <TextField
-          label="Email address"
+          label={t('Email address')}
           name="email"
           type="email"
           value={formValues.email}
@@ -130,7 +132,7 @@ const ForgotPassword = () => {
           size="large"
           disabled={submitting}
         >
-          {submitting ? "Sending link..." : "Send reset link"}
+          {submitting ? t('Sending link...') : t('Send reset link')}
         </Button>
 
         <Box
@@ -146,8 +148,7 @@ const ForgotPassword = () => {
         >
           <Email color="primary" />
           <Typography variant="body2" color="text.secondary">
-            Check spam folders if you do not see the message. Links only work
-            once for security reasons.
+            {t('Check spam folders if you do not see the message. Links only work once for security reasons.')}
           </Typography>
         </Box>
       </Stack>

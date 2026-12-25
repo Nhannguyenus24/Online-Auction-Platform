@@ -3,8 +3,10 @@ import { useNavigate } from "react-router-dom";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
 import Page from "../components/Page";
 import { motion } from "framer-motion";
+import { useTranslation } from '../i18n/useTranslation';
 
 export default function Page500() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
 
   const handleRefresh = () => {
@@ -12,7 +14,7 @@ export default function Page500() {
   };
 
   return (
-    <Page title="500 Internal Server Error">
+    <Page title={t('500 Internal Server Error')}>
       <Container maxWidth="md">
         <Box
           sx={{
@@ -70,7 +72,7 @@ export default function Page500() {
                 color: "text.primary",
               }}
             >
-              Internal Server Error
+              {t('Internal Server Error')}
             </Typography>
 
             <Typography
@@ -81,9 +83,7 @@ export default function Page500() {
                 maxWidth: 500,
               }}
             >
-              Oops! Something went wrong on our end. We're working to fix the
-              issue. Please try refreshing the page or come back later. If the
-              problem persists, please contact our support team.
+              {t('Oops! Something went wrong on our end. We\'re working to fix the issue. Please try refreshing the page or come back later. If the problem persists, please contact our support team.')}
             </Typography>
           </motion.div>
 
@@ -111,7 +111,7 @@ export default function Page500() {
                   fontSize: "1rem",
                 }}
               >
-                Refresh Page
+                {t('Refresh Page')}
               </Button>
               <Button
                 variant="outlined"
@@ -124,7 +124,7 @@ export default function Page500() {
                   fontSize: "1rem",
                 }}
               >
-                Go to Home
+                {t('Go to Home')}
               </Button>
             </Box>
           </motion.div>

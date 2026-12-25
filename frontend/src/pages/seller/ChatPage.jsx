@@ -29,8 +29,10 @@ import useChatSocket from '../../hooks/useChatSocket';
 import useConversationsSocket from '../../hooks/useConversationsSocket';
 import { getMessagesByOrder, getConversations, markConversationAsRead } from '../../services/chatApi';
 import { useAuth } from '../../hooks/useAuth';
+import { useTranslation } from '../../i18n/useTranslation';
 
 const SellerChatPage = () => {
+  const { t } = useTranslation();
   const { orderId } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -263,7 +265,7 @@ const SellerChatPage = () => {
       .catch((err) => {
         console.error('Error loading messages:', err);
         if (!isMounted) return;
-        setError('Không tải được lịch sử chat. Vui lòng thử lại.');
+        setError('Failed to load messages. Please try again.');
         setLoading(false);
       });
 
@@ -300,7 +302,7 @@ const SellerChatPage = () => {
       setMessage('');
     } catch (err) {
       console.error('Error sending message:', err);
-      setError('Không thể gửi tin nhắn. Vui lòng kiểm tra kết nối và thử lại.');
+      setError('Failed to send the message. Check your connection and try again.');
     } finally {
       setSending(false);
     }
@@ -329,21 +331,21 @@ const SellerChatPage = () => {
   // Show conversation list when no orderId
   if (!orderId) {
     return (
-      <Page title="Chat - Seller Dashboard">
+      <Page title={t('Chat - Seller Dashboard')}>
         <Container maxWidth="lg" sx={{ py: 2 }}>
           <Box sx={{ mb: 3 }}>
             <Typography variant="h4" component="h1" gutterBottom fontWeight={700}>
-              Chat with Winners
+              {t('Chat with Winners')}
             </Typography>
             <Typography variant="body2" color="text.secondary">
-              Communicate with buyers to complete orders
+              {t('Communicate with buyers to complete orders')}
             </Typography>
           </Box>
 
           <Card elevation={0} sx={{ borderRadius: 3, overflow: 'hidden', border: '1px solid', borderColor: 'divider' }}>
             <Box sx={{ p: 2, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'white' }}>
               <Typography variant="h6" fontWeight={600}>
-                Conversations
+                {t('Conversations')}
               </Typography>
               </Box>
               <List sx={{ p: 0 }}>
@@ -363,7 +365,7 @@ const SellerChatPage = () => {
                 ) : conversations.length === 0 ? (
                   <Box sx={{ textAlign: 'center', py: 4 }}>
                     <Typography variant="body2" color="text.secondary">
-                      There is no conversation yet
+                      {t('There is no conversation yet')}
                     </Typography>
                   </Box>
                 ) : (
@@ -424,10 +426,10 @@ const SellerChatPage = () => {
   // Show chat view when orderId exists (similar to bidder)
   if (!selectedConversation) {
     return (
-      <Page title="Chat - Seller">
+      <Page title={t('Chat - Seller')}>
         <Container maxWidth="lg" sx={{ py: 2 }}>
           <Box sx={{ textAlign: 'center', py: 6 }}>
-            <Typography variant="h6">No conversation found.</Typography>
+            <Typography variant="h6">{t('No conversation found.')}</Typography>
           </Box>
         </Container>
       </Page>
@@ -435,7 +437,7 @@ const SellerChatPage = () => {
   }
 
   return (
-    <Page title="Chat - Seller">
+    <Page title={t('Chat - Seller')}>
       <Container maxWidth="lg" sx={{ py: 2 }}>
         <Card
           elevation={0}
@@ -453,7 +455,7 @@ const SellerChatPage = () => {
               bgcolor: 'grey.50',
             }}
           >
-            <IconButton onClick={() => navigate('/seller/chat')}>
+            <IconButton onClick={() => navigate('/seller/chat')} aria-label={t('Back to conversations')}>
               <ArrowBack />
             </IconButton>
             <Box sx={{ flex: 1 }}>
@@ -461,7 +463,7 @@ const SellerChatPage = () => {
                 {selectedConversation.winner.name}
               </Typography>
               <Typography variant="caption" color="text.secondary">
-                Order: {selectedConversation.orderId} • {formatPrice(selectedConversation.amount)}
+                {t('Order:')} {selectedConversation.orderId} • {formatPrice(selectedConversation.amount)}
               </Typography>
             </Box>
           </Box>
@@ -469,8 +471,8 @@ const SellerChatPage = () => {
           {/* Messages */}
           <Box
             sx={{
-              minHeight: 500,
-              maxHeight: '75vh',
+              height: { xs: 'calc(100dvh - 290px)', md: '65vh' },
+              minHeight: 240,
               overflow: 'auto',
               p: { xs: 2, sm: 3 },
               bgcolor: '#f5f5f5',
@@ -480,7 +482,7 @@ const SellerChatPage = () => {
           >
             {(error || socketError) && (
               <Alert severity="error" sx={{ mb: 2 }}>
-                {error || socketError}
+                {t(error || socketError)}
               </Alert>
             )}
             {loading ? (
@@ -498,7 +500,7 @@ const SellerChatPage = () => {
             ) : messages.length === 0 ? (
               <Box sx={{ textAlign: 'center', py: 8 }}>
                 <Typography variant="body1" color="text.secondary">
-                  No messages yet. Start the conversation!
+                  {t('No messages yet. Start the conversation!')}
                 </Typography>
               </Box>
             ) : (
@@ -580,7 +582,7 @@ const SellerChatPage = () => {
                 fullWidth
                 multiline
                 maxRows={4}
-                placeholder="Nhập tin nhắn..."
+                placeholder={t('Type a message...')}
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 onKeyPress={handleKeyPress}
@@ -599,6 +601,7 @@ const SellerChatPage = () => {
               />
               <IconButton
                 color="primary"
+                aria-label={t('Send message')}
                 onClick={handleSendMessage}
                 disabled={!message.trim() || sending || !socketConnected}
                 sx={{
@@ -617,7 +620,7 @@ const SellerChatPage = () => {
                   },
                 }}
               >
-                {sending ? <Send /> : <Send />}
+                <Send />
               </IconButton>
             </Stack>
           </Box>

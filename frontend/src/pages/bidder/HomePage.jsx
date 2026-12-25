@@ -27,8 +27,10 @@ import ProductCard from '../../components/ProductCard';
 import { formatPrice } from '../../utils/formatNumber';
 import { normalizeTimestamp } from '../../utils/formatTime';
 import { bidderApi } from '../../services/bidderApi';
+import { useTranslation } from '../../i18n/useTranslation';
 
 const BidderHomePage = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [tabValue, setTabValue] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
@@ -143,49 +145,45 @@ const BidderHomePage = () => {
     item.title.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const handleCompleteOrder = (product) => {
-    // Generate orderId from productId (in real app, this would come from API)
-    const orderId = `order_${String(product.productId || product.id).padStart(3, '0')}`;
-    navigate(`/bidder/order-completion/${orderId}`);
-  };
-
+  // Bids carry no order id, and payment happens on the orders page
+  const handleCompleteOrder = () => navigate('/bidder/orders');
 
   return (
-    <Page title="Bidder Dashboard - Online Auction Platform">
+    <Page title={t('Bidder Dashboard - Online Auction Platform')}>
       <Container maxWidth="lg" sx={{ py: 4 }}>
         {/* Header */}
         <Box sx={{ mb: 4 }}>
           <Typography variant="h4" component="h1" fontWeight="bold">
-            Bidder Dashboard
+            {t('Bidder Dashboard')}
           </Typography>
           <Typography variant="body1" color="text.secondary">
-            Overview of your bidding activity and won items
+            {t('Overview of your bidding activity and won items')}
           </Typography>
         </Box>
 
         {/* Statistics Cards */}
         <Grid container spacing={3} sx={{ mb: 4 }}>
-          <Grid item xs={12} sm={6} md={4}>
+          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
             <StatCard
-              title="Active Bids"
+              title={t('Active Bids')}
               value={stats.activeBids}
               icon={<Gavel />}
               color="primary"
               simple
             />
           </Grid>
-          <Grid item xs={12} sm={6} md={4}>
+          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
             <StatCard
-              title="Won Items"
+              title={t('Won Items')}
               value={stats.wonItems}
               icon={<EmojiEvents />}
               color="success"
               simple
             />
           </Grid>
-          <Grid item xs={12} sm={6} md={4}>
+          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
             <StatCard
-              title="Total Spent"
+              title={t('Total Spent')}
               value={formatPrice(stats.totalSpent)}
               icon={<TrendingUp />}
               color="info"
@@ -213,12 +211,12 @@ const BidderHomePage = () => {
             <Tab
               icon={<Gavel />}
               iconPosition="start"
-              label={`Active Bids (${activeBids.length})`}
+              label={t('Active Bids') + ` (${activeBids.length})`}
             />
             <Tab
               icon={<EmojiEvents />}
               iconPosition="start"
-              label={`Won Items (${wonItems.length})`}
+              label={t('Won Items') + ` (${wonItems.length})`}
             />
           </Tabs>
 
@@ -227,7 +225,7 @@ const BidderHomePage = () => {
             <Box sx={{ mb: 3 }}>
               <TextField
                 fullWidth
-                placeholder={`Search ${tabValue === 0 ? 'active bids' : 'won items'}...`}
+                placeholder={t(tabValue === 0 ? 'Search active bids...' : 'Search won items...')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 InputProps={{
@@ -259,18 +257,18 @@ const BidderHomePage = () => {
                   <Box sx={{ textAlign: 'center', py: 8 }}>
                     <Gavel sx={{ fontSize: 64, color: 'grey.300', mb: 2 }} />
                     <Typography variant="h6" color="text.secondary" gutterBottom>
-                      {searchQuery ? 'No bids found' : 'No Active Bids'}
+                      {searchQuery ? t('No bids found') : t('No Active Bids')}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
                       {searchQuery
-                        ? 'Try adjusting your search query'
-                        : 'Start bidding on products to see them here'}
+                        ? t('Try adjusting your search query')
+                        : t('Start bidding on products to see them here')}
                     </Typography>
                   </Box>
                 ) : (
                   <Grid container spacing={3}>
                     {filteredActiveBids.map((bid) => (
-                      <Grid item xs={12} sm={6} md={4} lg={3} key={bid.id}>
+                      <Grid size={{ xs: 12, sm: 6, md: 4, lg: 3 }} key={bid.id}>
                         <ProductCard product={bid} />
                       </Grid>
                     ))}
@@ -290,18 +288,18 @@ const BidderHomePage = () => {
                   <Box sx={{ textAlign: 'center', py: 8 }}>
                     <EmojiEvents sx={{ fontSize: 64, color: 'grey.300', mb: 2 }} />
                     <Typography variant="h6" color="text.secondary" gutterBottom>
-                      {searchQuery ? 'No items found' : 'No Won Items Yet'}
+                      {searchQuery ? t('No items found') : t('No Won Items Yet')}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
                       {searchQuery
-                        ? 'Try adjusting your search query'
-                        : 'Keep bidding to win your first item!'}
+                        ? t('Try adjusting your search query')
+                        : t('Keep bidding to win your first item!')}
                     </Typography>
                   </Box>
                 ) : (
                   <Grid container spacing={3}>
                     {filteredWonItems.map((item) => (
-                      <Grid item xs={12} sm={6} md={4} lg={3} key={item.id}>
+                      <Grid size={{ xs: 12, sm: 6, md: 4, lg: 3 }} key={item.id}>
                         <ProductCard 
                           product={item} 
                           isWonItem 

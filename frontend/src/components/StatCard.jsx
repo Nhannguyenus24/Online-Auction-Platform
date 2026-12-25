@@ -13,6 +13,7 @@ import {
   TrendingDown,
   ErrorOutline,
 } from '@mui/icons-material';
+import { useTranslation } from '../i18n/useTranslation';
 
 const StatCard = ({ 
   title, 
@@ -24,6 +25,7 @@ const StatCard = ({
   suffix = '',
   simple = false, // Simple mode: icon on left, no trend, color as theme color name
 }) => {
+  const { t } = useTranslation();
   const [displayValue, setDisplayValue] = useState(0);
   const isPositive = trend >= 0;
   const IconComponent = icon;
@@ -145,7 +147,7 @@ const StatCard = ({
               <Stack direction="row" alignItems="center" spacing={1} sx={{ my: 1.5 }}>
                 <ErrorOutline sx={{ fontSize: 20, color: 'text.disabled' }} />
                 <Typography variant="h6" color="text.disabled" fontWeight={600}>
-                  No Data
+                  {t('No Data')}
                 </Typography>
               </Stack>
             ) : (
@@ -174,7 +176,7 @@ const StatCard = ({
                       color={isPositive ? 'success.main' : 'error.main'}
                       fontWeight={600}
                     >
-                      {Math.abs(trend)}% vs last period
+                      {Math.abs(trend)}{t('% vs last period')}
                     </Typography>
                   </Stack>
                 )}

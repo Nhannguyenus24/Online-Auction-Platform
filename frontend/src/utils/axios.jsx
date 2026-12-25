@@ -1,5 +1,6 @@
 import axios from "axios";
 import { decodeJwt } from "jose";
+import { loginPathFor } from "./returnTo";
 
 // ----------------------------------------------------------------------
 
@@ -10,17 +11,8 @@ const axiosInstance = axios.create({
 
 axiosInstance.interceptors.request.use(
   (config) => {
-    // For FormData, let browser set Content-Type with boundary
-    // Otherwise, set to application/json
-    if (!(config.data instanceof FormData)) {
-      config.headers = {
-        "Content-Type": "application/json",
-      };
-    } else {
-      // For FormData, don't set Content-Type - browser will set it with boundary
-      config.headers = config.headers || {};
-    }
-
+    // axios sets the content type: JSON for objects, multipart with its boundary for FormData.
+    // Never replace config.headers here, a call may have put its own headers in it.
     const accessToken = localStorage.getItem("accessToken");
     if (accessToken) {
       config.headers.Authorization = `Bearer ${accessToken}`;
@@ -31,18 +23,12 @@ axiosInstance.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-/**
- * The gateway wraps every answer as { success, statusCode, message, data }.
- * The app reads the fields of `data` next to `success` and `message`, so lift
- * them up here instead of in every call.
- */
-const unwrapEnvelope = (body) => {
-  const isEnvelope = body && typeof body === "object" && "success" in body && "statusCode" in body;
-  if (!isEnvelope || !body.data || typeof body.data !== "object" || Array.isArray(body.data)) {
-    return body;
-  }
-  const { data, ...envelope } = body;
-  return { ...envelope, ...data };
+// The gateway answers { success, message, data: { products, ... } }. The app reads the
+// fields at the top level, so lift them up and keep the overall success flag.
+export const unwrapEnvelope = (body) => {
+  const isEnvelope =
+    body && typeof body.success === 'boolean' && 'statusCode' in body && body.data && !Array.isArray(body.data);
+  return isEnvelope && typeof body.data === 'object' ? { ...body, ...body.data, success: body.success } : body;
 };
 
 let refreshing = null;
@@ -92,6 +78,8 @@ axiosInstance.interceptors.response.use(
     if (
       error.response?.status !== 401 ||
       originalRequest._retry ||
+      // Visitors without a session have nothing to refresh. Let the page decide what to show.
+      !localStorage.getItem("accessToken") ||
       NO_REFRESH_URLS.some((url) => originalRequest.url?.includes(url))
     ) {
       return Promise.reject(error);
@@ -104,7 +92,7 @@ axiosInstance.interceptors.response.use(
       // Refresh failed - clear auth and redirect to login
       localStorage.removeItem("accessToken");
       if (!window.location.pathname.includes("/auth/login")) {
-        window.location.href = "/auth/login";
+        window.location.href = loginPathFor(window.location);
       }
       return Promise.reject(refreshError);
     }
