@@ -64,7 +64,7 @@ const BidDialog = ({ product, onClose, onSubmit }) => {
             <MoneyField
               autoFocus
               fullWidth
-              label={t('Your Bid Amount')}
+              label={t('Your Maximum Bid Amount')}
               value={amount}
               onChange={setAmount}
               disabled={submitting}
@@ -75,6 +75,9 @@ const BidDialog = ({ product, onClose, onSubmit }) => {
                   : t('Minimum bid: {price}', { price: formatPrice(minimum) })
               }
             />
+            <Typography variant="body2" color="text.secondary">
+              {t('We bid for you, only as much as needed to stay ahead, up to this amount.')}
+            </Typography>
             {suggestions.length > 0 && (
               <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
                 {suggestions.map((value) => (

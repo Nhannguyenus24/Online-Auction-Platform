@@ -33,6 +33,7 @@ import StatusChip from '../../components/StatusChip';
 import { formatPrice } from '../../utils/formatNumber';
 import { fVNDate, normalizeTimestamp } from '../../utils/formatTime';
 import { orderApi } from '../../services/orderApi';
+import { authApi } from '../../utils/api';
 import PaymentModal from '../../components/PaymentModal';
 import { useTranslation } from '../../i18n/useTranslation';
 
@@ -54,6 +55,15 @@ const BidderMyOrdersPage = () => {
   });
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const [profile, setProfile] = useState(null);
+
+  // Used to prefill the shipping form
+  useEffect(() => {
+    authApi
+      .getProfile()
+      .then((response) => setProfile(response.data?.profile || null))
+      .catch((err) => console.error('Error fetching profile:', err));
+  }, []);
 
   useEffect(() => {
     fetchOrders();
@@ -256,6 +266,7 @@ const BidderMyOrdersPage = () => {
             order={selectedOrder}
             onSuccess={handlePaymentSuccess}
             onError={handlePaymentError}
+            userProfile={profile}
           />
         )}
       </Container>

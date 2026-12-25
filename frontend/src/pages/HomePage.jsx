@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import { Box, Button, ButtonBase, Container, Skeleton, Stack, Typography } from "@mui/material";
-import { AccessTime, ArrowForward, Gavel } from "@mui/icons-material";
+import { AccessTime, ArrowForward, Gavel, LocalOffer } from "@mui/icons-material";
 import EmptyState from "../components/EmptyState";
 import ErrorState from "../components/ErrorState";
 import Page from "../components/Page";
@@ -222,21 +222,26 @@ const ProductSection = ({ icon, title, subtitle, sort, load }) => {
 
   useEffect(() => {
     let cancelled = false;
-    load()
-      .then((response) => {
-        if (!cancelled) setState({ loading: false, products: response.products || [], error: "" });
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setState({
-            loading: false,
-            products: [],
-            error: "Failed to load products. Please try again later.",
-          });
-        }
-      });
+    const refresh = () =>
+      load()
+        .then((response) => {
+          if (!cancelled) setState({ loading: false, products: response.products || [], error: "" });
+        })
+        .catch(() => {
+          if (cancelled) return;
+          // A failed background refresh keeps the products already on screen
+          setState((prev) =>
+            prev.products.length > 0
+              ? prev
+              : { loading: false, products: [], error: "Failed to load products. Please try again later." }
+          );
+        });
+
+    refresh();
+    const timer = setInterval(refresh, REFRESH_MS);
     return () => {
       cancelled = true;
+      clearInterval(timer);
     };
   }, [load, attempt]);
 
@@ -279,8 +284,11 @@ const ProductSection = ({ icon, title, subtitle, sort, load }) => {
   );
 };
 
+const REFRESH_MS = 60000;
+
 const loadEndingSoon = () => productApi.getTopEndingProducts(5);
 const loadMostBids = () => productApi.getTopBidCountProducts(5);
+const loadHighestPrice = () => productApi.getTopPriceProducts(5);
 
 const HomePage = () => {
   const { t } = useTranslation();
@@ -303,6 +311,13 @@ const HomePage = () => {
           subtitle={t('Trending auctions with the most bids')}
           sort="MOST_BIDS"
           load={loadMostBids}
+        />
+        <ProductSection
+          icon={<LocalOffer sx={{ fontSize: 32, color: "success.main" }} />}
+          title={t('Highest Prices')}
+          subtitle={t('The most valuable items on auction')}
+          sort="PRICE_DESC"
+          load={loadHighestPrice}
         />
       </Box>
     </Page>

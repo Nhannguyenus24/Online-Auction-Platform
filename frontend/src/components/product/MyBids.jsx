@@ -1,31 +1,27 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
-import { Chip, Link, Skeleton, Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
+import { Skeleton, Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
 import EmptyState from '../EmptyState';
 import ErrorState from '../ErrorState';
 import ResponsiveTable from '../ResponsiveTable';
 import { useTranslation } from '../../i18n/useTranslation';
-import { bidderApi } from '../../services/bidderApi';
+import { productApi } from '../../services/productApi';
 import { formatPrice } from '../../utils/formatNumber';
 import { fVNDateTime } from '../../utils/formatTime';
 
-const getResult = (bid) => {
-  const ended = String(bid.productStatus).toLowerCase() === 'ended';
-  if (bid.isWinning) return { label: ended ? 'Won' : 'Leading', color: 'success' };
-  return ended ? { label: 'Lost', color: 'default' } : { label: 'Outbid', color: 'warning' };
-};
-
-const MyBids = () => {
+/** The signed-in user's bids on this product. */
+const MyBids = ({ productId }) => {
   const { t } = useTranslation();
   const [state, setState] = useState({ loading: true, items: [], error: '' });
 
   const load = useCallback(
     () =>
-      bidderApi
-        .getBiddingHistory(1, 20, 'all')
-        .then((response) => setState({ loading: false, items: response.data || [], error: '' }))
+      productApi
+        .getProductBids(productId, 1, 100)
+        .then((response) =>
+          setState({ loading: false, items: (response.bids || []).filter((bid) => bid.isCurrentUser), error: '' })
+        )
         .catch(() => setState({ loading: false, items: [], error: 'Failed to load bid history' })),
-    []
+    [productId]
   );
 
   useEffect(() => {
@@ -41,32 +37,19 @@ const MyBids = () => {
       <Table>
         <TableHead>
           <TableRow>
-            <TableCell>{t('Product')}</TableCell>
             <TableCell>{t('Your Bid')}</TableCell>
-            <TableCell>{t('Current Price')}</TableCell>
-            <TableCell>{t('Status')}</TableCell>
+            <TableCell>{t('Bid Type')}</TableCell>
             <TableCell>{t('Bid Date')}</TableCell>
           </TableRow>
         </TableHead>
         <TableBody>
-          {state.items.map((bid) => {
-            const result = getResult(bid);
-            return (
-              <TableRow key={bid.bidId}>
-                <TableCell>
-                  <Link component={RouterLink} to={`/product/${bid.productId}`} underline="hover">
-                    {bid.productTitle}
-                  </Link>
-                </TableCell>
-                <TableCell data-label={t('Your Bid')}>{formatPrice(bid.bidAmount)}</TableCell>
-                <TableCell data-label={t('Current Price')}>{formatPrice(bid.currentPrice)}</TableCell>
-                <TableCell data-label={t('Status')}>
-                  <Chip label={t(result.label)} color={result.color} size="small" />
-                </TableCell>
-                <TableCell data-label={t('Bid Date')}>{fVNDateTime(bid.bidCreatedAt)}</TableCell>
-              </TableRow>
-            );
-          })}
+          {state.items.map((bid) => (
+            <TableRow key={bid.id}>
+              <TableCell data-label={t('Your Bid')}>{formatPrice(bid.amount)}</TableCell>
+              <TableCell data-label={t('Bid Type')}>{t(bid.isAuto ? 'Auto Bid' : 'Manual Bid')}</TableCell>
+              <TableCell data-label={t('Bid Date')}>{fVNDateTime(bid.createdAt)}</TableCell>
+            </TableRow>
+          ))}
         </TableBody>
       </Table>
     </ResponsiveTable>

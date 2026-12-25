@@ -54,7 +54,7 @@ test('the bid starts at the minimum, is checked, and is sent once', async () => 
   await userEvent.click((await screen.findAllByRole('button', { name: 'Place Bid' }))[0]);
 
   const dialog = within(screen.getByRole('dialog'));
-  const input = dialog.getByLabelText('Your Bid Amount');
+  const input = dialog.getByLabelText('Your Maximum Bid Amount');
   expect(input).toHaveValue('1.050.000');
 
   await userEvent.clear(input);
@@ -86,6 +86,27 @@ test('polling shows when someone outbids you', async () => {
   topBidders = [{ bidderId: 2, bidderName: 'An', bidAmount: 1050000 }, ...topBidders];
   expect(await screen.findByText(/You've been outbid/, {}, { timeout: 8000 })).toBeInTheDocument();
   expect(productApi.getProductById.mock.calls.length).toBe(views + 1);
+});
+
+test('the price refreshes when a losing bid pushes it up', async () => {
+  topBidders = [{ bidderId: 1, bidderName: 'Me', bidAmount: 2000000 }];
+  open({ auth: bidder });
+  await screen.findByText("You're leading this auction");
+  productApi.getProductById.mockResolvedValue({ product: { ...product, currentPrice: 1550000 } });
+  topBidders = [...topBidders, { bidderId: 2, bidderName: 'An', bidAmount: 1500000 }];
+  expect((await screen.findAllByText(/1\.550\.000/, {}, { timeout: 8000 })).length).toBeGreaterThan(0);
+  expect(screen.getByText("You're leading this auction")).toBeInTheDocument();
+});
+
+test('the seller must give a reason to reject a bid', async () => {
+  const rejectBid = vi.spyOn(productApi, 'rejectBid').mockResolvedValue({});
+  open({ auth: { user: { id: 99, roleName: 'SELLER' }, isAuthenticated: true } });
+  await userEvent.click(await screen.findByRole('button', { name: 'Reject bid from An' }));
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.getByRole('button', { name: 'Reject Bid' })).toBeDisabled();
+  await userEvent.type(dialog.getByLabelText(/Reason/), 'Unpaid orders');
+  await userEvent.click(dialog.getByRole('button', { name: 'Reject Bid' }));
+  expect(rejectBid).toHaveBeenCalledWith(7, 2, 'Unpaid orders');
 });
 
 test('the seller cannot bid on their own product', async () => {

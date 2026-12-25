@@ -4,7 +4,8 @@ import { mapProductDetail, mapTopBidders } from '../utils/product';
 
 const POLL_MS = 5000;
 
-const leaderKey = (bidders) => (bidders[0] ? `${bidders[0].id}:${bidders[0].amount}` : '');
+// With maximum bids the price can move while the leader stays the same, so watch every bidder.
+const biddersKey = (bidders) => bidders.map((bidder) => `${bidder.id}:${bidder.amount}`).join('|');
 
 /**
  * Loads a product and keeps its price, bids and end time fresh while it is live.
@@ -16,7 +17,7 @@ export const useAuction = ({ productId, isReady, isAuthenticated, preview }) => 
   const [status, setStatus] = useState('loading'); // loading | ready | needs-login | error
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
-  const lastLeader = useRef('');
+  const lastBidders = useRef('');
 
   const refreshProduct = useCallback(async () => {
     const response = await productApi.getProductById(productId);
@@ -27,8 +28,8 @@ export const useAuction = ({ productId, isReady, isAuthenticated, preview }) => 
     const response = await productApi.getTopBidders(productId, 5);
     const next = mapTopBidders(response.topBidders);
     setBidders(next);
-    const changed = leaderKey(next) !== lastLeader.current;
-    lastLeader.current = leaderKey(next);
+    const changed = biddersKey(next) !== lastBidders.current;
+    lastBidders.current = biddersKey(next);
     return changed;
   }, [productId]);
 
@@ -44,7 +45,7 @@ export const useAuction = ({ productId, isReady, isAuthenticated, preview }) => 
     const load = async () => {
       setStatus('loading');
       setBidders([]);
-      lastLeader.current = '';
+      lastBidders.current = '';
       try {
         const response = await productApi.getProductById(productId);
         if (cancelled) return;
@@ -76,7 +77,7 @@ export const useAuction = ({ productId, isReady, isAuthenticated, preview }) => 
   }, [productId, isReady, isAuthenticated, preview, attempt, refreshBidders]);
 
   // Poll the bid list only. Loading the product counts as a view on the server,
-  // so it is fetched again only when the leading bid has actually changed.
+  // so it is fetched again only when the bids have actually changed.
   const isLive = status === 'ready' && isAuthenticated && product?.status === 'active';
   useEffect(() => {
     if (!isLive) return undefined;

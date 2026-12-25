@@ -32,9 +32,6 @@ service UserService {
   // 8. Place a bid on a product
   rpc PlaceBid(PlaceBidRequest) returns (PlaceBidResponse);
   
-  // 9. Set up auto-bid for a product
-  rpc SetAutoBid(SetAutoBidRequest) returns (SetAutoBidResponse);
-  
   // 10. Get user's bid history
   rpc GetMyBids(GetMyBidsRequest) returns (GetMyBidsResponse);
   
@@ -92,7 +89,6 @@ message SellerInfo {
   int32 id = 1;
   string full_name = 2;
   string email = 3;
-  double rating_percent = 4;
   int32 positive_reviews = 5;
   int32 negative_reviews = 6;
 }
@@ -288,22 +284,6 @@ message PlaceBidResponse {
   bool is_highest_bidder = 7;
 }
 
-// ==================== 8. Set Auto-Bid ====================
-
-message SetAutoBidRequest {
-  int32 product_id = 1;
-  int32 user_id = 2; // Authenticated user ID (from JWT)
-  double max_amount = 3; // Maximum amount user is willing to bid
-}
-
-message SetAutoBidResponse {
-  bool success = 1;
-  string message = 2;
-  int32 auto_bid_id = 3;
-  double max_amount = 4;
-  double current_bid = 5; // Current bid amount after auto-bid setup
-  int64 created_at = 6;
-}
 
 // ==================== 9. Get User's Bid History ====================
 
@@ -380,7 +360,6 @@ message GetBidderRatingsRequest {
 message GetBidderRatingsResponse {
   int32 positive_reviews = 1;
   int32 negative_reviews = 2;
-  float rating_percent = 3;
   repeated BidderReview reviews = 4;
   int32 total_count = 5;
 }
@@ -389,7 +368,6 @@ message BidderReview {
   int32 id = 1;
   int32 from_user_id = 2;
   string from_user_name = 3;
-  int32 score = 4; // 1-5
   string comment = 5;
   string created_at = 6;
 }

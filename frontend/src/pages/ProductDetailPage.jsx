@@ -13,7 +13,6 @@ import {
   IconButton,
   Link,
   Paper,
-  Rating,
   Skeleton,
   Stack,
   Tab,
@@ -21,7 +20,7 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import { Favorite, FavoriteBorder, Gavel, LockOutlined, NavigateNext, ShoppingCart } from '@mui/icons-material';
+import { Favorite, FavoriteBorder, Gavel, LockOutlined, NavigateNext, ShoppingCart, ThumbDown, ThumbUp } from '@mui/icons-material';
 import { useSnackbar } from 'notistack';
 import Countdown from '../components/Countdown';
 import EmptyState from '../components/EmptyState';
@@ -86,6 +85,7 @@ const ProductView = ({ product, bidders, user, isAuthenticated, refresh, setProd
   const { enqueueSnackbar } = useSnackbar();
   const now = useNow();
   const countdown = useCountdown(product.endTime);
+  const { text: startsIn } = useCountdown(product.startTime);
   const [dialog, setDialog] = useState(null); // 'bid' | 'buy' | null
   const [tab, setTab] = useState('bidders');
   const [watchlisted, setWatchlisted] = useState(product.isInWatchlist);
@@ -110,7 +110,7 @@ const ProductView = ({ product, bidders, user, isAuthenticated, refresh, setProd
   const handleBid = async (amount) => {
     await productApi.placeBid(product.id, amount);
     setDialog(null);
-    enqueueSnackbar(t('Your bid of {price} was placed', { price: formatPrice(amount) }), {
+    enqueueSnackbar(t('Your maximum bid of {price} was placed', { price: formatPrice(amount) }), {
       variant: 'success',
     });
     await refresh();
@@ -242,7 +242,7 @@ const ProductView = ({ product, bidders, user, isAuthenticated, refresh, setProd
               >
                 {notStarted ? (
                   <Typography fontWeight="bold">
-                    {t('Starts at {time}', { time: fVNDateTime(product.startTime) })}
+                    {t('Starts at {time}', { time: fVNDateTime(product.startTime) })} ({startsIn})
                   </Typography>
                 ) : (
                   <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
@@ -297,14 +297,18 @@ const ProductView = ({ product, bidders, user, isAuthenticated, refresh, setProd
                   <Typography variant="body2" color="text.secondary">
                     {t('Seller')}
                   </Typography>
-                  <Typography fontWeight={600}>{product.seller.name || t('Unknown Seller')}</Typography>
-                  <Stack direction="row" spacing={1} alignItems="center">
-                    <Rating value={product.seller.rating} precision={0.1} size="small" readOnly />
-                    {product.seller.ratingCount > 0 && (
-                      <Typography variant="body2" color="text.secondary">
-                        {product.seller.rating.toFixed(1)} ({t('{n} reviews', { n: product.seller.ratingCount })})
-                      </Typography>
-                    )}
+                  <Link component={RouterLink} to={`/user/${product.sellerId}`} color="text.primary" underline="hover" fontWeight={600}>
+                    {product.seller.name || t('Unknown Seller')}
+                  </Link>
+                  <Stack direction="row" spacing={2} sx={{ mt: 0.5 }}>
+                    <Stack direction="row" spacing={0.5} alignItems="center" aria-label={t('{n} positive reviews', { n: product.seller.positiveReviews })}>
+                      <ThumbUp fontSize="small" color="success" />
+                      <Typography variant="body2">{product.seller.positiveReviews}</Typography>
+                    </Stack>
+                    <Stack direction="row" spacing={0.5} alignItems="center" aria-label={t('{n} negative reviews', { n: product.seller.negativeReviews })}>
+                      <ThumbDown fontSize="small" color="error" />
+                      <Typography variant="body2">{product.seller.negativeReviews}</Typography>
+                    </Stack>
                   </Stack>
                 </Box>
               </Stack>
@@ -346,7 +350,7 @@ const ProductView = ({ product, bidders, user, isAuthenticated, refresh, setProd
                   />
                 )}
                 {tab === 'questions' && <Questions productId={product.id} isSeller={isSeller} />}
-                {tab === 'mine' && <MyBids />}
+                {tab === 'mine' && <MyBids productId={product.id} />}
               </CardContent>
             </>
           ) : (

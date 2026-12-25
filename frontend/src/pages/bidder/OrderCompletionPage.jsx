@@ -24,7 +24,8 @@ import {
   FormControlLabel,
   FormControl,
   FormLabel,
-  Rating,
+  ToggleButton,
+  ToggleButtonGroup,
   CircularProgress,
   Dialog,
   DialogTitle,
@@ -41,6 +42,8 @@ import {
   CreditCard,
   Receipt,
   ShoppingBag,
+  ThumbDown,
+  ThumbUp,
 } from '@mui/icons-material';
 import { loadStripe } from '@stripe/stripe-js';
 import { Elements } from '@stripe/react-stripe-js';
@@ -75,7 +78,7 @@ const BidderOrderCompletionPage = () => {
     postalCode: '',
   });
   const [shippingErrors, setShippingErrors] = useState({});
-  const [buyerRating, setBuyerRating] = useState(0);
+  const [buyerRating, setBuyerRating] = useState(null); // true = positive, false = negative
   const [buyerComment, setBuyerComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [openConfirmDialog, setOpenConfirmDialog] = useState(false);
@@ -114,7 +117,7 @@ const BidderOrderCompletionPage = () => {
 
           // Pre-fill rating if available
           if (orderData.buyerRating) {
-            setBuyerRating(orderData.buyerRating);
+            setBuyerRating(orderData.buyerRating > 0);
             setBuyerComment(orderData.buyerComment || '');
           }
 
@@ -279,22 +282,28 @@ const BidderOrderCompletionPage = () => {
   };
 
   const handleRatingSubmit = async () => {
-    if (buyerRating === 0) {
+    if (buyerRating === null) {
       setError('Please provide a rating');
       return;
     }
 
-    if (!orderId) {
-      setError('Order ID is missing');
+    if (!order?.sellerId || !order?.productId) {
+      setError('Order information is missing');
       return;
     }
 
     setSubmitting(true);
     setError(null);
     try {
-      const response = await orderApi.rateSeller(orderId, buyerRating, buyerComment);
-      if (response.success && response.order) {
-        setOrder(response.order);
+      const response = await orderApi.rateSeller(
+        order.sellerId,
+        order.productId,
+        orderId,
+        buyerRating,
+        buyerComment
+      );
+      if (response.success) {
+        setOrder((prev) => ({ ...prev, buyerRating: buyerRating ? 1 : -1, buyerComment }));
         setActiveStep(5);
       } else {
         throw new Error(response.message || 'Failed to submit rating');
@@ -722,12 +731,20 @@ const BidderOrderCompletionPage = () => {
                             <Typography variant="subtitle1" gutterBottom fontWeight="bold">
                               {t('Rate Seller:')} {order.seller?.name || t('Seller')}
                             </Typography>
-                            <Rating
+                            <ToggleButtonGroup
+                              exclusive
                               value={buyerRating}
                               onChange={(e, newValue) => setBuyerRating(newValue)}
-                              size="large"
-                              sx={{ mb: 2 }}
-                            />
+                              aria-label={t('Rate Seller:')}
+                              sx={{ mb: 2, display: 'flex' }}
+                            >
+                              <ToggleButton value={true} color="success">
+                                <ThumbUp sx={{ mr: 1 }} /> {t('Positive')}
+                              </ToggleButton>
+                              <ToggleButton value={false} color="error">
+                                <ThumbDown sx={{ mr: 1 }} /> {t('Negative')}
+                              </ToggleButton>
+                            </ToggleButtonGroup>
                             <TextField
                               fullWidth
                               multiline
@@ -742,7 +759,7 @@ const BidderOrderCompletionPage = () => {
                             variant="contained"
                             size="large"
                             onClick={handleRatingSubmit}
-                            disabled={buyerRating === 0 || submitting}
+                            disabled={buyerRating === null || submitting}
                             fullWidth
                             sx={{ py: 1.5, fontWeight: 'bold' }}
                           >
@@ -757,7 +774,7 @@ const BidderOrderCompletionPage = () => {
                               {t('Rating Submitted')}
                             </Typography>
                           </Box>
-                          <Rating value={order.buyerRating} readOnly sx={{ mb: 1 }} />
+                          {order.buyerRating > 0 ? <ThumbUp color="success" /> : <ThumbDown color="error" />}
                           {order.buyerComment && (
                             <Typography variant="body2">{order.buyerComment}</Typography>
                           )}

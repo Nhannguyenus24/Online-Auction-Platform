@@ -41,7 +41,7 @@ const StatusChip = ({ type = 'product', status, sx, ...other }) => {
   const { t } = useTranslation();
   const key = String(status || '').toLowerCase();
   const fallback = type === 'payment' ? STATUSES.payment.pending : { label: status || 'Unknown', color: 'default' };
-  const info = STATUSES[type][key] || fallback;
+  const info = STATUSES[type][key] || (type === 'product' && STATUSES.order[key]) || fallback;
 
   return (
     <Chip

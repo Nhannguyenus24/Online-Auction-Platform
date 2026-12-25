@@ -25,8 +25,8 @@ export const mapProductDetail = (api) => ({
   sellerId: api.sellerId,
   seller: {
     name: api.sellerName || '',
-    rating: api.sellerRatingPercent ? api.sellerRatingPercent / 20 : 0, // percent → 5 stars
-    ratingCount: api.sellerRatingCount || 0,
+    positiveReviews: api.sellerPositiveReviews ?? api.sellerInfo?.positiveReviews ?? 0,
+    negativeReviews: api.sellerNegativeReviews ?? api.sellerInfo?.negativeReviews ?? 0,
     avatar: api.sellerAvatar || '',
   },
   highestBidder: api.highestBidderMasked || '',

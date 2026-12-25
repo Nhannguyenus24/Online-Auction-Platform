@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
 import {
   Alert,
   Button,
@@ -8,12 +9,14 @@ import {
   DialogContent,
   DialogTitle,
   IconButton,
+  Link,
   Stack,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableRow,
+  TextField,
   Tooltip,
   Typography,
 } from '@mui/material';
@@ -31,12 +34,13 @@ const TopBidders = ({ productId, bidders, userId, isSeller, onChanged }) => {
   const { enqueueSnackbar } = useSnackbar();
   const [rejectedIds, setRejectedIds] = useState([]);
   const [target, setTarget] = useState(null);
+  const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const handleReject = async () => {
     setSubmitting(true);
     try {
-      await productApi.rejectBid(productId, target.id);
+      await productApi.rejectBid(productId, target.id, reason.trim());
       setRejectedIds((prev) => [...prev, target.id]);
       setTarget(null);
       enqueueSnackbar(t('Bid rejected'), { variant: 'success' });
@@ -83,7 +87,13 @@ const TopBidders = ({ productId, bidders, userId, isSeller, onChanged }) => {
                   </TableCell>
                   <TableCell data-label={t('Bidder')}>
                     <span>
-                      {bid.name}{' '}
+                      {isSeller ? (
+                        <Link component={RouterLink} to={`/user/${bid.id}`} underline="hover">
+                          {bid.name}
+                        </Link>
+                      ) : (
+                        bid.name
+                      )}{' '}
                       {String(bid.id) === String(userId) && (
                         <Chip label={t('You')} color="primary" size="small" />
                       )}
@@ -101,7 +111,10 @@ const TopBidders = ({ productId, bidders, userId, isSeller, onChanged }) => {
                           <IconButton
                             size="small"
                             color="error"
-                            onClick={() => setTarget(bid)}
+                            onClick={() => {
+                              setReason('');
+                              setTarget(bid);
+                            }}
                             aria-label={t('Reject bid from {name}', { name: bid.name })}
                           >
                             <Block />
@@ -134,12 +147,24 @@ const TopBidders = ({ productId, bidders, userId, isSeller, onChanged }) => {
               {target.name} · <strong>{formatPrice(target.amount)}</strong>
             </Typography>
           )}
+          <TextField
+            fullWidth
+            required
+            multiline
+            rows={3}
+            label={t('Reason')}
+            helperText={t('Please explain why you are rejecting this bid')}
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+            slotProps={{ htmlInput: { maxLength: 500 } }}
+            sx={{ mt: 2 }}
+          />
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setTarget(null)} disabled={submitting}>
             {t('Cancel')}
           </Button>
-          <Button variant="contained" color="error" onClick={handleReject} disabled={submitting}>
+          <Button variant="contained" color="error" onClick={handleReject} disabled={submitting || !reason.trim()}>
             {submitting ? t('Rejecting...') : t('Reject Bid')}
           </Button>
         </DialogActions>

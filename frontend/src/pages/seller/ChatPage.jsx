@@ -5,7 +5,6 @@ import {
   Container,
   Typography,
   Card,
-  Avatar,
   TextField,
   IconButton,
   Stack,
@@ -14,9 +13,7 @@ import {
   List,
   ListItem,
   ListItemButton,
-  ListItemAvatar,
   ListItemText,
-  Badge,
   Skeleton,
   Alert,
 } from '@mui/material';
@@ -54,7 +51,6 @@ const SellerChatPage = () => {
       orderId: conv.orderId,
       winner: {
         name: conv.bidderName || `Bidder ${conv.orderId}`,
-        avatar: conv.bidderAvatar || '/anonymous-user.jpg',
       },
       status: conv.status || 'pending_payment',
       amount: conv.amount ? Number(conv.amount) : 0,
@@ -339,41 +335,6 @@ const SellerChatPage = () => {
     if (days < 7) return `${days}d ago`;
     return date.toLocaleDateString('vi-VN', { day: 'numeric', month: 'short' });
   };
-
-  const getStatusColor = (status) => {
-    switch (status) {
-      case 'pending_payment':
-        return 'warning';
-      case 'paid':
-        return 'info';
-      case 'shipping':
-        return 'primary';
-      case 'completed':
-        return 'success';
-      case 'cancelled':
-        return 'error';
-      default:
-        return 'default';
-    }
-  };
-
-  const getStatusLabel = (status) => {
-    switch (status) {
-      case 'pending_payment':
-        return 'Pending Payment';
-      case 'paid':
-        return 'Paid';
-      case 'shipping':
-        return 'Shipping';
-      case 'completed':
-        return 'Completed';
-      case 'cancelled':
-        return 'Cancelled';
-      default:
-        return status;
-    }
-  };
-
   // Show conversation list when no orderId
   if (!orderId) {
     return (
@@ -427,15 +388,6 @@ const SellerChatPage = () => {
                       },
                     }}
                   >
-                    <ListItemAvatar>
-                      <Badge
-                        variant="dot"
-                        color="error"
-                        invisible={conversation.unreadCount === 0}
-                      >
-                        <Avatar src={conversation.winner.avatar} alt={conversation.winner.name} />
-                      </Badge>
-                    </ListItemAvatar>
                     <ListItemText
                       primary={
                         <Typography variant="subtitle2" fontWeight={conversation.unreadCount > 0 ? 600 : 400}>
@@ -462,12 +414,6 @@ const SellerChatPage = () => {
                             <Typography component="span" variant="caption" color="text.secondary">
                               {getTimeDisplay(conversation.lastMessage.time)}
                             </Typography>
-                            <Chip
-                              label={getStatusLabel(conversation.status)}
-                              size="small"
-                              color={getStatusColor(conversation.status)}
-                              sx={{ height: 18, fontSize: '0.65rem' }}
-                            />
                           </Box>
                         </Box>
                       }
@@ -519,7 +465,6 @@ const SellerChatPage = () => {
             <IconButton onClick={() => navigate('/seller/chat')} aria-label={t('Back to conversations')}>
               <ArrowBack />
             </IconButton>
-            <Avatar src={selectedConversation.winner.avatar} alt={selectedConversation.winner.name} />
             <Box sx={{ flex: 1 }}>
               <Typography variant="subtitle1" fontWeight={600}>
                 {selectedConversation.winner.name}
@@ -528,13 +473,6 @@ const SellerChatPage = () => {
                 {t('Order:')} {selectedConversation.orderId} • {formatPrice(selectedConversation.amount)}
               </Typography>
             </Box>
-            <Stack direction="row" spacing={1} alignItems="center">
-              <Chip
-                label={getStatusLabel(selectedConversation.status)}
-                size="small"
-                color={getStatusColor(selectedConversation.status)}
-              />
-            </Stack>
           </Box>
 
           {/* Messages */}
@@ -576,7 +514,6 @@ const SellerChatPage = () => {
               <Stack spacing={2}>
                 {messages.map((msg, index) => {
                   const isSeller = msg.sender === 'seller';
-                  const showAvatar = index === 0 || messages[index - 1].sender !== msg.sender;
                   const showTime =
                     index === messages.length - 1 ||
                     new Date(msg.time) - new Date(messages[index + 1].time) > 5 * 60 * 1000;
@@ -591,13 +528,6 @@ const SellerChatPage = () => {
                         alignItems: 'flex-end',
                       }}
                     >
-                      {!isSeller && showAvatar && (
-                        <Avatar
-                          src={selectedConversation.winner.avatar}
-                          alt={selectedConversation.winner.name}
-                          sx={{ width: 32, height: 32 }}
-                        />
-                      )}
                       <Box
                         sx={{
                           maxWidth: { xs: '85%', sm: '75%', md: '70%' },
@@ -613,8 +543,6 @@ const SellerChatPage = () => {
                             bgcolor: isSeller ? 'primary.main' : 'white',
                             color: isSeller ? 'white' : 'text.primary',
                             borderRadius: 2,
-                            borderTopLeftRadius: showAvatar && !isSeller ? 0.5 : 2,
-                            borderTopRightRadius: showAvatar && isSeller ? 0.5 : 2,
                             boxShadow: '0 1px 2px rgba(0,0,0,0.1)',
                           }}
                         >
@@ -639,9 +567,6 @@ const SellerChatPage = () => {
                           </Box>
                         )}
                       </Box>
-                      {isSeller && showAvatar && (
-                        <Avatar sx={{ width: 32, height: 32, bgcolor: 'primary.main' }}>S</Avatar>
-                      )}
                     </Box>
                   );
                 })}

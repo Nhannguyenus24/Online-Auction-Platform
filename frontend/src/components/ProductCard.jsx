@@ -20,7 +20,9 @@ const ProductCard = ({
   const views = product.views ?? product.viewsCount;
   const bidCount = product.bidCount ?? product.bidsCount;
   const endTime = product.endTime || product.endsAt;
-  const isWon = isWonItem && product.isHighestBidder;
+  const isHighestBidder = Boolean(product.isHighestBidder || product.isWinning);
+  const isWon = isWonItem && isHighestBidder;
+  const isLeading = !isWonItem && isHighestBidder;
 
   return (
     <Card
@@ -30,6 +32,7 @@ const ProductCard = ({
         display: 'flex',
         flexDirection: 'column',
         position: 'relative',
+        borderColor: isLeading ? 'success.main' : undefined,
         transition: 'box-shadow 0.2s, border-color 0.2s',
         '&:hover, &:focus-within': { boxShadow: 4, borderColor: 'primary.main' },
       }}
@@ -89,6 +92,12 @@ const ProductCard = ({
             {formatPrice(isWonItem ? product.winningPrice : product.currentPrice || product.winningPrice || 0)}
           </Typography>
 
+          {bidCount > 0 && product.highestBidderMasked && (
+            <Typography variant="caption" color="text.secondary">
+              {t('Highest Bidder')}: <strong>{product.highestBidderMasked}</strong>
+            </Typography>
+          )}
+
           {!isWonItem && product.myBid && (
             <Box sx={{ mt: 0.5, display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
               <Typography variant="caption" color="text.secondary">
@@ -96,8 +105,8 @@ const ProductCard = ({
               </Typography>
               <Chip
                 size="small"
-                color={product.isHighestBidder ? 'success' : 'warning'}
-                label={product.isHighestBidder ? t('Leading') : t('Outbid')}
+                color={isHighestBidder ? 'success' : 'warning'}
+                label={isHighestBidder ? t('Leading') : t('Outbid')}
               />
             </Box>
           )}

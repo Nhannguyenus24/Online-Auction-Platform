@@ -19,7 +19,6 @@ import {
   TableCell,
   TableHead,
   TableRow,
-  LinearProgress,
   Badge,
   CircularProgress,
   Skeleton,

@@ -39,7 +39,6 @@ import Countdown from '../../components/Countdown';
 import Page from '../../components/Page';
 import ResponsiveTable from '../../components/ResponsiveTable';
 import ProductImage from '../../components/ProductImage';
-import StatusChip from '../../components/StatusChip';
 import { formatPrice } from '../../utils/formatNumber';
 import { fVNDate, normalizeTimestamp } from '../../utils/formatTime';
 import { bidderApi } from '../../services/bidderApi';
@@ -68,8 +67,8 @@ const BidderAuctionHistoryPage = () => {
       try {
         // Fetch all data (fetch large limit to get all data for client-side filtering)
         const [biddingRes, wonRes] = await Promise.all([
-          bidderApi.getBiddingHistory(1, 1000, 'all'), // Get all data
-          bidderApi.getWonItems(1, 1000),
+          bidderApi.getBiddingHistory(1, 100, 'all'), // Get all data
+          bidderApi.getWonItems(1, 100),
         ]);
         
         // Map API response to component format
@@ -79,12 +78,9 @@ const BidderAuctionHistoryPage = () => {
           title: bid.productTitle,
           image: bid.productPrimaryImage,
           myBid: bid.bidAmount,
-          currentPrice: bid.currentPrice,
           isHighestBidder: bid.isWinning,
           endTime: normalizeTimestamp(bid.productEndsAt), // Normalize timestamp from backend
           bidDate: normalizeTimestamp(bid.bidCreatedAt), // Normalize timestamp from backend
-          bidCount: 0, // Not available in API response
-          condition: null, // Not available in API response
           productStatus: bid.productStatus,
         }));
         
@@ -105,10 +101,10 @@ const BidderAuctionHistoryPage = () => {
     fetchData();
   }, []);
 
-  // The clock wins over a stale "active" status from the server
   const getStatus = (bid) => {
-    const status = bid.productStatus?.toLowerCase() || 'active';
-    return status === 'active' && normalizeTimestamp(bid.endTime) <= new Date() ? 'ended' : status;
+    const ended = bid.productStatus === 'ended' || bid.endTime <= new Date();
+    if (bid.isHighestBidder) return { label: ended ? 'Won' : 'Leading', color: 'success' };
+    return ended ? { label: 'Lost', color: 'default' } : { label: 'Outbid', color: 'warning' };
   };
 
   // Check if a bid is won (user won the auction for this product)
@@ -362,9 +358,6 @@ const BidderAuctionHistoryPage = () => {
                         {t('Your Bid')}
                       </TableCell>
                       <TableCell align="center" sx={{ fontWeight: 'bold', py: 2 }}>
-                        {t('Current Price')}
-                      </TableCell>
-                      <TableCell align="center" sx={{ fontWeight: 'bold', py: 2 }}>
                         {t('Status')}
                       </TableCell>
                       <TableCell align="center" sx={{ fontWeight: 'bold', py: 2 }}>
@@ -412,16 +405,6 @@ const BidderAuctionHistoryPage = () => {
                                 <Typography variant="body2" fontWeight={600} sx={{ mb: 0.5 }}>
                                   {bid.title}
                                 </Typography>
-                                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                                  {bid.condition && (
-                                    <Chip
-                                      label={bid.condition}
-                                      size="small"
-                                      color={bid.condition === 'New' ? 'success' : 'default'}
-                                      sx={{ height: 20, fontSize: '0.7rem' }}
-                                    />
-                                  )}
-                                </Box>
                               </Box>
                             </Box>
                           </TableCell>
@@ -430,25 +413,8 @@ const BidderAuctionHistoryPage = () => {
                               {formatPrice(bid.myBid)}
                             </Typography>
                           </TableCell>
-                          <TableCell data-label={t('Current Price')} align="center">
-                            <Typography
-                              variant="body2"
-                              fontWeight={600}
-                              color={bid.isHighestBidder && !isEnded ? 'success.main' : 'text.primary'}
-                            >
-                              {formatPrice(bid.currentPrice)}
-                            </Typography>
-                            {bid.isHighestBidder && !isEnded && (
-                              <Chip
-                                label={t('Leading')}
-                                size="small"
-                                color="success"
-                                sx={{ mt: 0.5, height: 18, fontSize: '0.65rem' }}
-                              />
-                            )}
-                          </TableCell>
                           <TableCell data-label={t('Status')} align="center">
-                            <StatusChip status={status} />
+                            <Chip label={t(status.label)} color={status.color} size="small" />
                           </TableCell>
                           <TableCell data-label={t('Bid Date')} align="center">
                             <Typography variant="caption" color="text.secondary">

@@ -12,14 +12,22 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.auction.constants.ServiceConstants;
 import com.auction.entities.database.Product;
+import com.auction.entities.database.User;
 import com.auction.entities.msg.EventType;
 import com.auction.entities.msg.RabbitMessage;
-import com.auction.rabbitmq.services.ReactiveRabbitProducer;
-import com.auction.utils.TimeUtils;
-import com.auctionplatform.seller.grpc.*;
-
 import com.auction.entities.record.ImageRowRecord;
+import com.auction.rabbitmq.services.ReactiveRabbitProducer;
+import com.auction.redis.service.ReactiveRedisService;
+import com.auction.utils.ServiceExceptionUtils;
+import com.auction.utils.TimeUtils;
+import com.auctionplatform.seller.grpc.ListingDetail;
+import com.auctionplatform.seller.grpc.OrderDetail;
+import com.auctionplatform.seller.grpc.ProductDetailsResponse;
+import com.auctionplatform.seller.grpc.ProductSummary;
+import com.auctionplatform.seller.grpc.Review;
+
 import products.repository.OrderRepository;
 import products.repository.ProductRepository;
 import products.repository.ReviewRepository;
@@ -36,18 +44,19 @@ public class SellerService {
     private final ReviewRepository reviewRepository;
     private final AuctionService auctionService;
     private final ReactiveRabbitProducer rabbitProducer;
-    
-    private static final String NOTIFICATION_QUEUE = "dev";
+    private final ReactiveRedisService redisService;
 
     public SellerService(SellerRepository sellerRepository, ProductRepository productRepository, 
                         OrderRepository orderRepository, ReviewRepository reviewRepository,
-                        AuctionService auctionService, ReactiveRabbitProducer rabbitProducer) {
+                        AuctionService auctionService, ReactiveRabbitProducer rabbitProducer,
+                        ReactiveRedisService redisService) {
         this.sellerRepository = sellerRepository;
         this.productRepository = productRepository;
         this.orderRepository = orderRepository;
         this.reviewRepository = reviewRepository;
         this.auctionService = auctionService;
         this.rabbitProducer = rabbitProducer;
+        this.redisService = redisService;
     }
 
     // ============================================================================
@@ -62,14 +71,7 @@ public class SellerService {
         
         return Mono.zip(
             // Get total count
-            reviewRepository.countByToUserId(sellerId),
-            // Get positive reviews count
-            reviewRepository.countPositiveReviews(sellerId),
-            // Get negative reviews count
-            reviewRepository.countNegativeReviews(sellerId),
-            // Get average score
-            reviewRepository.getAverageScore(sellerId).defaultIfEmpty(0.0),
-            // Get paginated reviews
+            productRepository.findUserById(sellerId),
             reviewRepository.findByToUserIdOrderByCreatedAtDesc(sellerId)
                 .skip(offset)
                 .take(pageSize)
@@ -82,28 +84,19 @@ public class SellerService {
                         .setId(review.getId())
                         .setFromUserId(review.getFromUserId())
                         .setFromUserName(userName)
-                        .setScore(review.getScore())
                         .setComment(review.getComment() != null ? review.getComment() : "")
                         .setCreatedAt(TimeUtils.toEpochSecond(review.getCreatedAt()) * 1000 + "")
                         .build());
                 })
                 .collectList()
         ).map(tuple -> {
-            int totalCount = tuple.getT1();
-            int positiveReviews = tuple.getT2();
-            int negativeReviews = tuple.getT3();
-            double avgScore = tuple.getT4();
-            List<Review> reviews = tuple.getT5();
-            
-            // Calculate rating percent (average score / 5 * 100)
-            float ratingPercent = (float) (avgScore / 5.0 * 100.0);
-            
+            User seller = tuple.getT1();
+            List<Review> reviews = tuple.getT2();
             return new RatingsResult(
-                positiveReviews,
-                negativeReviews,
-                ratingPercent,
+                seller.getPositiveReviews(),
+                seller.getNegativeReviews(),
                 reviews,
-                totalCount
+                seller.getPositiveReviews() + seller.getNegativeReviews()
             );
         });
     }
@@ -180,7 +173,7 @@ public class SellerService {
         product.setEndsAt(request.endsAt());
         product.setIsAutoExtend(request.isAutoExtend());
         product.setAutoExtendSeconds(request.autoExtendSeconds());
-        product.setStatus("active");
+        product.setStatus(ServiceConstants.PRODUCT_STATUS_ACTIVE);
         
         return sellerRepository.save(product)
             .flatMap(saved -> {
@@ -216,10 +209,10 @@ public class SellerService {
      */
     private void handleAuctionEnd(int productId) {
         log.info("Handling auction end for product {} (no bids)", productId);
-        
+
         // Update product status to ended
         // Send notification to seller that auction ended with no bids
-        productRepository.updateStatus(productId, "ended")
+        productRepository.updateStatus(productId, ServiceConstants.PRODUCT_STATUS_ENDED)
             .then(productRepository.findById(productId))
             .flatMap(this::sendAuctionEndedSellerNotification)
             .doOnSuccess(v -> log.info("Auction ended notification sent to seller for product {} (no bids)", productId))
@@ -250,7 +243,7 @@ public class SellerService {
         log.info("Sending auction ended notification to seller: sellerId={}, productId={}, no bids", 
             product.getSellerId(), product.getId());
         
-        return rabbitProducer.sendToQueue(NOTIFICATION_QUEUE, message)
+        return rabbitProducer.sendToQueue(ServiceConstants.NOTIFICATION_QUEUE, message)
             .doOnSuccess(v -> log.info("Auction ended notification sent to seller successfully: sellerId={}, productId={}", 
                 product.getSellerId(), product.getId()))
             .doOnError(e -> log.error("Failed to send auction ended notification to seller: sellerId={}, productId={}, error={}", 
@@ -309,8 +302,42 @@ public class SellerService {
                 String newDesc = currentDesc + "\n\n" + additionalDescription;
                 
                 return sellerRepository.updateProductDescription(productId, sellerId, newDesc)
+                    .then(sellerRepository.findDistinctBiddersByProductId(productId)
+                        .flatMap(bidderId -> sendDescriptionChangeNotification(product, bidderId, additionalDescription))
+                        .collectList()
+                    )
                     .thenReturn(newDesc);
             });
+    }
+    
+    /**
+     * Send notification to bidder when product description changes
+     */
+    private Mono<Void> sendDescriptionChangeNotification(Product product, int bidderId, String additionalDescription) {
+        log.info("Sending description change notification to bidder: userId={}, productId={}", 
+            bidderId, product.getId());
+        
+        Map<String, String> payload = new HashMap<>();
+        payload.put("recipientType", "bidder");
+        payload.put("userId", String.valueOf(bidderId));
+        payload.put("productId", String.valueOf(product.getId()));
+        payload.put("productName", product.getTitle());
+        payload.put("newDescription", additionalDescription);
+        payload.put("changeTime", TimeUtils.now().toString());
+        payload.put("auctionEndTime", product.getEndsAt().toString());
+        
+        RabbitMessage message = RabbitMessage.builder()
+            .eventType(EventType.TASK_SEND_MAIL_CHANGE_DESCRIPTION)
+            .userId(String.valueOf(bidderId))
+            .payload(payload)
+            .build();
+        
+        return rabbitProducer.sendToQueue(ServiceConstants.NOTIFICATION_QUEUE, message)
+            .doOnSuccess(v -> log.info("Description change notification sent to bidder: userId={}, productId={}", 
+                bidderId, product.getId()))
+            .doOnError(e -> log.error("Failed to send description change notification: userId={}, productId={}, error={}", 
+                bidderId, product.getId(), e.getMessage(), e))
+            .onErrorResume(e -> Mono.empty()); // Fire and forget
     }
 
     // ============================================================================
@@ -411,35 +438,28 @@ public class SellerService {
     @Transactional
     public Mono<OrderDetail> updateOrderStatus(int sellerId, int orderId, String status) {
         log.info("Updating order status - sellerId: {}, orderId: {}, status: {}", sellerId, orderId, status);
-        
+
         // Validate status - normalize to lowercase for comparison
         String normalizedStatus = status.trim().toLowerCase();
-        List<String> validStatuses = List.of("pending", "processing", "shipped", "delivered", "cancelled");
-        if (!validStatuses.contains(normalizedStatus)) {
-            log.warn("Invalid status provided: {}. Valid statuses: {}", status, validStatuses);
-            return Mono.error(new IllegalArgumentException("Invalid status: " + status + ". Valid statuses: " + validStatuses));
+        if (!ServiceConstants.VALID_ORDER_STATUSES.contains(normalizedStatus)) {
+            log.warn("Invalid status provided: {}. Valid statuses: {}", status, ServiceConstants.VALID_ORDER_STATUSES);
+            return ServiceExceptionUtils.invalidStatus(status, ServiceConstants.VALID_ORDER_STATUSES);
         }
-        
+
         // Use normalized status for database update
         String statusToUpdate = normalizedStatus;
-        
+
         return orderRepository.findById(orderId)
-            .switchIfEmpty(Mono.defer(() -> {
-                log.warn("Order not found with id: {}", orderId);
-                return Mono.error(new IllegalArgumentException("Order not found with id: " + orderId));
-            }))
+            .switchIfEmpty(ServiceExceptionUtils.orderNotFound(orderId))
             .flatMap(order -> {
                 // Verify seller owns the product
                 return productRepository.findById(order.getProductId())
-                    .switchIfEmpty(Mono.defer(() -> {
-                        log.warn("Product not found with id: {}", order.getProductId());
-                        return Mono.error(new IllegalArgumentException("Product not found"));
-                    }))
+                    .switchIfEmpty(ServiceExceptionUtils.productNotFound(order.getProductId()))
                     .flatMap(product -> {
                         if (!product.getSellerId().equals(sellerId)) {
-                            log.warn("Seller {} is not authorized to update order {} (product seller: {})", 
+                            log.warn("Seller {} is not authorized to update order {} (product seller: {})",
                                 sellerId, orderId, product.getSellerId());
-                            return Mono.error(new IllegalArgumentException("Unauthorized: You don't own this product"));
+                            return ServiceExceptionUtils.unauthorizedAccess();
                         }
                         
                         return orderRepository.updateOrderStatus(orderId, statusToUpdate)
@@ -510,7 +530,7 @@ public class SellerService {
     @Transactional
     public Mono<String> rejectBidder(int productId, int sellerId, int bidderId, String reason) {
         log.info("Seller {} rejecting bidder {} from product {} with reason: {}", sellerId, bidderId, productId, reason);
-        
+
         // First verify the product belongs to the seller
         return sellerRepository.findByIdAndSellerId(productId, sellerId)
             .switchIfEmpty(Mono.error(new IllegalArgumentException("Product not found or you don't have permission")))
@@ -519,7 +539,7 @@ public class SellerService {
                 return sellerRepository.countProductBan(productId, bidderId)
                     .flatMap(count -> {
                         if (count > 0) {
-                            return Mono.error(new IllegalStateException("Bidder is already banned from this product"));
+                            return ServiceExceptionUtils.bidderAlreadyBanned();
                         }
                         // Insert ban record
                         return sellerRepository.insertProductBan(productId, bidderId, reason)
@@ -527,16 +547,70 @@ public class SellerService {
                     });
             })
             .flatMap(product -> {
-                // Send notification via RabbitMQ
-                return sendBannedUserNotification(bidderId, product, reason)
-                    .thenReturn("Bidder rejected successfully")
-                    .onErrorResume(e -> {
-                        log.warn("Failed to send ban notification, but ban was successful: {}", e.getMessage());
-                        return Mono.just("Bidder rejected successfully (notification failed)");
-                    });
+                // Remove bidder from Redis and recalculate price
+                String redisKey = String.format(ServiceConstants.REDIS_KEY_AUCTION_BIDS_PATTERN, productId);
+                return redisService.zRemove(redisKey, String.valueOf(bidderId))
+                    .then(recalculateCurrentPrice(productId, product))
+                        .then(sendBannedUserNotification(bidderId, product, reason))
+                        .thenReturn("Bidder rejected successfully")
+                        .onErrorResume(e -> {
+                            log.warn("Failed to send ban notification, but ban was successful:");
+                            return Mono.just("Bidder rejected successfully (notification failed)");
+                        });
             })
             .doOnSuccess(result -> log.info("Bidder {} successfully banned from product {} by seller {}", bidderId, productId, sellerId))
             .doOnError(e -> log.error("Error rejecting bidder {} from product {}: {}", bidderId, productId, e.getMessage(), e));
+    }
+    
+    /**
+     * Recalculate current price after removing a bidder (same logic as placeBid)
+     */
+    private Mono<Void> recalculateCurrentPrice(int productId, Product product) {
+        String redisKey = String.format(ServiceConstants.REDIS_KEY_AUCTION_BIDS_PATTERN, productId);
+        return redisService.zRevRange(redisKey, 0, 1)
+            .collectList()
+            .flatMap(topBidderIds -> {
+                if (topBidderIds.isEmpty()) {
+                    // No bidders left - reset to starting price
+                    double newCurrentPrice = product.getStartingPrice().doubleValue();
+                    log.info("No bidders left for product {}, resetting to starting price: {}", productId, newCurrentPrice);
+                    return productRepository.updateProductPrice(productId, newCurrentPrice);
+                } else if (topBidderIds.size() == 1) {
+                    // Only one bidder left - price = current + step
+                    double newCurrentPrice = product.getCurrentPrice().doubleValue() + product.getStepPrice().doubleValue();
+                    log.info("Single bidder left for product {}, new price = current + step: {}", productId, newCurrentPrice);
+                    return productRepository.updateProductPrice(productId, newCurrentPrice);
+                } else {
+                    // Two or more bidders - get their scores
+                    String firstBidderId = topBidderIds.get(0).toString();
+                    String secondBidderId = topBidderIds.get(1).toString();
+                    
+                    return Mono.zip(
+                        redisService.zScore(redisKey, firstBidderId).defaultIfEmpty(0.0),
+                        redisService.zScore(redisKey, secondBidderId).defaultIfEmpty(0.0)
+                    ).flatMap(scores -> {
+                        double firstBidderMaxAmount = scores.getT1();
+                        double secondBidderMaxAmount = scores.getT2();
+                        double newCurrentPrice;
+                        
+                        if (firstBidderMaxAmount == secondBidderMaxAmount) {
+                            // Equal max amounts - current price is the max amount
+                            newCurrentPrice = firstBidderMaxAmount;
+                            log.info("Equal max amounts for product {}, price = {}", productId, newCurrentPrice);
+                        } else {
+                            // First bidder has higher max - price is min(second + step, first max)
+                            double secondPlusStep = secondBidderMaxAmount + product.getStepPrice().doubleValue();
+                            newCurrentPrice = Math.min(secondPlusStep, firstBidderMaxAmount);
+                            log.info("Recalculated price for product {}: second={}, step={}, first={}, result={}", 
+                                productId, secondBidderMaxAmount, product.getStepPrice(), firstBidderMaxAmount, newCurrentPrice);
+                        }
+                        
+                        // Update current price in database
+                        return productRepository.updateProductPrice(productId, newCurrentPrice);
+                    });
+                }
+            })
+            .then();
     }
     
     /**
@@ -559,9 +633,9 @@ public class SellerService {
             .build();
         
         log.info("Sending ban notification to RabbitMQ: userId={}, productId={}, queue={}", 
-            bidderId, product.getId(), NOTIFICATION_QUEUE);
+            bidderId, product.getId(), ServiceConstants.NOTIFICATION_QUEUE);
         
-        return rabbitProducer.sendToQueue(NOTIFICATION_QUEUE, message)
+        return rabbitProducer.sendToQueue(ServiceConstants.NOTIFICATION_QUEUE, message)
             .doOnSuccess(v -> log.info("Ban notification sent successfully: userId={}, productId={}", bidderId, product.getId()))
             .doOnError(e -> log.error("Failed to send ban notification: userId={}, productId={}, error={}", 
                 bidderId, product.getId(), e.getMessage(), e))
@@ -600,7 +674,6 @@ public class SellerService {
     public record RatingsResult(
         int positiveReviews,
         int negativeReviews,
-        float ratingPercent,
         List<Review> reviews,
         int totalCount
     ) {}

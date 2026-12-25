@@ -12,6 +12,7 @@ import {
   TextField,
   Typography,
   LinearProgress,
+  CircularProgress,
   Checkbox,
   FormControlLabel,
   Divider,
@@ -21,7 +22,6 @@ import {
   DialogActions,
   Skeleton,
   Box,
-  CircularProgress,
 } from "@mui/material";
 import { VerifiedUser, Google } from "@mui/icons-material";
 import { GoogleOAuthProvider, GoogleLogin } from "@react-oauth/google";

@@ -1,5 +1,6 @@
 import { AddCircle, Chat, Home, Inventory, ListAlt, Person } from '@mui/icons-material';
 import DashboardLayout from './DashboardLayout';
+import Header from './Header';
 
 const MENU_ITEMS = [
   { title: 'Dashboard', path: '/seller/home', icon: <Home /> },
@@ -10,6 +11,6 @@ const MENU_ITEMS = [
   { title: 'Profile', path: '/seller/profile', icon: <Person /> },
 ];
 
-const SellerLayout = () => <DashboardLayout title="Seller" items={MENU_ITEMS} />;
+const SellerLayout = () => <DashboardLayout title="Seller" items={MENU_ITEMS} header={<Header />} />;
 
 export default SellerLayout;
