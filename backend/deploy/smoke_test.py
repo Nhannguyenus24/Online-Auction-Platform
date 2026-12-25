@@ -2,6 +2,8 @@
 
 Started by smoke-test.sh, which sets the ports. Standard library only.
 """
+import base64
+import hmac
 import json
 import os
 import re
@@ -81,9 +83,9 @@ class Client:
         self.cookie = cookie.group(1) if cookie else self.cookie
         return status, answer
 
-    def login(self, email):
-        status, answer = self.call("POST", "/api/auth/login", {"email": email, "password": PASSWORD})
-        check(f"{email} logs in", status == 200, answer)
+    def login(self, email, code=None):
+        status, answer = self.call("POST", "/api/auth/login", {"email": email, "password": PASSWORD, "mfaCode": code})
+        check(f"{email} logs in", status == 200 and "accessToken" in answer["data"], answer)
         self.token = answer["data"]["accessToken"]
         return self
 
@@ -92,6 +94,14 @@ def refresh(cookie):
     client = Client()
     client.cookie = cookie
     return client.call("POST", "/api/auth/refresh", {})[0], client.cookie
+
+
+def app_code(secret, later=0):
+    """What an authenticator app shows, `later` steps of 30 seconds from now."""
+    step = int(time.time()) // 30 + later
+    digest = hmac.digest(base64.b32decode(secret), step.to_bytes(8, "big"), "sha1")
+    start = digest[-1] & 15
+    return f"{(int.from_bytes(digest[start:start + 4], 'big') & 0x7FFFFFFF) % 1_000_000:06}"
 
 
 def mails(address):
@@ -130,7 +140,36 @@ product, seller = value(
     " WHERE p.status = 'active' ORDER BY p.id LIMIT 1").split("\t")
 ann, bob = (Client().login(address) for address in value(
     "SELECT email FROM users WHERE role = 'bidder' ORDER BY id LIMIT 2").split("\n"))
-admin = Client().login(value("SELECT email FROM users WHERE role = 'admin' LIMIT 1"))
+
+# --- Two-step login, which admins must use ------------------------------------
+boss = value("SELECT email FROM users WHERE role = 'admin' LIMIT 1")
+admin = Client().login(boss)
+status, answer = admin.call("GET", "/api/admin/users")
+check("an admin needs two-step login", status == 403 and answer["data"]["mfaMissing"], answer)
+check("a wrong password gives no secret", admin.call("POST", "/api/auth/mfa/setup", {"password": "x"})[0] == 400)
+status, answer = admin.call("POST", "/api/auth/mfa/setup", {"password": PASSWORD})
+check("set up two-step login", status == 200, answer)
+secret = answer["data"]["secret"]
+status, answer = admin.call("POST", "/api/auth/mfa/enable", {"code": app_code(secret, -1)})
+check("turn it on", status == 200 and len(answer["data"]["recoveryCodes"]) == 10, answer)
+recovery = answer["data"]["recoveryCodes"][0]
+check("that ends the session", refresh(admin.cookie)[0] == 401)
+stored = value("SELECT secret FROM user_mfa")
+check("the secret is stored encrypted", secret not in stored and base64.b32decode(secret) not in base64.b64decode(stored))
+password = {"email": boss, "password": PASSWORD}
+status, answer = Client().call("POST", "/api/auth/login", password)
+check("a password alone gives no token", status == 200 and answer["data"].get("mfaRequired") and "accessToken" not in answer["data"], answer)
+code = app_code(secret)
+admin = Client().login(boss, code)
+status, answer = Client().call("POST", "/api/auth/login", {**password, "mfaCode": code})
+check("a code works once", status == 401, answer)
+Client().login(boss, recovery)
+status, answer = Client().call("POST", "/api/auth/login", {**password, "mfaCode": recovery})
+check("a recovery code works once", status == 401, answer)
+status, admin.cookie = refresh(admin.cookie)
+check("the session goes on", status == 200)
+
+# --- Bidding ------------------------------------------------------------------
 bids = f"/api/bidder/products/{product}/bids"
 
 
@@ -180,7 +219,7 @@ check("chat accepts a login of the gateway", status == 200, answer)
 check("chat refuses strangers", Client().call("GET", "/api/chat/conversations?userRole=BIDDER", base=CHAT)[0] == 401)
 status, _ = Client().call("POST", "/api/webhooks/stripe", {}, Stripe_Signature="t=1,v1=00")
 check("a forged Stripe event is refused", status == 400, status)
-for forbidden in ("UPDATE bids SET bid_amount = 1", "DELETE FROM bids", "SELECT password_hash FROM users"):
+for forbidden in ("UPDATE bids SET bid_amount = 1", "DELETE FROM bids", "SELECT password_hash FROM users", "SELECT * FROM user_mfa"):
     result = sql(forbidden, "auction_products", ENV["DB_PRODUCTS_PASSWORD"])
     check(f"the products account cannot: {forbidden}", "denied" in result.stderr, result.stdout)
 

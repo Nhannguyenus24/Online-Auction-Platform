@@ -151,6 +151,7 @@ public class AuthController {
             LoginRequest grpcRequest = LoginRequest.newBuilder()
                     .setEmail(request.getEmail())
                     .setPassword(request.getPassword())
+                    .setMfaCode(request.getMfaCode() != null ? request.getMfaCode() : "")
                     .build();
 
             return userGrpcClient.login(grpcRequest)
@@ -160,21 +161,7 @@ public class AuthController {
                             return ResponseBuilder.<AuthResponseDto>unauthorized(loginResponse.getMessage());
                         }
 
-                        // Set refresh token in httpOnly cookie
-                        setRefreshTokenCookie(response, loginResponse.getRefreshToken());
-
-                        // Return access token and user info
-                        AuthResponseDto result = new AuthResponseDto();
-                        result.setAccessToken(loginResponse.getAccessToken());
-                        result.setUser(new UserInfoDto(
-                            loginResponse.getUserInfo().getId(),
-                            loginResponse.getUserInfo().getEmail(),
-                            loginResponse.getUserInfo().getFullName(),
-                            loginResponse.getUserInfo().getRole()
-                        ));
-
-                        log.info("Login successful for user: {}", request.getEmail());
-                        return ResponseBuilder.<AuthResponseDto>ok("Login successful", result);
+                        return loggedIn(response, loginResponse, "Login successful");
                     })
                     .onErrorResume(e -> {
                         log.error("Login error for email: {}", request.getEmail(), e);
@@ -184,6 +171,24 @@ public class AuthController {
             log.error("Unexpected error during login: {}", e.getMessage(), e);
             return ResponseBuilder.<AuthResponseDto>monoInternalServerError("An unexpected error occurred during login");
         }
+    }
+
+    /** Access token in the body, refresh token in an httpOnly cookie; or the question for a code. */
+    private ResponseEntity<ApiResponse<AuthResponseDto>> loggedIn(HttpServletResponse response, LoginResponse login,
+                                                                  String message) {
+        AuthResponseDto result = new AuthResponseDto();
+        if (login.getMfaRequired()) {
+            result.setMfaRequired(true);
+            return ResponseBuilder.<AuthResponseDto>ok("Enter the code of your authenticator app", result);
+        }
+        setRefreshTokenCookie(response, login.getRefreshToken());
+        result.setAccessToken(login.getAccessToken());
+        result.setUser(new UserInfoDto(
+            login.getUserInfo().getId(),
+            login.getUserInfo().getEmail(),
+            login.getUserInfo().getFullName(),
+            login.getUserInfo().getRole()));
+        return ResponseBuilder.<AuthResponseDto>ok(message, result);
     }
 
     @PostMapping("/refresh")
@@ -685,26 +690,11 @@ public class AuthController {
                                 .setEmail(googleProfile.getEmail())
                                 .setFullName(googleProfile.getName() != null ? googleProfile.getName() : "")
                                 .setProfilePicture(googleProfile.getProfilePicture() != null ? googleProfile.getProfilePicture() : "")
+                                .setMfaCode(request.getMfaCode() != null ? request.getMfaCode() : "")
                                 .build();
 
                         return userGrpcClient.loginWithGoogle(grpcRequest)
-                                .map(loginResponse -> {
-                                    // Set refresh token in httpOnly cookie
-                                    setRefreshTokenCookie(response, loginResponse.getRefreshToken());
-
-                                    // Return access token and user info
-                                    AuthResponseDto result = new AuthResponseDto();
-                                    result.setAccessToken(loginResponse.getAccessToken());
-                                    result.setUser(new UserInfoDto(
-                                        loginResponse.getUserInfo().getId(),
-                                        loginResponse.getUserInfo().getEmail(),
-                                        loginResponse.getUserInfo().getFullName(),
-                                        loginResponse.getUserInfo().getRole()
-                                    ));
-
-                                    log.info("Google login successful for user: {}", googleProfile.getEmail());
-                                    return ResponseBuilder.<AuthResponseDto>ok("Google login successful", result);
-                                })
+                                .map(loginResponse -> loggedIn(response, loginResponse, "Google login successful"))
                                 .onErrorResume(e -> {
                                     log.error("gRPC login error for Google auth: {}", e.getMessage(), e);
                                     return ResponseBuilder.<AuthResponseDto>monoUnauthorized("Login failed: " + e.getMessage());

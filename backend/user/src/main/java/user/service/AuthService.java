@@ -24,6 +24,7 @@ import com.auction.constants.ServiceConstants;
 import com.auction.utils.ServiceExceptionUtils;
 
 import reactor.core.publisher.Mono;
+import user.mfa.MfaService;
 import user.repository.UserRepository;
 
 @Service
@@ -42,6 +43,7 @@ public class AuthService {
     private final ReactiveRedisService redisClient;
     private final JwtUtils jwtUtils;
     private final RefreshTokenService refreshTokens;
+    private final MfaService mfa;
     private final ReactiveRabbitProducer rabbitProducer;
 
     public AuthService(
@@ -50,6 +52,7 @@ public class AuthService {
             ReactiveRedisService redisClient,
             JwtUtils jwtUtils,
             RefreshTokenService refreshTokens,
+            MfaService mfa,
             ReactiveRabbitProducer rabbitProducer
     ) {
         this.userRepository = userRepository;
@@ -57,6 +60,7 @@ public class AuthService {
         this.redisClient = redisClient;
         this.jwtUtils = jwtUtils;
         this.refreshTokens = refreshTokens;
+        this.mfa = mfa;
         this.rabbitProducer = rabbitProducer;
     }
 
@@ -181,8 +185,9 @@ public class AuthService {
 
     /**
      * Login user
+     * @param mfaCode empty unless the answer to a first try was mfaRequired
      */
-    public Mono<LoginResult> login(String email, String password) {
+    public Mono<LoginResult> login(String email, String password, String mfaCode) {
         log.info("Login attempt for email: {}", email);
 
         return userRepository.findByEmail(email)
@@ -203,17 +208,30 @@ public class AuthService {
                         return ServiceExceptionUtils.emailNotVerified();
                     }
 
-                    log.info("Login successful for userId: {}, email: {}", user.getId(), email);
-
-                    return startSession(user);
+                    return finishLogin(user, mfaCode);
                 })
                 .doOnError(e -> log.error("Error during login for email={}: {}", email, e.getMessage(), e));
     }
 
-    private Mono<LoginResult> startSession(User user) {
-        return refreshTokens.start(user.getId())
+    /** The user has proved who they are; accounts with two-step login need a code too. */
+    private Mono<LoginResult> finishLogin(User user, String mfaCode) {
+        return mfa.isEnabled(user.getId())
+                .flatMap(enabled -> {
+                    if (!enabled) {
+                        return startSession(user, false);
+                    }
+                    if (mfaCode.isBlank()) {
+                        return Mono.just(LoginResult.MFA_REQUIRED);
+                    }
+                    return mfa.check(user.getId(), mfaCode).then(Mono.defer(() -> startSession(user, true)));
+                });
+    }
+
+    private Mono<LoginResult> startSession(User user, boolean usedMfa) {
+        log.info("Login successful for userId: {}, two steps: {}", user.getId(), usedMfa);
+        return refreshTokens.start(user.getId(), usedMfa)
                 .map(refreshToken -> new LoginResult(
-                        jwtUtils.generateAccessToken(user.getId(), user.getEmail(), user.getRole()),
+                        jwtUtils.generateAccessToken(user.getId(), user.getEmail(), user.getRole(), usedMfa),
                         refreshToken,
                         user.getId(),
                         user.getEmail(),
@@ -231,7 +249,7 @@ public class AuthService {
                         .switchIfEmpty(ServiceExceptionUtils.invalidRefreshToken())
                         .map(user -> new RefreshResult(
                                 // The role is read again, so a changed role takes effect here
-                                jwtUtils.generateAccessToken(user.getId(), user.getEmail(), user.getRole()),
+                                jwtUtils.generateAccessToken(user.getId(), user.getEmail(), user.getRole(), renewed.mfa()),
                                 renewed.refreshToken())));
     }
 
@@ -461,8 +479,9 @@ public class AuthService {
 
     /**
      * Login with Google
+     * @param mfaCode empty unless the answer to a first try was mfaRequired
      */
-    public Mono<LoginResult> loginWithGoogle(String googleIdToken, String email, String fullName, String profilePicture) {
+    public Mono<LoginResult> loginWithGoogle(String googleIdToken, String email, String fullName, String profilePicture, String mfaCode) {
         log.info("Google login initiated for email: {}", email);
 
         return userRepository.findByEmail(email)
@@ -496,17 +515,16 @@ public class AuthService {
                         return userRepository.save(newUser);
                     })
                 )
-                .flatMap(user -> {
-                    log.info("Google login successful for userId: {}, email: {}", user.getId(), email);
-
-                    return startSession(user);
-                })
+                .flatMap(user -> finishLogin(user, mfaCode))
                 .doOnError(e -> log.error("Error during Google login for email={}: {}", email, e.getMessage(), e));
     }
 
     // Result classes
     public record RegisterResult(Integer userId, String email, String message) {}
-    public record LoginResult(String accessToken, String refreshToken, Integer userId, String email, String fullName, String role) {}
+    public record LoginResult(String accessToken, String refreshToken, Integer userId, String email, String fullName, String role) {
+        /** Instead of tokens: ask the user for a code and log in again with it. */
+        public static final LoginResult MFA_REQUIRED = new LoginResult(null, null, null, null, null, null);
+    }
     public record RefreshResult(String accessToken, String refreshToken) {}
     public record ValidateResult(boolean isValid, Integer userId, String email, String role, String errorMessage) {}
     public record ProfileResult(Integer userId, String email, String fullName, String phone, String address, String role, Boolean isVerified, String createdAt, Integer positiveReviews, Integer negativeReviews) {}

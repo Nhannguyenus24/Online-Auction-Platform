@@ -71,7 +71,7 @@ export const getFreshAccessToken = async () => {
   return refreshAccessToken();
 };
 
-const NO_REFRESH_URLS = ["/api/auth/refresh", "/api/auth/login", "/api/auth/register"];
+const NO_REFRESH_URLS = ["/api/auth/refresh", "/api/auth/login", "/api/auth/google", "/api/auth/register"];
 
 axiosInstance.interceptors.response.use(
   (response) => {
@@ -80,6 +80,11 @@ axiosInstance.interceptors.response.use(
   },
   async (error) => {
     const originalRequest = error.config;
+    if (error.response?.status === 403 && error.response.data?.data?.mfaMissing) {
+      // The account may not go on without two-step login: show where to turn it on
+      window.location.assign("/security?required");
+      return Promise.reject(error);
+    }
     if (
       error.response?.status !== 401 ||
       originalRequest._retry ||

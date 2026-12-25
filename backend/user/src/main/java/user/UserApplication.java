@@ -8,7 +8,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 
 @EnableScheduling
 @SpringBootApplication
-@EnableR2dbcRepositories(basePackages = "user.repository")
+@EnableR2dbcRepositories(basePackages = {"user.repository", "user.mfa"})
 @ComponentScan(basePackages = {"user", "com.auction.redis", "com.auction.utils", "com.auction.rabbitmq"})
 public class UserApplication {
 

@@ -29,6 +29,7 @@ import com.auction.utils.JwtUtils;
 
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
+import user.mfa.MfaService;
 import user.repository.UserRepository;
 
 class AuthServiceOtpTest {
@@ -40,8 +41,9 @@ class AuthServiceOtpTest {
     private final ReactiveRedisService redis = mock(ReactiveRedisService.class);
     private final ReactiveRabbitProducer rabbit = mock(ReactiveRabbitProducer.class);
     private final RefreshTokenService sessions = mock(RefreshTokenService.class);
+    private final MfaService mfa = mock(MfaService.class);
     private final AuthService service = new AuthService(users, new BCryptPasswordEncoder(4), redis,
-        new JwtUtils("test-secret-key-minimum-32-characters-long", 900_000, 900_000), sessions, rabbit);
+        new JwtUtils("test-secret-key-minimum-32-characters-long", 900_000, 900_000), sessions, mfa, rabbit);
 
     @BeforeEach
     void setUp() {

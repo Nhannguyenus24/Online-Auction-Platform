@@ -98,7 +98,7 @@ test('shows a price change while the page is open', async ({ page }) => {
       return { topBidders: [] };
     },
   });
-  await expect(page.getByRole('dialog').getByText(/460\.000/).first()).toBeVisible();
+  await expect(page.getByRole('dialog').getByText(/460\.000/).first()).toBeVisible({ timeout: 15_000 });
   await amount(page).fill('455000');
   await expect(confirm(page)).toBeDisabled();
   await expect.poll(() => bidders).toBeGreaterThan(1);

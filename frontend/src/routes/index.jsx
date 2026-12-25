@@ -37,6 +37,7 @@ export default function Router() {
         { path: "about-us", element: <AboutUs /> },
         { path: "maintenance", element: <Maintenance /> },
         { path: "product/:id", element: <ProductDetailPage /> },
+        { path: "security", element: <AuthGuard><SecurityPage /></AuthGuard> },
         { path: "user/:userId", element: <UserProfilePage /> },
         { path: "500", element: <Page500 /> },
         { path: "404", element: <Page404 /> },
@@ -141,6 +142,8 @@ const BidderLayout = Loadable(
 const SellerLayout = Loadable(
   lazy(() => import("../layouts/SellerLayout.jsx"))
 );
+
+const SecurityPage = Loadable(lazy(() => import("../pages/SecurityPage.jsx")));
 
 //ADMIN
 const DashboardAdmin = Loadable(

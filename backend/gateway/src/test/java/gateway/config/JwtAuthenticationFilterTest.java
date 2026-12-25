@@ -3,6 +3,8 @@ package gateway.config;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import java.util.Set;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -25,7 +27,7 @@ class JwtAuthenticationFilterTest {
             MockHttpServletResponse response = new MockHttpServletResponse();
             MockFilterChain chain = new MockFilterChain();
 
-            new JwtAuthenticationFilter(new JwtUtils(SECRET, 60_000, 60_000)).doFilter(request, response, chain);
+            new JwtAuthenticationFilter(new JwtUtils(SECRET, 60_000, 60_000), Set.of()).doFilter(request, response, chain);
 
             assertEquals(401, response.getStatus());
             assertNull(response.getErrorMessage(), "sendError() was used");

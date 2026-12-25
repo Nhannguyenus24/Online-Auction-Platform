@@ -31,6 +31,7 @@ import {
   AttachMoney,
   Category,
   KeyboardArrowDown,
+  Security,
 } from '@mui/icons-material';
 import NotificationMenu from '../components/NotificationMenu';
 import ShoppingCartMenu from '../components/ShoppingCartMenu';
@@ -493,6 +494,12 @@ const Header = () => {
           <ListItemText>
             {userRole === 'bidder' ? 'Profile' : userRole === 'seller' ? 'Seller Dashboard' : 'Admin Dashboard'}
           </ListItemText>
+        </MenuItem>
+        <MenuItem onClick={() => { navigate('/security'); handleCloseUserMenu(); }}>
+          <ListItemIcon>
+            <Security fontSize="small" />
+          </ListItemIcon>
+          <ListItemText>Two-step login</ListItemText>
         </MenuItem>
         <Divider />
         

@@ -25,7 +25,8 @@ public class RateLimitInterceptor implements HandlerInterceptor {
     private static final Logger log = LoggerFactory.getLogger(RateLimitInterceptor.class);
 
     private static final Pattern CREDENTIALS = Pattern.compile(
-        "/api/auth/(login|register|google|verify-otp|reproduce-otp|forgot-password|reset-password|change-password)");
+        "/api/auth/(login|register|google|verify-otp|reproduce-otp|forgot-password|reset-password|change-password"
+        + "|mfa/(setup|enable|disable))");
     private static final Pattern BIDDING = Pattern.compile("/api/bidder/products/[^/]+/(bids|buy-now)");
     /** Already authenticated by its signature, and Stripe calls from few addresses. */
     private static final String WEBHOOKS = "/api/webhooks/";

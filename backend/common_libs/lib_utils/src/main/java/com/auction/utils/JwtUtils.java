@@ -16,6 +16,9 @@ public class JwtUtils {
     private static final String TYPE_ACCESS = "access";
     private static final String TYPE_REFRESH = "refresh";
 
+    /** True if the user logged in with a second step. */
+    public static final String MFA_CLAIM = "mfa";
+
     private static final int MIN_SECRET_BYTES = 32;
 
     /** Example values published in this repository: anyone could sign tokens with them. */
@@ -46,6 +49,14 @@ public class JwtUtils {
      * Generate access token (15 minutes)
      */
     public String generateAccessToken(Integer userId, String email, String role) {
+        return generateAccessToken(userId, email, role, false);
+    }
+
+    /**
+     * Generate access token (15 minutes)
+     * @param mfa whether the login needed a second step
+     */
+    public String generateAccessToken(Integer userId, String email, String role, boolean mfa) {
         try {
             Instant now = Instant.now();
             Instant expiryDate = now.plusMillis(accessTokenExpirationMs);
@@ -54,6 +65,7 @@ public class JwtUtils {
                     .subject(String.valueOf(userId))
                     .claim("email", email)
                     .claim("role", role)
+                    .claim(MFA_CLAIM, mfa)
                     .claim(TYPE_CLAIM, TYPE_ACCESS)
                     .issueTime(Date.from(now))
                     .expirationTime(Date.from(expiryDate))

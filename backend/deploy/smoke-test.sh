@@ -18,6 +18,7 @@ export GATEWAY_PORT=18080 CHAT_PORT=18085 MAIL_UI_PORT=18025 PROMETHEUS_PORT=190
   for service in GATEWAY USER PRODUCTS NOTIFICATION CHAT; do echo "${service}_VERSION=smoke"; done
   echo "GATEWAY_URL=http://localhost:${GATEWAY_PORT}"
   echo 'FRONTEND_URL=http://localhost:5173'
+  echo 'MFA_REQUIRED_ROLES=admin'
   echo 'MAIL_HOST=mailpit'
   echo 'MAIL_PORT=1025'
   echo 'MAIL_FROM_ADDRESS=auction@example.com'

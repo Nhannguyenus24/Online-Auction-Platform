@@ -96,4 +96,21 @@ public class UserGrpcClient {
         log.debug("gRPC resetPassword request");
         return authServiceStub.resetPassword(Mono.just(request));
     }
+
+    // Two-step login
+    public Mono<MfaStatusResponse> getMfaStatus(MfaUserRequest request) {
+        return authServiceStub.getMfaStatus(Mono.just(request));
+    }
+
+    public Mono<SetUpMfaResponse> setUpMfa(SetUpMfaRequest request) {
+        return authServiceStub.setUpMfa(Mono.just(request));
+    }
+
+    public Mono<EnableMfaResponse> enableMfa(MfaCodeRequest request) {
+        return authServiceStub.enableMfa(Mono.just(request));
+    }
+
+    public Mono<DisableMfaResponse> disableMfa(MfaCodeRequest request) {
+        return authServiceStub.disableMfa(Mono.just(request));
+    }
 }

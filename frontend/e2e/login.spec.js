@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { accessToken, mockApi, profile } from './api';
+import { accessToken, logIn, mockApi, profile } from './api';
 
 /** Stands in for Google's script: solved as soon as it is shown. */
 const RECAPTCHA = `window.grecaptcha = {
@@ -43,4 +43,63 @@ test('shows why a login was refused', async ({ page }) => {
   await submit(page);
   await expect(page.getByText('Invalid email or password')).toBeVisible();
   await expect(page).toHaveURL('/auth/login');
+});
+
+test('asks for a code when the account has two-step login', async ({ page }) => {
+  const token = await accessToken();
+  const api = await mockApi(page, {
+    'POST /api/auth/login': (request) => {
+      const code = request.postDataJSON().mfaCode;
+      if (!code) return { mfaRequired: true };
+      return code === '123456' ? { accessToken: token } : [401, 'The code is wrong or was already used'];
+    },
+    'GET /api/auth/profile': profile,
+  });
+  await page.recaptcha();
+  await submit(page);
+
+  await page.getByLabel('Code').fill('000000');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByText('The code is wrong')).toBeVisible();
+  await page.getByLabel('Code').fill('123456');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL('/');
+  expect(api.sent('POST /api/auth/login').at(-1).body).toMatchObject({ email: 'ann@example.com', password: 'String1234' });
+});
+
+test('turns on two-step login', async ({ page }) => {
+  await logIn(page);
+  await mockApi(page, {
+    'GET /api/auth/profile': profile,
+    'GET /api/auth/mfa': () => ({ enabled: false }),
+    'POST /api/auth/mfa/setup': (request) =>
+      request.postDataJSON().password === 'right' ? { secret: 'ABCDEFGH', uri: 'otpauth://totp/x?secret=ABCDEFGH' } : [400, 'The password is wrong'],
+    'POST /api/auth/mfa/enable': () => ({ recoveryCodes: ['AAAA-BBBB-CCCC-DDDD'] }),
+  });
+  await page.goto('/security');
+  await page.getByLabel('Your password').fill('wrong');
+  await page.getByRole('button', { name: 'Set up' }).click();
+  await expect(page.getByText('The password is wrong')).toBeVisible();
+  await page.getByLabel('Your password').fill('right');
+  await page.getByRole('button', { name: 'Set up' }).click();
+
+  await expect(page.locator('svg title', { hasText: 'QR code' })).toBeAttached();
+  await expect(page.getByText('ABCDEFGH')).toBeVisible();
+  await page.getByLabel('Code').fill('123456');
+  await page.getByRole('button', { name: 'Turn on' }).click();
+  await expect(page.getByText('AAAA-BBBB-CCCC-DDDD')).toBeVisible();
+  await page.getByRole('button', { name: /log in again/ }).click();
+  await expect(page).toHaveURL('/auth/login');
+});
+
+test('sends an admin without two-step login to its settings', async ({ page }) => {
+  await logIn(page);
+  await mockApi(page, {
+    'GET /api/auth/profile': () => ({ profile: { ...profile().profile, role: 'admin' } }),
+    'GET /api/auth/mfa': () => ({ enabled: false }),
+    'GET /api/admin/suspicious-bidders': () => [403, 'Your account needs two-step login for this', { mfaMissing: true }],
+  });
+  await page.goto('/admin/suspicious-bidders');
+  await expect(page).toHaveURL('/security?required');
+  await expect(page.getByText('Please turn it on.')).toBeVisible();
 });

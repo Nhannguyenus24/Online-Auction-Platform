@@ -47,6 +47,12 @@ service AuthService {
 
   // 13. Đặt lại mật khẩu với OTP
   rpc ResetPassword (ResetPasswordRequest) returns (ResetPasswordResponse);
+
+  // 14. Đăng nhập hai bước (authenticator app)
+  rpc GetMfaStatus (MfaUserRequest) returns (MfaStatusResponse);
+  rpc SetUpMfa (SetUpMfaRequest) returns (SetUpMfaResponse);
+  rpc EnableMfa (MfaCodeRequest) returns (EnableMfaResponse);
+  rpc DisableMfa (MfaCodeRequest) returns (DisableMfaResponse);
 }
 
 // --- Message Definitions ---
@@ -74,6 +80,7 @@ message RegisterResponse {
 message LoginRequest {
   string email = 1;
   string password = 2;
+  string mfa_code = 3; // Empty until the answer is mfa_required
 }
 
 message LoginResponse {
@@ -82,6 +89,8 @@ message LoginResponse {
   string message = 3;
   bool success = 4;
   UserInfo user_info = 5;
+  // The password was right, but the login needs a code too. No tokens are set
+  bool mfa_required = 6;
 }
 
 message UserInfo {
@@ -192,6 +201,7 @@ message LoginWithGoogleRequest {
   string email = 2;
   string full_name = 3;
   string profile_picture = 4;
+  string mfa_code = 5;
 }
 
 // 12. FORGOT PASSWORD
@@ -215,3 +225,33 @@ message ResetPasswordResponse {
   bool success = 1;
   string message = 2;
 }
+
+// 14. TWO-STEP LOGIN
+message MfaUserRequest {
+  string user_id = 1;
+}
+
+message MfaStatusResponse {
+  bool enabled = 1;
+}
+
+message SetUpMfaRequest {
+  string user_id = 1;
+  string password = 2;
+}
+
+message SetUpMfaResponse {
+  string secret = 1;
+  string uri = 2; // For the QR code
+}
+
+message MfaCodeRequest {
+  string user_id = 1;
+  string code = 2;
+}
+
+message EnableMfaResponse {
+  repeated string recovery_codes = 1;
+}
+
+message DisableMfaResponse {}

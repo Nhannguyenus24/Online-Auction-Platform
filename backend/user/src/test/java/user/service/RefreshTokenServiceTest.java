@@ -2,7 +2,9 @@ package user.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
@@ -34,9 +36,9 @@ class RefreshTokenServiceTest {
 
     @BeforeEach
     void inMemoryTable() {
-        lenient().when(repository.insert(anyString(), anyString(), anyInt(), any())).thenAnswer(i -> Mono.fromSupplier(() -> {
+        lenient().when(repository.insert(anyString(), anyString(), anyInt(), any(), anyBoolean())).thenAnswer(i -> Mono.fromSupplier(() -> {
             rows.put(i.getArgument(0), new RefreshToken(i.getArgument(0), i.getArgument(1), i.getArgument(2),
-                i.getArgument(3), null, null));
+                i.getArgument(3), null, null, i.getArgument(4)));
             return 1;
         }));
         lenient().when(repository.findToken(anyString())).thenAnswer(i -> Mono.justOrEmpty(rows.get(i.<String>getArgument(0))));
@@ -55,12 +57,12 @@ class RefreshTokenServiceTest {
     }
 
     private void use(RefreshToken t, LocalDateTime at) {
-        rows.put(t.id(), new RefreshToken(t.id(), t.familyId(), t.userId(), t.expiresAt(), at, t.revokedAt()));
+        rows.put(t.id(), new RefreshToken(t.id(), t.familyId(), t.userId(), t.expiresAt(), at, t.revokedAt(), t.mfa()));
     }
 
     private int revoke(java.util.function.Predicate<RefreshToken> which) {
         rows.replaceAll((id, t) -> which.test(t) && t.revokedAt() == null
-            ? new RefreshToken(id, t.familyId(), t.userId(), t.expiresAt(), t.usedAt(), TimeUtils.now()) : t);
+            ? new RefreshToken(id, t.familyId(), t.userId(), t.expiresAt(), t.usedAt(), TimeUtils.now(), t.mfa()) : t);
         return 1;
     }
 
@@ -74,18 +76,18 @@ class RefreshTokenServiceTest {
 
     @Test
     void everyRefreshReturnsANewToken() {
-        String first = service.start(USER).block();
+        String first = service.start(USER, true).block();
         RefreshTokenService.Renewed second = service.renew(first).block();
         assertEquals(USER, second.userId());
         assertNotEquals(first, second.refreshToken());
-        renew(second.refreshToken());
+        assertTrue(service.renew(second.refreshToken()).block().mfa(), "the session forgot its second step");
         assertEquals(1, rows.values().stream().map(RefreshToken::familyId).distinct().count());
     }
 
     @Test
     void reusingAnOldTokenEndsTheSessionButNoOther() {
-        String stolen = service.start(USER).block();
-        String otherDevice = service.start(USER).block();
+        String stolen = service.start(USER, false).block();
+        String otherDevice = service.start(USER, false).block();
         String current = renew(stolen);
         use(rows.get(jwt.validateRefreshToken(stolen).tokenId()), TimeUtils.now().minusMinutes(1));
 
@@ -96,7 +98,7 @@ class RefreshTokenServiceTest {
 
     @Test
     void twoTabsRefreshingTogetherBothStayLoggedIn() {
-        String shared = service.start(USER).block();
+        String shared = service.start(USER, false).block();
         String tabA = renew(shared);
         String tabB = renew(shared);
         renew(tabA);
@@ -105,8 +107,8 @@ class RefreshTokenServiceTest {
 
     @Test
     void logoutEndsOneSessionAndAPasswordChangeEndsAll() {
-        String phone = service.start(USER).block();
-        String laptop = service.start(USER).block();
+        String phone = service.start(USER, false).block();
+        String laptop = service.start(USER, false).block();
         service.end(phone).block();
         assertRefused(phone);
         String renewed = renew(laptop);

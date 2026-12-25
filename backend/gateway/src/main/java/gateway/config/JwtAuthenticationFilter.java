@@ -3,6 +3,8 @@ package gateway.config;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Locale;
+import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,10 +29,15 @@ import jakarta.servlet.http.HttpServletResponse;
  */
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
+    /** The user's role may only be used after a two-step login, and this was none. */
+    static final GrantedAuthority MFA_MISSING = new SimpleGrantedAuthority("MFA_MISSING");
+
     private final JwtUtils jwtUtils;
+    private final Set<String> mfaRequiredRoles;
     private static final Logger log =  LoggerFactory.getLogger(JwtAuthenticationFilter.class);
-    public  JwtAuthenticationFilter(JwtUtils jwtUtils) {
+    public  JwtAuthenticationFilter(JwtUtils jwtUtils, Set<String> mfaRequiredRoles) {
         this.jwtUtils = jwtUtils;
+        this.mfaRequiredRoles = mfaRequiredRoles;
     }
 
     @Override
@@ -64,6 +71,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 
                 // Build authorities
                 Collection<GrantedAuthority> authorities = new ArrayList<>();
+                if (role != null && mfaRequiredRoles.contains(role.toLowerCase(Locale.ROOT))
+                        && !Boolean.TRUE.equals(claims.getClaim(JwtUtils.MFA_CLAIM))) {
+                    // Without the role instead of refusing the request, so the user can still turn it on
+                    authorities.add(MFA_MISSING);
+                    role = "bidder";
+                }
                 if (role != null) {
                     // Add ROLE_ prefix if not already present
                     String roleName = role.startsWith("ROLE_") ? role.toUpperCase() : "ROLE_" + role.toUpperCase();

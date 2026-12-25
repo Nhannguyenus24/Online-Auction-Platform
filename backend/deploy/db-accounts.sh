@@ -50,7 +50,7 @@ case ${1:-} in
     grant auction_user 'SELECT, INSERT, UPDATE' users reviews
     grant auction_user 'SELECT, UPDATE' upgrade_requests
     grant auction_user 'SELECT' orders
-    grant auction_user 'SELECT, INSERT, UPDATE, DELETE' refresh_tokens
+    grant auction_user 'SELECT, INSERT, UPDATE, DELETE' refresh_tokens user_mfa mfa_recovery_codes
 
     account auction_notification "${DB_NOTIFICATION_PASSWORD:?}"
     grant auction_notification 'SELECT, INSERT, UPDATE, DELETE' notifications processed_events

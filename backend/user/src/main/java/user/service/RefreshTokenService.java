@@ -42,11 +42,14 @@ public class RefreshTokenService {
         this.lifetime = Duration.ofMillis(lifetimeMs);
     }
 
-    public record Renewed(int userId, String refreshToken) {}
+    public record Renewed(int userId, String refreshToken, boolean mfa) {}
 
-    /** Start a session: the first token of a new family. */
-    public Mono<String> start(int userId) {
-        return issue(userId, UUID.randomUUID().toString());
+    /**
+     * Start a session: the first token of a new family.
+     * @param mfa whether the login needed a second step, remembered for the whole session
+     */
+    public Mono<String> start(int userId, boolean mfa) {
+        return issue(userId, UUID.randomUUID().toString(), mfa);
     }
 
     /** Exchange a token for the next one. Any token that may not be used gives the same error. */
@@ -61,7 +64,8 @@ public class RefreshTokenService {
         return tokens.markUsed(claims.tokenId(), now)
             .flatMap(marked -> tokens.findToken(claims.tokenId())
                 .flatMap(token -> marked == 1 || usedJustNow(token, now)
-                    ? issue(token.userId(), token.familyId()).map(next -> new Renewed(token.userId(), next))
+                    ? issue(token.userId(), token.familyId(), token.mfa())
+                        .map(next -> new Renewed(token.userId(), next, token.mfa()))
                     : reject(token, now)))
             .switchIfEmpty(ServiceExceptionUtils.invalidRefreshToken());
     }
@@ -102,9 +106,9 @@ public class RefreshTokenService {
         return tokens.revokeFamily(token.familyId(), now).then(ServiceExceptionUtils.invalidRefreshToken());
     }
 
-    private Mono<String> issue(int userId, String familyId) {
+    private Mono<String> issue(int userId, String familyId, boolean mfa) {
         String id = UUID.randomUUID().toString();
-        return tokens.insert(id, familyId, userId, TimeUtils.now().plus(lifetime))
+        return tokens.insert(id, familyId, userId, TimeUtils.now().plus(lifetime), mfa)
             .then(Mono.fromSupplier(() -> jwtUtils.generateRefreshToken(userId, id)));
     }
 }

@@ -124,6 +124,7 @@ services:
       <<: *rabbitmq
       GRPC_INTERNAL_TOKEN: ${GRPC_INTERNAL_TOKEN:?}
       JWT_SECRET: ${JWT_SECRET:?}
+      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:?}
       MYSQL_URL: r2dbc:mysql://mysql:3306/auction
       MYSQL_USER: auction_user
       MYSQL_PASSWORD: ${DB_USER_PASSWORD:?}
@@ -181,6 +182,7 @@ services:
       <<: *rabbitmq
       GRPC_INTERNAL_TOKEN: ${GRPC_INTERNAL_TOKEN:?}
       JWT_SECRET: ${JWT_SECRET:?}
+      MFA_REQUIRED_ROLES: ${MFA_REQUIRED_ROLES-admin}
       USER_SERVICE_HOST: user
       PRODUCT_SERVICE_HOST: products
       REDIS_HOST: redis

@@ -15,17 +15,18 @@ public interface RefreshTokenRepository extends Repository<RefreshTokenRepositor
 
     @Table("refresh_tokens")
     record RefreshToken(@Id String id, String familyId, Integer userId, LocalDateTime expiresAt,
-                        LocalDateTime usedAt, LocalDateTime revokedAt) {}
+                        LocalDateTime usedAt, LocalDateTime revokedAt, Boolean mfa) {}
 
     @Modifying
     @Query("""
-        INSERT INTO refresh_tokens (id, family_id, user_id, expires_at)
-        VALUES (:id, :familyId, :userId, :expiresAt)
+        INSERT INTO refresh_tokens (id, family_id, user_id, expires_at, mfa)
+        VALUES (:id, :familyId, :userId, :expiresAt, :mfa)
         """)
     Mono<Integer> insert(@Param("id") String id, @Param("familyId") String familyId,
-                         @Param("userId") int userId, @Param("expiresAt") LocalDateTime expiresAt);
+                         @Param("userId") int userId, @Param("expiresAt") LocalDateTime expiresAt,
+                         @Param("mfa") boolean mfa);
 
-    @Query("SELECT id, family_id, user_id, expires_at, used_at, revoked_at FROM refresh_tokens WHERE id = :id")
+    @Query("SELECT id, family_id, user_id, expires_at, used_at, revoked_at, mfa FROM refresh_tokens WHERE id = :id")
     Mono<RefreshToken> findToken(@Param("id") String id);
 
     /** @return 1 for the single caller that may exchange the token, else 0 */

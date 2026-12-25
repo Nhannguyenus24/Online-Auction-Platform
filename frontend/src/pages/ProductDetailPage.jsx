@@ -368,8 +368,9 @@ function ProductDetailPage() {
         endTime: normalizeTimestamp(change.endsAt),
         status: change.status,
       });
-      // Whether you lead is private, so it is not part of the event
-      refreshStanding(isAuthenticated);
+      // Whether you lead is private, so it is not part of the event. And a change
+      // that arrives before the product itself would be lost
+      refreshStanding(isAuthenticated || !product);
     },
     onReconnect: () => refreshStanding(true),
   });

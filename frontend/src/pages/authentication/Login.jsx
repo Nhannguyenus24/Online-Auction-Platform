@@ -38,8 +38,11 @@ const Login = () => {
   const [status, setStatus] = useState(null);
   const [errorMessage, setErrorMessage] = useState("");
   const [recaptchaValue, setRecaptchaValue] = useState(null);
-  const [googleLoading, setGoogleLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
   const recaptchaRef = useRef(null);
+  // Set while the login waits for a code: sends it again, with the code
+  const [loginWithCode, setLoginWithCode] = useState(null);
+  const [mfaCode, setMfaCode] = useState("");
 
   const {
     control,
@@ -62,38 +65,60 @@ const Login = () => {
     setValue("recaptcha", "", { shouldValidate: true });
   };
 
+  /** Log in, or ask for the code of the authenticator app if the account needs one. */
+  const logIn = async (send, code) => {
+    const response = await send(code);
+    if (response.mfaRequired) {
+      setMfaCode("");
+      setLoginWithCode(() => send);
+      return;
+    }
+    if (!response.accessToken) {
+      throw new Error("No access token received from server");
+    }
+    await authLogin(response.accessToken, response.user || null);
+    setStatus("success");
+    navigate("/");
+  };
+
+  const showError = (error, fallback) => {
+    setErrorMessage(error.response?.data?.message || error.message || fallback);
+    setStatus("error");
+  };
+
   const handleGoogleSuccess = async (credentialResponse) => {
-    setGoogleLoading(true);
+    setBusy(true);
     setErrorMessage("");
     setStatus(null);
 
     try {
-      const response = await authApi.loginWithGoogle({
-        googleIdToken: credentialResponse.credential,
-      });
-      if (response.accessToken) {
-        await authLogin(response.accessToken, response.user || null);
-        setStatus("success");
-        navigate("/");
-      } else {
-        throw new Error("No access token received from server");
-      }
-    } catch (error) {
-      setErrorMessage(
-        error.response?.data?.message ||
-          error.message ||
-          "Google login failed. Please try again."
+      await logIn((code) =>
+        authApi.loginWithGoogle({ googleIdToken: credentialResponse.credential, mfaCode: code })
       );
-      setStatus("error");
+    } catch (error) {
+      showError(error, "Google login failed. Please try again.");
     } finally {
-      setGoogleLoading(false);
+      setBusy(false);
+    }
+  };
+
+  const submitCode = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    setStatus(null);
+    try {
+      await logIn(loginWithCode, mfaCode);
+    } catch (error) {
+      showError(error, "Login failed. Please try again.");
+    } finally {
+      setBusy(false);
     }
   };
 
   const handleGoogleError = () => {
     setErrorMessage("Google login failed. Please try again.");
     setStatus("error");
-    setGoogleLoading(false);
+    setBusy(false);
   };
 
   const onSubmit = async (data) => {
@@ -107,33 +132,16 @@ const Login = () => {
     }
 
     try {
-      const response = await authApi.login({
-        email: data.email,
-        password: data.password,
-        recaptchaToken: recaptchaValue,
-      });
-
-      // Update auth context with user data
-      if (response.accessToken) {
-        // If user data is provided, use it; otherwise login function will try to get from token
-        await authLogin(response.accessToken, response.user || null);
-      } else {
-        throw new Error('No access token received from server');
-      }
-
-      setStatus("success");
-
-      // Reset reCAPTCHA
-      if (recaptchaRef.current?.reset) {
-        recaptchaRef.current.reset();
-      }
-
-        navigate("/");
-    } catch (error) {
-      setErrorMessage(
-        error.response?.data?.message || error.message || "Login failed. Please try again."
+      await logIn((code) =>
+        authApi.login({
+          email: data.email,
+          password: data.password,
+          recaptchaToken: recaptchaValue,
+          mfaCode: code,
+        })
       );
-      setStatus("error");
+    } catch (error) {
+      showError(error, "Login failed. Please try again.");
       // Reset reCAPTCHA on error
       if (recaptchaRef.current?.reset) {
         recaptchaRef.current.reset();
@@ -142,6 +150,41 @@ const Login = () => {
       setValue("recaptcha", "", { shouldValidate: true });
     }
   };
+
+  if (loginWithCode) {
+    return (
+      <AuthLayout
+        title="Two-step login"
+        subtitle="Enter the code of your authenticator app, or a recovery code."
+        icon={<Gavel color="primary" fontSize="large" />}
+        footerLinks={[]}
+      >
+        <Stack component="form" spacing={2.5} onSubmit={submitCode}>
+          {status === "error" && <Alert severity="error">{errorMessage}</Alert>}
+          <TextField
+            label="Code"
+            value={mfaCode}
+            onChange={(event) => setMfaCode(event.target.value)}
+            autoComplete="one-time-code"
+            autoFocus
+            required
+            fullWidth
+          />
+          <Button type="submit" variant="contained" size="large" disabled={busy}>
+            Sign in
+          </Button>
+          <Button
+            onClick={() => {
+              setStatus(null);
+              setLoginWithCode(null);
+            }}
+          >
+            Back
+          </Button>
+        </Stack>
+      </AuthLayout>
+    );
+  }
 
   return (
     <AuthLayout
@@ -240,7 +283,7 @@ const Login = () => {
 
         <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID}>
           <div style={{ width: "100%", display: "flex", justifyContent: "center" }}>
-            {googleLoading ? (
+            {busy ? (
               <CircularProgress />
             ) : (
               <GoogleLogin
