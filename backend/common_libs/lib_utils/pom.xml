@@ -27,7 +27,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         
         <!-- Dependency versions -->
-        <jackson.version>2.21.4</jackson.version>
+        <jackson.version>2.21.10</jackson.version>
         <junit.version>5.11.3</junit.version>
         <grpc.version>1.76.0</grpc.version>
     </properties>
