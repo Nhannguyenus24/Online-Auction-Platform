@@ -50,11 +50,6 @@
       "count": 2
     }
   },
-  "src/pages/UserProfilePage.jsx": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
   "src/pages/admin/DashBoardPage.jsx": {
     "no-unused-vars": {
       "count": 3
@@ -73,31 +68,6 @@
   "src/pages/authentication/ResetPassword.jsx": {
     "no-unused-vars": {
       "count": 1
-    }
-  },
-  "src/pages/bidder/MyOrdersPage.jsx": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/pages/bidder/OrderCompletionPage.jsx": {
-    "no-unused-vars": {
-      "count": 3
-    }
-  },
-  "src/pages/bidder/WatchListPage.jsx": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/pages/seller/ProductsPage.jsx": {
-    "no-case-declarations": {
-      "count": 3
-    }
-  },
-  "src/pages/seller/ProfilePage.jsx": {
-    "no-unused-vars": {
-      "count": 2
     }
   },
   "src/routes/index.jsx": {

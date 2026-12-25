@@ -6,7 +6,7 @@
 | [`pr-title.yml`](workflows/pr-title.yml) | pull request opened or edited | title follows the commit rules |
 | [`codeql.yml`](workflows/codeql.yml) | pull request, `main`, weekly | static security analysis |
 | [`frontend-release.yml`](workflows/frontend-release.yml) | manual run, or a pushed `frontend-v*` tag | tag and release the frontend |
-| [`frontend-build.yml`](workflows/frontend-build.yml) | called by `ci.yml` and `frontend-release.yml` | lint and build the SPA |
+| [`frontend-build.yml`](workflows/frontend-build.yml) | called by `ci.yml` and `frontend-release.yml` | lint, test and build the SPA |
 
 Validation and release share one build, so a release is produced by the same
 steps that validated the change. To release the frontend, jump to
@@ -25,7 +25,7 @@ steps that validated the change. To release the frontend, jump to
 | 5 | `detect-changes` | Which components does the change touch? | [`detect-changes.sh`](scripts/detect-changes.sh) |
 | 6 | `common-libs` | Do the shared libraries pass their unit tests? | maven |
 | 7 | `backend` | Does the affected backend code compile and do its tests pass? | maven |
-| 8 | `frontend` | Does the SPA lint and build? | npm |
+| 8 | `frontend` | Does the SPA lint, pass its tests and build? | npm |
 | 9 | `ci-status` | Aggregated result, the only required check. | - |
 
 Stages 1 to 5 start together, so one run shows every problem at once. The
@@ -120,7 +120,7 @@ that must be rebuilt, so a frontend-only change never waits for a backend build.
 | `backend/common_libs/**` | shared code — test the libraries and build **all** services |
 | `backend/pom.xml`, `backend/Dockerfile` | build and test **all** services |
 | `.github/workflows/**`, `.github/scripts/**` | full backend and frontend build, to validate the pipeline itself |
-| `frontend/**` | lint and build the SPA |
+| `frontend/**` | lint, test and build the SPA |
 | `docs/**`, `*.md`, `monitoring/**`, `docker-compose.yml` | no build |
 
 ```bash
@@ -148,18 +148,18 @@ mvn -B -ntp -pl <module> test                            # run its tests
 ```
 
 `@SpringBootTest` context tests need real infrastructure, so the job starts
-MySQL 8.0, Redis 7.2 and RabbitMQ 3.13 service containers with the same
-credentials as [`docker-compose.yml`](../docker-compose.yml), loads
+MySQL 8.0, Redis 7.2 and RabbitMQ 3.13 service containers with
+passwords made for that run, loads
 [`docs/mysqldb.sql`](../docs/mysqldb.sql) and declares the `dev` queue the
 notification consumer subscribes to on startup. Surefire reports are uploaded
 as artifacts and summarised in the job summary. `-Dsurefire.timeout=600` caps a
 hung test at ten minutes instead of letting it burn the job timeout.
 
-The frontend job runs `npm ci --legacy-peer-deps`, `npm run lint` and
+The frontend job runs `npm ci --legacy-peer-deps`, `npm run lint`, `npm test` and
 `npm run build`. `--legacy-peer-deps` is required because `react-helmet-async`
 still declares a React 18 peer range while the app is on React 19.
 
-`npm run lint` is a gate. The 35 errors that predate it are listed in
+`npm run lint` is a gate. The 24 errors that predate it are listed in
 [`frontend/eslint-suppressions.json`](../frontend/eslint-suppressions.json), so
 only new ones fail. After fixing old ones run `npx eslint . --prune-suppressions`;
 do not add new entries. Warnings do not fail.

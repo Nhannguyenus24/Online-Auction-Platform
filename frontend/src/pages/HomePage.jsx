@@ -1,36 +1,16 @@
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import {
-  Box,
-  Container,
-  Typography,
-  CardContent,
-  Button,
-  Chip,
-  Stack,
-  Skeleton,
-  Alert,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Paper,
-} from "@mui/material";
-import {
-  AccessTime,
-  LocalOffer,
-  Gavel,
-  ArrowForward,
-} from "@mui/icons-material";
+import { useEffect, useState } from "react";
+import { Link as RouterLink } from "react-router-dom";
+import { Box, Button, ButtonBase, Container, Skeleton, Stack, Typography } from "@mui/material";
+import { AccessTime, ArrowForward, Gavel, LocalOffer } from "@mui/icons-material";
+import EmptyState from "../components/EmptyState";
+import ErrorState from "../components/ErrorState";
 import Page from "../components/Page";
-import { formatPrice } from "../utils/formatNumber";
-import { normalizeTimestamp } from "../utils/formatTime";
-import { productApi } from "../services/productApi";
+import ProductGrid from "../components/ProductGrid";
+import { useTranslation } from "../i18n/useTranslation";
 import { categoryApi } from "../services/categoryApi";
+import { productApi } from "../services/productApi";
 
-// Mock data for banners
+// Promotional banners
 const banners = [
   {
     id: 1,
@@ -85,972 +65,260 @@ const categoryGradients = [
   "linear-gradient(135deg, #a8edea 0%, #fed6e3 100%)",
 ];
 
-// Helper function to map API product to component format
-const mapProductFromAPI = (apiProduct) => {
-  // Find primary image or use first image
-  const primaryImage = apiProduct.images?.find(img => img.isPrimary) || apiProduct.images?.[0];
-  const imageUrl = primaryImage?.url || '/placeholder-image.jpg';
-  
-  return {
-    id: apiProduct.id,
-    title: apiProduct.title,
-    image: imageUrl,
-    currentPrice: apiProduct.currentPrice || 0,
-    bidCount: apiProduct.bidsCount || 0,
-    endTime: apiProduct.endsAt ? normalizeTimestamp(apiProduct.endsAt) : (apiProduct.timeRemaining ? normalizeTimestamp(apiProduct.timeRemaining) : null),
-    condition: apiProduct.status === 'ended' ? 'Used' : 'New', // Default to 'New' for active products
-  };
+const Banner = () => {
+  const { t } = useTranslation();
+  const [current, setCurrent] = useState(0);
+  const banner = banners[current];
+
+  return (
+    <Box
+      component="section"
+      aria-label={t("Featured")}
+      sx={{ position: "relative", bgcolor: banner.backgroundColor, overflow: "hidden" }}
+    >
+      <Box
+        component="img"
+        src={banner.image}
+        alt=""
+        sx={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
+      />
+      {/* Darken the photo so the text stays readable */}
+      <Box sx={{ position: "absolute", inset: 0, bgcolor: "rgba(0,0,0,0.5)" }} />
+      <Container
+        maxWidth="xl"
+        sx={{
+          position: "relative",
+          color: "common.white",
+          minHeight: { xs: 260, md: 380 },
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "center",
+          py: 6,
+        }}
+      >
+        <Typography
+          variant="h2"
+          component="h1"
+          fontWeight="bold"
+          sx={{ fontSize: { xs: "1.75rem", md: "3rem" }, mb: 1 }}
+        >
+          {t(banner.title)}
+        </Typography>
+        <Typography sx={{ fontSize: { xs: "1rem", md: "1.35rem" }, mb: 3 }}>
+          {t(banner.subtitle)}
+        </Typography>
+        <Stack direction="row" spacing={2}>
+          <Button variant="contained" size="large" component={RouterLink} to="/search">
+            {t("Browse auctions")}
+          </Button>
+          <Button
+            variant="outlined"
+            color="inherit"
+            size="large"
+            component={RouterLink}
+            to="/how-to-bid"
+          >
+            {t("How to Bid")}
+          </Button>
+        </Stack>
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{ position: "absolute", bottom: 12, left: "50%", transform: "translateX(-50%)" }}
+        >
+          {banners.map((item, index) => (
+            <ButtonBase
+              key={item.id}
+              onClick={() => setCurrent(index)}
+              aria-label={t("Show banner {n}", { n: index + 1 })}
+              aria-current={current === index}
+              sx={{ width: 32, height: 24 }}
+            >
+              <Box
+                sx={{
+                  width: current === index ? 28 : 12,
+                  height: 8,
+                  borderRadius: 4,
+                  bgcolor: current === index ? "common.white" : "rgba(255,255,255,0.6)",
+                  transition: "width 0.2s",
+                }}
+              />
+            </ButtonBase>
+          ))}
+        </Stack>
+      </Container>
+    </Box>
+  );
 };
 
-const HomePage = () => {
-  const navigate = useNavigate();
-  const [currentBanner, setCurrentBanner] = useState(0);
-  const [currentTime, setCurrentTime] = useState(new Date());
-  
-  // Product states
-  const [endingSoonProducts, setEndingSoonProducts] = useState([]);
-  const [mostBidsProducts, setMostBidsProducts] = useState([]);
-  const [highestPriceProducts, setHighestPriceProducts] = useState([]);
-  
-  // Category states
-  const [categories, setCategories] = useState([]);
-  const [categoriesLoading, setCategoriesLoading] = useState(true);
-  
-  // Loading and error states
-  const [loading, setLoading] = useState({
-    endingSoon: true,
-    mostBids: true,
-    highestPrice: true,
-  });
-  const [errors, setErrors] = useState({
-    endingSoon: null,
-    mostBids: null,
-    highestPrice: null,
-  });
+const CategorySection = () => {
+  const { t } = useTranslation();
+  const [categories, setCategories] = useState(null);
 
-  // Fetch categories from API
   useEffect(() => {
-    const fetchCategories = async () => {
-      try {
-        setCategoriesLoading(true);
-        const response = await categoryApi.getCategories();
-        if (response.success) {
-          // Chỉ lấy 6 categories đầu tiên để hiển thị
-          setCategories(response.data.slice(0, 6));
-        }
-      } catch (error) {
-        console.error('Error fetching categories:', error);
-        setCategories([]);
-      } finally {
-        setCategoriesLoading(false);
-      }
+    let cancelled = false;
+    categoryApi
+      .getCategories()
+      .then((response) => !cancelled && setCategories((response.data || []).slice(0, 6)))
+      .catch(() => !cancelled && setCategories([]));
+    return () => {
+      cancelled = true;
     };
-
-    fetchCategories();
   }, []);
 
-  // Update time every second for countdown
+  if (categories?.length === 0) return null;
+
+  return (
+    <Container maxWidth="xl" component="section" sx={{ pt: { xs: 4, md: 6 } }}>
+      <Typography variant="h5" component="h2" fontWeight="bold" sx={{ mb: 2 }}>
+        {t("Browse Categories")}
+      </Typography>
+      <Box
+        sx={{
+          display: "grid",
+          gap: 2,
+          gridTemplateColumns: { xs: "repeat(2, 1fr)", sm: "repeat(3, 1fr)", lg: "repeat(6, 1fr)" },
+        }}
+      >
+        {categories
+          ? categories.map((category, index) => (
+              <ButtonBase
+                key={category.id}
+                component={RouterLink}
+                to={`/category/${category.id}`}
+                focusRipple
+                sx={{
+                  height: { xs: 110, md: 140 },
+                  p: 1,
+                  borderRadius: 2,
+                  flexDirection: "column",
+                  gap: 1,
+                  color: "common.white",
+                  background: categoryGradients[index % categoryGradients.length],
+                  textShadow: "0 1px 3px rgba(0,0,0,0.6)",
+                  "&:hover": { boxShadow: 4 },
+                }}
+              >
+                <Box component="span" sx={{ fontSize: "2rem" }} aria-hidden>
+                  {categoryIcons[category.name] || "📦"}
+                </Box>
+                <Typography component="span" fontWeight="bold" textAlign="center">
+                  {category.name}
+                </Typography>
+              </ButtonBase>
+            ))
+          : Array.from({ length: 6 }, (_, index) => (
+              <Skeleton key={index} variant="rounded" sx={{ height: { xs: 110, md: 140 } }} />
+            ))}
+      </Box>
+    </Container>
+  );
+};
+
+const ProductSection = ({ icon, title, subtitle, sort, load }) => {
+  const { t } = useTranslation();
+  const [attempt, setAttempt] = useState(0);
+  const [state, setState] = useState({ loading: true, products: [], error: "" });
+
   useEffect(() => {
-    const timer = setInterval(() => {
-      setCurrentTime(new Date());
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, []);
-
-  // Fetch top products from API
-  useEffect(() => {
-    const fetchTopProducts = async () => {
-      try {
-        // Fetch all 3 APIs in parallel
-        const [endingSoonRes, mostBidsRes, highestPriceRes] = await Promise.all([
-          productApi.getTopEndingProducts(5).catch(err => ({ success: false, products: [], error: err })),
-          productApi.getTopBidCountProducts(5).catch(err => ({ success: false, products: [], error: err })),
-          productApi.getTopPriceProducts(5).catch(err => ({ success: false, products: [], error: err })),
-        ]);
-
-        // Process ending soon products
-        if (endingSoonRes.success) {
-          const mappedProducts = (endingSoonRes.products || []).map(mapProductFromAPI);
-          setEndingSoonProducts(mappedProducts);
-          setLoading(prev => ({ ...prev, endingSoon: false }));
-          setErrors(prev => ({ ...prev, endingSoon: null }));
-        } else {
-          setEndingSoonProducts([]);
-          setLoading(prev => ({ ...prev, endingSoon: false }));
-          setErrors(prev => ({ ...prev, endingSoon: endingSoonRes.error?.message || 'Failed to load ending soon products' }));
-        }
-
-        // Process most bids products
-        if (mostBidsRes.success) {
-          const mappedProducts = (mostBidsRes.products || []).map(mapProductFromAPI);
-          setMostBidsProducts(mappedProducts);
-          setLoading(prev => ({ ...prev, mostBids: false }));
-          setErrors(prev => ({ ...prev, mostBids: null }));
-        } else {
-          setMostBidsProducts([]);
-          setLoading(prev => ({ ...prev, mostBids: false }));
-          setErrors(prev => ({ ...prev, mostBids: mostBidsRes.error?.message || 'Failed to load most popular products' }));
-        }
-
-        // Process highest price products
-        if (highestPriceRes.success) {
-          const mappedProducts = (highestPriceRes.products || [])
-            .map(mapProductFromAPI)
-            .sort((a, b) => b.currentPrice - a.currentPrice); // Sort by price: highest to lowest
-          setHighestPriceProducts(mappedProducts);
-          setLoading(prev => ({ ...prev, highestPrice: false }));
-          setErrors(prev => ({ ...prev, highestPrice: null }));
-        } else {
-          setHighestPriceProducts([]);
-          setLoading(prev => ({ ...prev, highestPrice: false }));
-          setErrors(prev => ({ ...prev, highestPrice: highestPriceRes.error?.message || 'Failed to load highest price products' }));
-        }
-      } catch (error) {
-        console.error('Error fetching top products:', error);
-        setLoading({ endingSoon: false, mostBids: false, highestPrice: false });
-        setErrors({
-          endingSoon: 'Failed to load products',
-          mostBids: 'Failed to load products',
-          highestPrice: 'Failed to load products',
+    let cancelled = false;
+    const refresh = () =>
+      load()
+        .then((response) => {
+          if (!cancelled) setState({ loading: false, products: response.products || [], error: "" });
+        })
+        .catch(() => {
+          if (cancelled) return;
+          // A failed background refresh keeps the products already on screen
+          setState((prev) =>
+            prev.products.length > 0
+              ? prev
+              : { loading: false, products: [], error: "Failed to load products. Please try again later." }
+          );
         });
-      }
+
+    refresh();
+    const timer = setInterval(refresh, REFRESH_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
     };
+  }, [load, attempt]);
 
-    // Fetch immediately on mount
-    fetchTopProducts();
-
-    // Set up interval to fetch every 1 minute (60000ms)
-    const interval = setInterval(fetchTopProducts, 60000);
-
-    // Cleanup interval on unmount
-    return () => clearInterval(interval);
-  }, []);
-
-  // Calculate time left
-  const getTimeLeft = (endTime) => {
-    if (!endTime) return "N/A";
-    const end = normalizeTimestamp(endTime);
-    const now = currentTime;
-    const diff = end - now;
-
-    if (diff <= 0) return "Ended";
-
-    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-    const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-    const seconds = Math.floor((diff % (1000 * 60)) / 1000);
-
-    // Pad numbers with leading zeros for consistent width
-    const pad = (num) => String(num).padStart(2, "0");
-
-    if (days > 0) return `${days}d ${pad(hours)}h ${pad(minutes)}m`;
-    if (hours > 0) return `${pad(hours)}h ${pad(minutes)}m ${pad(seconds)}s`;
-    return `${pad(minutes)}m ${pad(seconds)}s`;
+  const retry = () => {
+    setState({ loading: true, products: [], error: "" });
+    setAttempt((n) => n + 1);
   };
 
   return (
-    <Page title="Home - Online Auction Platform">
-      <Box sx={{ bgcolor: "grey.50", minHeight: "100vh" }}>
-        {/* Hero Banner Carousel */}
-        <Box
-          sx={{
-            position: "relative",
-            bgcolor: banners[currentBanner].backgroundColor,
-          }}
-        >
-          <Container maxWidth="xl">
-            <Box
-              sx={{
-                height: { xs: 300, md: 450 },
-                display: "flex",
-                alignItems: "center",
-                overflow: "hidden",
-              }}
-            >
-              <Box
-                component="img"
-                src={banners[currentBanner].image}
-                sx={{
-                  position: "absolute",
-                  top: 0,
-                  left: 0,
-                  width: "100%",
-                  height: "100%",
-                  objectFit: "cover",
-                }}
-              />
-              <Box
-                sx={{
-                  position: "relative",
-                  zIndex: 1,
-                  color: banners[currentBanner].textColor,
-                  py: 4,
-                }}
-              >
-                <Typography
-                  variant="h2"
-                  fontWeight="bold"
-                  gutterBottom
-                  sx={{ fontSize: { xs: "2rem", md: "3.5rem" } }}
-                >
-                  {banners[currentBanner].title}
-                </Typography>
-                <Typography
-                  variant="h5"
-                  sx={{
-                    mb: 4,
-                    opacity: 0.9,
-                    fontSize: { xs: "1rem", md: "1.5rem" },
-                  }}
-                >
-                  {banners[currentBanner].subtitle}
-                </Typography>
-              </Box>
-
-              {/* Banner Indicators */}
-              <Stack
-                direction="row"
-                spacing={1}
-                sx={{
-                  position: "absolute",
-                  bottom: 20,
-                  left: "50%",
-                  transform: "translateX(-50%)",
-                  zIndex: 2,
-                }}
-              >
-                {banners.map((_, index) => (
-                  <Box
-                    key={index}
-                    onClick={() => setCurrentBanner(index)}
-                    sx={{
-                      width: currentBanner === index ? 40 : 12,
-                      height: 12,
-                      borderRadius: 6,
-                      bgcolor:
-                        currentBanner === index
-                          ? "white"
-                          : "rgba(255,255,255,0.5)",
-                      cursor: "pointer",
-                      transition: "all 0.3s",
-                    }}
-                  />
-                ))}
-              </Stack>
-            </Box>
-          </Container>
-        </Box>
-
-        {/* Featured Categories */}
-        <Container maxWidth="xl" sx={{ py: 6 }}>
-          <Box sx={{ mb: 4 }}>
-            <Typography variant="h4" fontWeight="bold" gutterBottom>
-              Browse Categories
-            </Typography>
-            <Typography variant="body1" color="text.secondary">
-              Explore our diverse auction categories
-            </Typography>
-          </Box>
-          
-          {categoriesLoading ? (
-            <Box
-              sx={{
-                display: "flex",
-                flexWrap: "wrap",
-                gap: 3,
-                width: "100%",
-              }}
-            >
-              {[...Array(6)].map((_, index) => (
-                <Box
-                  key={`skeleton-category-${index}`}
-                  sx={{
-                    flex: {
-                      xs: "1 1 100%",
-                      sm: "1 1 calc(50% - 12px)",
-                      md: "1 1 calc(20%)",
-                    },
-                    height: 200,
-                  }}
-                >
-                  <Skeleton variant="rectangular" width="100%" height="100%" />
-                </Box>
-              ))}
-            </Box>
-          ) : (
-            <Box
-              sx={{
-                display: "flex",
-                flexWrap: "wrap",
-                gap: 3,
-                width: "100%",
-              }}
-            >
-              {categories.map((category, index) => (
-                <Box
-                  key={category.id}
-                  sx={{
-                    flex: {
-                      xs: "1 1 100%",
-                      sm: "1 1 calc(50% - 12px)",
-                      md: "1 1 calc(20%)",
-                    },
-                    height: 200,
-                    position: "relative",
-                    overflow: "hidden",
-                    border: "1px solid",
-                    borderColor: "grey.200",
-                    borderRadius: 3,
-                    transition: "all 0.3s",
-                    cursor: "pointer",
-                    "&:hover": {
-                      transform: "translateY(-8px)",
-                      boxShadow: "0 12px 32px rgba(0,0,0,0.15)",
-                    },
-                  }}
-                  onClick={() => navigate(`/category/${category.id}`)}
-                >
-                  {/* Gradient overlay */}
-                  <Box
-                    sx={{
-                      position: "absolute",
-                      top: 0,
-                      left: 0,
-                      width: "100%",
-                      height: "100%",
-                      background: categoryGradients[index % categoryGradients.length],
-                      opacity: 0.9,
-                    }}
-                  />
-
-                  {/* Card content */}
-                  <CardContent
-                    sx={{
-                      position: "relative",
-                      zIndex: 1,
-                      height: "100%",
-                      display: "flex",
-                      flexDirection: "column",
-                      justifyContent: "center",
-                      alignItems: "center",
-                      color: "white",
-                    }}
-                  >
-                    <Typography variant="h2" sx={{ mb: 1.5 }}>
-                      {categoryIcons[category.name] || '📦'}
-                    </Typography>
-                    <Typography variant="h5" fontWeight="bold" gutterBottom>
-                      {category.name}
-                    </Typography>
-                  </CardContent>
-                </Box>
-              ))}
-            </Box>
-          )}
-        </Container>
-
-        {/* Ending Soon Products */}
-        <Container maxWidth="xl" sx={{ py: 4 }}>
-          <Box
-            sx={{
-              mb: 3,
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-            }}
-          >
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-              <AccessTime sx={{ fontSize: 32, color: "error.main" }} />
-              <Box>
-                <Typography variant="h4" fontWeight="bold">
-                  Ending Soon
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Don't miss out on these auctions
-                </Typography>
-              </Box>
-            </Box>
-          </Box>
-          <TableContainer
-            component={Paper}
-            sx={{
-              boxShadow: "0 2px 8px rgba(0,0,0,0.08)",
-              border: "1px solid",
-              borderColor: "grey.200",
-            }}
-          >
-            <Table>
-              <TableHead>
-                <TableRow sx={{ bgcolor: "grey.100" }}>
-                  <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>
-                    Product
-                  </TableCell>
-                  <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>
-                    Condition
-                  </TableCell>
-                  <TableCell align="right" sx={{ fontWeight: 600, color: "text.secondary" }}>
-                    Current Bid
-                  </TableCell>
-                  <TableCell align="center" sx={{ fontWeight: 600, color: "text.secondary" }}>
-                    Bids
-                  </TableCell>
-                  <TableCell align="center" sx={{ fontWeight: 600, color: "text.secondary" }}>
-                    Time Left
-                  </TableCell>
-                  <TableCell align="center" sx={{ fontWeight: 600, color: "text.secondary" }}>
-                    Action
-                  </TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {loading.endingSoon ? (
-                  [...Array(5)].map((_, index) => (
-                    <TableRow key={`skeleton-ending-${index}`}>
-                      <TableCell>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                          <Skeleton variant="rectangular" width={60} height={60} />
-                          <Skeleton variant="text" width={250} height={20} />
-                        </Box>
-                      </TableCell>
-                      <TableCell>
-                        <Skeleton variant="text" width={80} height={32} />
-                      </TableCell>
-                      <TableCell align="right">
-                        <Skeleton variant="text" width={100} height={24} />
-                      </TableCell>
-                      <TableCell align="center">
-                        <Skeleton variant="text" width={50} height={24} />
-                      </TableCell>
-                      <TableCell align="center">
-                        <Skeleton variant="text" width={85} height={24} />
-                      </TableCell>
-                      <TableCell align="center">
-                        <Skeleton variant="text" width={80} height={36} />
-                      </TableCell>
-                    </TableRow>
-                  ))
-                ) : errors.endingSoon ? (
-                  <TableRow>
-                    <TableCell colSpan={6}>
-                      <Alert severity="error">{errors.endingSoon}</Alert>
-                    </TableCell>
-                  </TableRow>
-                ) : endingSoonProducts.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={6} align="center" sx={{ py: 5 }}>
-                      <Typography color="text.secondary">No products available</Typography>
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  endingSoonProducts.map((product, index) => (
-                    <TableRow
-                      key={`ending-soon-${product.id}-${index}`}
-                      hover
-                      sx={{ cursor: "pointer" }}
-                      onClick={() => navigate(`/product/${product.id}`)}
-                    >
-                      <TableCell>
-                        <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-                          <Box
-                            component="img"
-                            src={product.image}
-                            alt={product.title}
-                            sx={{
-                              width: 60,
-                              height: 60,
-                              objectFit: "cover",
-                              borderRadius: 1,
-                              border: "1px solid",
-                              borderColor: "grey.200",
-                            }}
-                          />
-                          <Typography
-                            variant="body2"
-                            fontWeight={500}
-                            sx={{ maxWidth: 300 }}
-                          >
-                            {product.title}
-                          </Typography>
-                        </Box>
-                      </TableCell>
-                      <TableCell>
-                        <Chip
-                          label={product.condition}
-                          size="small"
-                          color={product.condition === "New" ? "success" : "default"}
-                          sx={{ fontWeight: 600 }}
-                        />
-                      </TableCell>
-                      <TableCell align="right">
-                        <Typography variant="body1" fontWeight="bold" color="primary">
-                          {formatPrice(product.currentPrice)}
-                        </Typography>
-                      </TableCell>
-                      <TableCell align="center">
-                        <Box
-                          sx={{
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            gap: 0.5,
-                          }}
-                        >
-                          <LocalOffer sx={{ fontSize: 16, color: "primary.main" }} />
-                          <Typography variant="body2" fontWeight={600}>
-                            {product.bidCount}
-                          </Typography>
-                        </Box>
-                      </TableCell>
-                      <TableCell align="center">
-                        <Box
-                          sx={{
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            gap: 0.5,
-                          }}
-                        >
-                          <AccessTime sx={{ fontSize: 16, color: "error.main" }} />
-                          <Typography
-                            variant="body2"
-                            color="error.main"
-                            fontWeight={600}
-                            sx={{
-                              minWidth: "85px",
-                              fontVariantNumeric: "tabular-nums",
-                            }}
-                          >
-                            {getTimeLeft(product.endTime)}
-                          </Typography>
-                        </Box>
-                      </TableCell>
-                      <TableCell align="center">
-                        <Button
-                          variant="contained"
-                          size="small"
-                          disabled={getTimeLeft(product.endTime) === "Ended"}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            navigate(`/product/${product.id}`);
-                          }}
-                          sx={{ textTransform: "none", fontWeight: 600 }}
-                        >
-                          {getTimeLeft(product.endTime) === "Ended" ? "Ended" : "Bid Now"}
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </TableContainer>
-        </Container>
-
-        {/* Most Bids Products */}
-        <Container maxWidth="xl" sx={{ py: 4 }}>
-          <Box
-            sx={{
-              mb: 3,
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-            }}
-          >
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-              <Gavel sx={{ fontSize: 32, color: "primary.main" }} />
-              <Box>
-                <Typography variant="h4" fontWeight="bold">
-                  Most Popular
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Trending auctions with the most bids
-                </Typography>
-              </Box>
-            </Box>
-          </Box>
-          <TableContainer
-            component={Paper}
-            sx={{
-              boxShadow: "0 2px 8px rgba(0,0,0,0.08)",
-              border: "1px solid",
-              borderColor: "grey.200",
-            }}
-          >
-            <Table>
-              <TableHead>
-                <TableRow sx={{ bgcolor: "grey.100" }}>
-                  <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>
-                    Product
-                  </TableCell>
-                  <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>
-                    Condition
-                  </TableCell>
-                  <TableCell align="right" sx={{ fontWeight: 600, color: "text.secondary" }}>
-                    Current Bid
-                  </TableCell>
-                  <TableCell align="center" sx={{ fontWeight: 600, color: "text.secondary" }}>
-                    Bids
-                  </TableCell>
-                  <TableCell align="center" sx={{ fontWeight: 600, color: "text.secondary" }}>
-                    Time Left
-                  </TableCell>
-                  <TableCell align="center" sx={{ fontWeight: 600, color: "text.secondary" }}>
-                    Action
-                  </TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {loading.mostBids ? (
-                  [...Array(5)].map((_, index) => (
-                    <TableRow key={`skeleton-bids-${index}`}>
-                      <TableCell>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                          <Skeleton variant="rectangular" width={60} height={60} />
-                          <Skeleton variant="text" width={250} height={20} />
-                        </Box>
-                      </TableCell>
-                      <TableCell>
-                        <Skeleton variant="text" width={80} height={32} />
-                      </TableCell>
-                      <TableCell align="right">
-                        <Skeleton variant="text" width={100} height={24} />
-                      </TableCell>
-                      <TableCell align="center">
-                        <Skeleton variant="text" width={50} height={24} />
-                      </TableCell>
-                      <TableCell align="center">
-                        <Skeleton variant="text" width={85} height={24} />
-                      </TableCell>
-                      <TableCell align="center">
-                        <Skeleton variant="text" width={80} height={36} />
-                      </TableCell>
-                    </TableRow>
-                  ))
-                ) : errors.mostBids ? (
-                  <TableRow>
-                    <TableCell colSpan={6}>
-                      <Alert severity="error">{errors.mostBids}</Alert>
-                    </TableCell>
-                  </TableRow>
-                ) : mostBidsProducts.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={6} align="center" sx={{ py: 5 }}>
-                      <Typography color="text.secondary">No products available</Typography>
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  mostBidsProducts.map((product, index) => (
-                    <TableRow
-                      key={`most-bids-${product.id}-${index}`}
-                      hover
-                      sx={{ cursor: "pointer" }}
-                      onClick={() => navigate(`/product/${product.id}`)}
-                    >
-                      <TableCell>
-                        <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-                          <Box
-                            component="img"
-                            src={product.image}
-                            alt={product.title}
-                            sx={{
-                              width: 60,
-                              height: 60,
-                              objectFit: "cover",
-                              borderRadius: 1,
-                              border: "1px solid",
-                              borderColor: "grey.200",
-                            }}
-                          />
-                          <Typography
-                            variant="body2"
-                            fontWeight={500}
-                            sx={{ maxWidth: 300 }}
-                          >
-                            {product.title}
-                          </Typography>
-                        </Box>
-                      </TableCell>
-                      <TableCell>
-                        <Chip
-                          label={product.condition}
-                          size="small"
-                          color={product.condition === "New" ? "success" : "default"}
-                          sx={{ fontWeight: 600 }}
-                        />
-                      </TableCell>
-                      <TableCell align="right">
-                        <Typography variant="body1" fontWeight="bold" color="primary">
-                          {formatPrice(product.currentPrice)}
-                        </Typography>
-                      </TableCell>
-                      <TableCell align="center">
-                        <Box
-                          sx={{
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            gap: 0.5,
-                          }}
-                        >
-                          <LocalOffer sx={{ fontSize: 16, color: "primary.main" }} />
-                          <Typography variant="body2" fontWeight={600}>
-                            {product.bidCount}
-                          </Typography>
-                        </Box>
-                      </TableCell>
-                      <TableCell align="center">
-                        <Box
-                          sx={{
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            gap: 0.5,
-                          }}
-                        >
-                          <AccessTime sx={{ fontSize: 16, color: "text.secondary" }} />
-                          <Typography
-                            variant="body2"
-                            color="text.secondary"
-                            fontWeight={600}
-                            sx={{
-                              minWidth: "85px",
-                              fontVariantNumeric: "tabular-nums",
-                            }}
-                          >
-                            {getTimeLeft(product.endTime)}
-                          </Typography>
-                        </Box>
-                      </TableCell>
-                      <TableCell align="center">
-                        <Button
-                          variant="contained"
-                          size="small"
-                          disabled={getTimeLeft(product.endTime) === "Ended"}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            navigate(`/product/${product.id}`);
-                          }}
-                          sx={{ textTransform: "none", fontWeight: 600 }}
-                        >
-                          {getTimeLeft(product.endTime) === "Ended" ? "Ended" : "Bid Now"}
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </TableContainer>
-        </Container>
-
-        {/* Top Price Products Section */}
-        <Container maxWidth="xl" sx={{ mt: 6, mb: 6 }}>
+    <Container maxWidth="xl" component="section" sx={{ py: { xs: 3, md: 4 } }}>
+      <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={2} sx={{ mb: 2 }}>
+        <Stack direction="row" spacing={1.5} alignItems="center">
+          {icon}
           <Box>
-            <Box
-              sx={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                mb: 3,
-              }}
-            >
-              <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-                <LocalOffer sx={{ color: "warning.main", fontSize: 28 }} />
-                <Typography variant="h5" fontWeight={700}>
-                  💰 Top Price Products
-                </Typography>
-              </Box>
-              <Button
-                endIcon={<ArrowForward />}
-                onClick={() => navigate("/search")}
-                sx={{ textTransform: "none", fontWeight: 600 }}
-              >
-                View All
-              </Button>
-            </Box>
-
-            <TableContainer
-              component={Paper}
-              sx={{
-                boxShadow: "0 2px 8px rgba(0,0,0,0.08)",
-              }}
-            >
-              <Table>
-                <TableHead>
-                  <TableRow sx={{ bgcolor: "grey.50" }}>
-                    <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>
-                      Product
-                    </TableCell>
-                    <TableCell sx={{ fontWeight: 600, color: "text.secondary" }}>
-                      Condition
-                    </TableCell>
-                    <TableCell align="right" sx={{ fontWeight: 600, color: "text.secondary" }}>
-                      Current Price
-                    </TableCell>
-                    <TableCell align="center" sx={{ fontWeight: 600, color: "text.secondary" }}>
-                      Bids
-                    </TableCell>
-                    <TableCell align="center" sx={{ fontWeight: 600, color: "text.secondary" }}>
-                      Time Left
-                    </TableCell>
-                    <TableCell align="center" sx={{ fontWeight: 600, color: "text.secondary" }}>
-                      Action
-                    </TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {loading.highestPrice ? (
-                    [...Array(5)].map((_, index) => (
-                      <TableRow key={`skeleton-price-${index}`}>
-                        <TableCell>
-                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                            <Skeleton variant="rectangular" width={60} height={60} />
-                            <Skeleton variant="text" width={250} height={20} />
-                          </Box>
-                        </TableCell>
-                        <TableCell>
-                          <Skeleton variant="text" width={80} height={32} />
-                        </TableCell>
-                        <TableCell align="right">
-                          <Skeleton variant="text" width={100} height={24} />
-                        </TableCell>
-                        <TableCell align="center">
-                          <Skeleton variant="text" width={50} height={24} />
-                        </TableCell>
-                        <TableCell align="center">
-                          <Skeleton variant="text" width={85} height={24} />
-                        </TableCell>
-                        <TableCell align="center">
-                          <Skeleton variant="text" width={80} height={36} />
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  ) : errors.highestPrice ? (
-                    <TableRow>
-                      <TableCell colSpan={6}>
-                        <Alert severity="error">{errors.highestPrice}</Alert>
-                      </TableCell>
-                    </TableRow>
-                  ) : highestPriceProducts.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={6} align="center" sx={{ py: 5 }}>
-                        <Typography color="text.secondary">No products available</Typography>
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    highestPriceProducts.map((product, index) => (
-                      <TableRow
-                        key={`highest-price-${product.id}-${index}`}
-                        hover
-                        sx={{ cursor: "pointer" }}
-                        onClick={() => navigate(`/product/${product.id}`)}
-                      >
-                        <TableCell>
-                          <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-                            <Box
-                              component="img"
-                              src={product.image}
-                              alt={product.title}
-                              sx={{
-                                width: 60,
-                                height: 60,
-                                objectFit: "cover",
-                                borderRadius: 1,
-                                border: "1px solid",
-                                borderColor: "grey.200",
-                              }}
-                            />
-                            <Typography
-                              variant="body2"
-                              fontWeight={500}
-                              sx={{ maxWidth: 300 }}
-                            >
-                              {product.title}
-                            </Typography>
-                          </Box>
-                        </TableCell>
-                        <TableCell>
-                          <Chip
-                            label={product.condition}
-                            size="small"
-                            color={product.condition === "New" ? "success" : "default"}
-                          />
-                        </TableCell>
-                        <TableCell align="right">
-                          <Typography
-                            variant="h6"
-                            fontWeight={700}
-                            color="warning.main"
-                            sx={{ fontVariantNumeric: "tabular-nums" }}
-                          >
-                            {formatPrice(product.currentPrice)}
-                          </Typography>
-                        </TableCell>
-                        <TableCell align="center">
-                          <Box
-                            sx={{
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              gap: 0.5,
-                            }}
-                          >
-                            <Gavel sx={{ fontSize: 16, color: "text.secondary" }} />
-                            <Typography
-                              variant="body2"
-                              color="text.secondary"
-                              sx={{ fontVariantNumeric: "tabular-nums" }}
-                            >
-                              {product.bidCount}
-                            </Typography>
-                          </Box>
-                        </TableCell>
-                        <TableCell align="center">
-                          <Box
-                            sx={{
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              gap: 0.5,
-                            }}
-                          >
-                            <AccessTime sx={{ fontSize: 16, color: "text.secondary" }} />
-                            <Typography
-                              variant="body2"
-                              color="text.secondary"
-                              fontWeight={600}
-                              sx={{
-                                minWidth: "85px",
-                                fontVariantNumeric: "tabular-nums",
-                              }}
-                            >
-                              {getTimeLeft(product.endTime)}
-                            </Typography>
-                          </Box>
-                        </TableCell>
-                        <TableCell align="center">
-                          <Button
-                            variant="contained"
-                            size="small"
-                            disabled={getTimeLeft(product.endTime) === "Ended"}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              navigate(`/product/${product.id}`);
-                            }}
-                            sx={{ textTransform: "none", fontWeight: 600 }}
-                          >
-                            {getTimeLeft(product.endTime) === "Ended" ? "Ended" : "Bid Now"}
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </TableContainer>
+            <Typography variant="h5" component="h2" fontWeight="bold">
+              {t(title)}
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              {t(subtitle)}
+            </Typography>
           </Box>
-        </Container>
+        </Stack>
+        <Button
+          component={RouterLink}
+          to={`/search?sort=${sort}`}
+          endIcon={<ArrowForward />}
+          sx={{ flexShrink: 0 }}
+        >
+          {t("View all")}
+        </Button>
+      </Stack>
+      {state.error ? (
+        <ErrorState message={state.error} onRetry={retry} />
+      ) : !state.loading && state.products.length === 0 ? (
+        <EmptyState title={t("No products available")} />
+      ) : (
+        <ProductGrid products={state.products} loading={state.loading} skeletonCount={5} />
+      )}
+    </Container>
+  );
+};
+
+const REFRESH_MS = 60000;
+
+const loadEndingSoon = () => productApi.getTopEndingProducts(5);
+const loadMostBids = () => productApi.getTopBidCountProducts(5);
+const loadHighestPrice = () => productApi.getTopPriceProducts(5);
+
+const HomePage = () => {
+  const { t } = useTranslation();
+
+  return (
+    <Page title={t("Home - Online Auction Platform")}>
+      <Box sx={{ bgcolor: "grey.50", minHeight: "100vh", pb: 4 }}>
+        <Banner />
+        <CategorySection />
+        <ProductSection
+          icon={<AccessTime sx={{ fontSize: 32, color: "error.main" }} />}
+          title={t('Ending Soon')}
+          subtitle={t('Don\'t miss out on these auctions')}
+          sort="ENDING_SOON_DESC"
+          load={loadEndingSoon}
+        />
+        <ProductSection
+          icon={<Gavel sx={{ fontSize: 32, color: "primary.main" }} />}
+          title={t('Most Popular')}
+          subtitle={t('Trending auctions with the most bids')}
+          sort="MOST_BIDS"
+          load={loadMostBids}
+        />
+        <ProductSection
+          icon={<LocalOffer sx={{ fontSize: 32, color: "success.main" }} />}
+          title={t('Highest Prices')}
+          subtitle={t('The most valuable items on auction')}
+          sort="PRICE_DESC"
+          load={loadHighestPrice}
+        />
       </Box>
     </Page>
   );

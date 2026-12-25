@@ -1,4 +1,4 @@
-# Lint and build the SPA. Shared by ci.yml (every change) and
+# Lint, test and build the SPA. Shared by ci.yml (every change) and
 # frontend-release.yml (tagged releases) so that a release is built by exactly
 # the steps that validated the change.
 name: Frontend build
@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   build:
-    name: Lint and build
+    name: Lint, test and build
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -52,6 +52,9 @@ jobs:
         # Problems that predate this gate are listed in eslint-suppressions.json,
         # so only new ones fail. See .github/CI.md.
         run: npm run lint
+
+      - name: Unit tests
+        run: npm test
 
       - name: Build
         # Vite inlines these into the bundle, so they are public by definition:

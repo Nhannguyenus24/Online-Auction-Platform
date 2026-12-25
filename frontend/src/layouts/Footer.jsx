@@ -11,8 +11,10 @@ import {
   LocationOn,
   Gavel,
 } from '@mui/icons-material';
+import { useTranslation } from '../i18n/useTranslation';
 
 const Footer = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
 
   const footerLinks = {
@@ -46,16 +48,15 @@ const Footer = () => {
       <Container maxWidth="xl">
         <Grid container spacing={4}>
           {/* Company Info */}
-          <Grid item xs={12} md={4}>
+          <Grid size={{ xs: 12, md: 4 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
               <Gavel sx={{ fontSize: 32, color: 'primary.main' }} />
               <Typography variant="h5" fontWeight="bold">
-                Auction Platform
+                {t('Auction Platform')}
               </Typography>
             </Box>
             <Typography variant="body2" color="grey.400" sx={{ mb: 3, lineHeight: 1.8 }}>
-              Vietnam's leading online auction platform. Connecting bidders and sellers 
-              with thousands of high-quality products every day.
+              {t('Vietnam\'s leading online auction platform. Connecting bidders and sellers with thousands of high-quality products every day.')}
             </Typography>
             
             {/* Contact Info */}
@@ -63,7 +64,7 @@ const Footer = () => {
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                 <Email sx={{ fontSize: 20, color: 'primary.main' }} />
                 <Typography variant="body2" color="grey.400">
-                  nhannguyentrong355@gmail.com
+                  {t('nhannguyentrong355@gmail.com')}
                 </Typography>
               </Box>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
@@ -75,19 +76,19 @@ const Footer = () => {
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                 <LocationOn sx={{ fontSize: 20, color: 'primary.main' }} />
                 <Typography variant="body2" color="grey.400">
-                  237 Nguyen Van Cu, District 5, Ho Chi Minh City
+                  {t('237 Nguyen Van Cu, District 5, Ho Chi Minh City')}
                 </Typography>
               </Box>
             </Stack>
           </Grid>
 
           {/* Quick Links */}
-          <Grid item xs={12} md={8}>
+          <Grid size={{ xs: 12, md: 8 }}>
             <Grid container spacing={3}>
               {/* Company */}
-              <Grid item xs={6} sm={3}>
+              <Grid size={{ xs: 6, sm: 3 }}>
                 <Typography variant="h6" fontWeight="bold" gutterBottom sx={{ mb: 2 }}>
-                  Company
+                  {t('Company')}
                 </Typography>
                 <Stack spacing={1.5}>
                   {footerLinks.company.map((link) => (
@@ -106,16 +107,16 @@ const Footer = () => {
                         transition: 'color 0.2s',
                       }}
                     >
-                      {link.label}
+                      {t(link.label)}
                     </Link>
                   ))}
                 </Stack>
               </Grid>
 
               {/* Support */}
-              <Grid item xs={6} sm={3}>
+              <Grid size={{ xs: 6, sm: 3 }}>
                 <Typography variant="h6" fontWeight="bold" gutterBottom sx={{ mb: 2 }}>
-                  Support
+                  {t('Support')}
                 </Typography>
                 <Stack spacing={1.5}>
                   {footerLinks.support.map((link) => (
@@ -134,16 +135,16 @@ const Footer = () => {
                         transition: 'color 0.2s',
                       }}
                     >
-                      {link.label}
+                      {t(link.label)}
                     </Link>
                   ))}
                 </Stack>
               </Grid>
 
               {/* Policies */}
-              <Grid item xs={6} sm={3}>
+              <Grid size={{ xs: 6, sm: 3 }}>
                 <Typography variant="h6" fontWeight="bold" gutterBottom sx={{ mb: 2 }}>
-                  Policies
+                  {t('Policies')}
                 </Typography>
                 <Stack spacing={1.5}>
                   {footerLinks.policies.map((link) => (
@@ -162,7 +163,7 @@ const Footer = () => {
                         transition: 'color 0.2s',
                       }}
                     >
-                      {link.label}
+                      {t(link.label)}
                     </Link>
                   ))}
                 </Stack>
@@ -185,7 +186,7 @@ const Footer = () => {
         >
           {/* Copyright */}
           <Typography variant="body2" color="grey.500">
-            © {new Date().getFullYear()} Auction Platform. All rights reserved.
+            © {new Date().getFullYear()} {t('Auction Platform. All rights reserved.')}
           </Typography>
 
           {/* Social Media */}
@@ -199,7 +200,7 @@ const Footer = () => {
                   bgcolor: 'rgba(24, 119, 242, 0.1)',
                 },
               }}
-              aria-label="Facebook"
+              aria-label={t('Facebook')}
             >
               <Facebook />
             </IconButton>
@@ -212,7 +213,7 @@ const Footer = () => {
                   bgcolor: 'rgba(29, 161, 242, 0.1)',
                 },
               }}
-              aria-label="Twitter"
+              aria-label={t('Twitter')}
             >
               <Twitter />
             </IconButton>
@@ -225,7 +226,7 @@ const Footer = () => {
                   bgcolor: 'rgba(228, 64, 95, 0.1)',
                 },
               }}
-              aria-label="Instagram"
+              aria-label={t('Instagram')}
             >
               <Instagram />
             </IconButton>
@@ -238,7 +239,7 @@ const Footer = () => {
                   bgcolor: 'rgba(0, 119, 181, 0.1)',
                 },
               }}
-              aria-label="LinkedIn"
+              aria-label={t('LinkedIn')}
             >
               <LinkedIn />
             </IconButton>
@@ -251,7 +252,7 @@ const Footer = () => {
                   bgcolor: 'rgba(255, 0, 0, 0.1)',
                 },
               }}
-              aria-label="YouTube"
+              aria-label={t('YouTube')}
             >
               <YouTube />
             </IconButton>

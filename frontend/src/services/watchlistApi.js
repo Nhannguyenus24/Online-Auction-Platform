@@ -7,6 +7,10 @@
 
 import axiosInstance from '../utils/axios';
 
+// Lets the header refresh its badge when an item is saved or removed elsewhere.
+export const WATCHLIST_CHANGED = 'watchlist-changed';
+const notifyChanged = () => window.dispatchEvent(new Event(WATCHLIST_CHANGED));
+
 export const watchlistApi = {
   /**
    * Get user's watchlist with pagination
@@ -51,6 +55,7 @@ export const watchlistApi = {
     return axiosInstance.post('/api/bidder/watchlist', { productId }).then((response) => {
       
       if (response.data.success) {
+        notifyChanged();
         return {
           success: true,
           watchlistId: response.data.watchlistId,
@@ -74,6 +79,7 @@ export const watchlistApi = {
   removeFromWatchlist: (productId) => {
     return axiosInstance.delete(`/api/bidder/watchlist/${productId}`).then((response) => {
       if (response.data.success) {
+        notifyChanged();
         return {
           success: true,
           message: response.data.message || 'Product removed from watchlist',
