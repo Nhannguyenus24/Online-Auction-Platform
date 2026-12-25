@@ -14,6 +14,7 @@
 #   validate-commit-msg.sh --message "<text>"   # read message from an argument
 #   validate-commit-msg.sh --rev <sha>          # read message from a git object
 #   validate-commit-msg.sh --range <a>..<b>     # validate every non-merge commit in a range
+#                                               # EXCLUDE_REF=<ref> skips commits already on that ref
 #   cat msg | validate-commit-msg.sh            # read message from stdin
 #
 # Exit code: 0 when every message passes (warnings do not fail), 1 otherwise.
@@ -209,7 +210,7 @@ main() {
     stdin)   validate_message "$(cat)" 'commit message' ;;
     range)
       local revs count=0
-      revs=$(git rev-list --no-merges "$value") || { echo "invalid range: $value" >&2; exit 2; }
+      revs=$(git rev-list --no-merges "$value" ${EXCLUDE_REF:+--not "$EXCLUDE_REF"}) || { echo "invalid range: $value" >&2; exit 2; }
       if [[ -z $revs ]]; then
         echo "${YELLOW}No commits to validate in range ${value}${RESET}"
         exit 0
