@@ -11,8 +11,11 @@ import com.auction.entities.database.ProductBan;
 import com.auction.utils.ServiceExceptionUtils;
 import com.auction.utils.TimeUtils;
 
+import products.repository.BidPatternRepository;
+import products.repository.BidPatternRepository.SuspiciousPair;
 import products.repository.CategoryRepository;
 import products.repository.ProductRepository;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 @Service
@@ -21,11 +24,23 @@ public class AdminService {
     
     private final CategoryRepository categoryRepository;
     private final ProductRepository productRepository;
+    private final BidPatternRepository bidPatterns;
 
     public AdminService(CategoryRepository categoryRepository, 
-                       ProductRepository productRepository) {
+                       ProductRepository productRepository,
+                       BidPatternRepository bidPatterns) {
         this.categoryRepository = categoryRepository;
         this.productRepository = productRepository;
+        this.bidPatterns = bidPatterns;
+    }
+
+    // ============================================================================
+    // FRAUD
+    // ============================================================================
+
+    /** Pairs that look like a seller pushing up prices with a second account. */
+    public Flux<SuspiciousPair> suspiciousBidders(int days, int minAuctions) {
+        return bidPatterns.findSuspiciousPairs(TimeUtils.now().minusDays(days), minAuctions);
     }
 
     // ============================================================================

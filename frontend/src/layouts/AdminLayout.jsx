@@ -67,6 +67,7 @@ const AdminLayout = () => {
         { title: 'Users', path: '/admin/users', icon: <PeopleIcon /> },
         { title: 'Products', path: '/admin/products', icon: <InventoryIcon /> },
         { title: 'Categories', path: '/admin/categories', icon: <CategoryIcon /> },
+        { title: 'Suspicious bidders', path: '/admin/suspicious-bidders', icon: <GavelIcon /> },
       ],
     },
     // {

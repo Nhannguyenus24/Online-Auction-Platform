@@ -82,6 +82,7 @@ export default function Router() {
         { path: "users", element: <UserManagementPage /> },
         { path: "categories", element: <CategoryManagementPage /> },
         { path: "products", element: <ProductManagementPage /> },
+        { path: "suspicious-bidders", element: <SuspiciousBiddersPage /> },
         { path: "", element: <Navigate to="/admin/dashboard" replace /> },
       ],
     },
@@ -153,6 +154,9 @@ const CategoryManagementPage = Loadable(
 );
 const ProductManagementPage = Loadable(
   lazy(() => import("../pages/admin/ProductManagementPage.jsx"))
+);
+const SuspiciousBiddersPage = Loadable(
+  lazy(() => import("../pages/admin/SuspiciousBiddersPage.jsx"))
 );
 
 //SELLER

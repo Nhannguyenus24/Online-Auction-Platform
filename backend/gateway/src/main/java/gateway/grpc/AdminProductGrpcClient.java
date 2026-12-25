@@ -92,4 +92,10 @@ public class AdminProductGrpcClient {
             .doOnError(e -> log.error("Error removing product {}: {}", request.getProductId(), e.getMessage()))
             .onErrorMap(e -> new RuntimeException("Failed to remove product: " + e.getMessage(), e));
     }
+
+    /** Bidders who often bid on one seller's auctions and rarely win. */
+    public Mono<SuspiciousBiddersResponse> getSuspiciousBidders(SuspiciousBiddersRequest request) {
+        return adminProductServiceStub.getSuspiciousBidders(Mono.just(request))
+            .timeout(java.time.Duration.ofMillis(GrpcConstants.MEDIUM_TIMEOUT_MS));
+    }
 }

@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.auction.proto.admin.product.CreateCategoryRequest;
 import com.auction.proto.admin.product.DeleteCategoryRequest;
 import com.auction.proto.admin.product.RemoveProductRequest;
+import com.auction.proto.admin.product.SuspiciousBiddersRequest;
 import com.auction.proto.admin.product.UpdateCategoryRequest;
 import com.auction.proto.admin.user.ApproveUpgradeRequestRequest;
 import com.auction.proto.admin.user.GetAllUsersRequest;
@@ -42,6 +43,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 
 @RestController
 @RequestMapping("/api/admin")
@@ -602,6 +604,32 @@ public class AdminController {
                 .body(ApiResponse.internalServerError("Failed to remove product: " + e.getMessage()));
         }
     }
+
+    // ============================================================================
+    // FRAUD
+    // ============================================================================
+
+    @GetMapping("/suspicious-bidders")
+    @Operation(summary = "Get suspicious bidders", description = "Bidders who often bid on one seller's auctions and rarely win. "
+        + "A reason to look closer, not a proof. Requires admin authentication.")
+    public ResponseEntity<ApiResponse<List<SuspiciousBidderDto>>> getSuspiciousBidders(
+            @Parameter(description = "Look at auctions that ended in the last so many days")
+            @RequestParam(defaultValue = "90") @Min(1) @Max(365) int days,
+            @Parameter(description = "Ignore pairs that met in fewer auctions")
+            @RequestParam(defaultValue = "5") @Min(2) @Max(1000) int minAuctions) {
+        List<SuspiciousBidderDto> bidders = adminProductGrpcClient.getSuspiciousBidders(SuspiciousBiddersRequest.newBuilder()
+                .setDays(days)
+                .setMinAuctions(minAuctions)
+                .build())
+            .block().getBiddersList().stream()
+            .map(b -> new SuspiciousBidderDto(b.getSellerId(), b.getSellerName(), b.getBidderId(), b.getBidderName(),
+                b.getSharedAuctions(), b.getWonAuctions(), b.getAllAuctions()))
+            .toList();
+        return ResponseEntity.ok(ApiResponse.ok(bidders));
+    }
+
+    public record SuspiciousBidderDto(int sellerId, String sellerName, int bidderId, String bidderName,
+                                      int sharedAuctions, int wonAuctions, int allAuctions) {}
 
     // ============================================================================
     // REQUEST DTOs
