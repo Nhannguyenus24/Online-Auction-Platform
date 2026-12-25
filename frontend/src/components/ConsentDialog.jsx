@@ -14,6 +14,7 @@ import {
   IconButton,
 } from '@mui/material';
 import { Close, CheckCircle } from '@mui/icons-material';
+import { useTranslation } from '../i18n/useTranslation';
 
 const ConsentDialog = ({
   open,
@@ -29,6 +30,7 @@ const ConsentDialog = ({
   maxWidth = 'sm',
   showCloseButton = true,
 }) => {
+  const { t } = useTranslation();
   const [checked, setChecked] = useState(false);
 
   const handleAccept = () => {
@@ -78,7 +80,7 @@ const ConsentDialog = ({
         </Typography>
         {showCloseButton && (
           <IconButton
-            aria-label="close"
+            aria-label={t('close')}
             onClick={handleClose}
             size="small"
             sx={{

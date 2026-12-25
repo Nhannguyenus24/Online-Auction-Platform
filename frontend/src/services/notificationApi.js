@@ -33,7 +33,7 @@ const formatNotificationMessage = (notif) => {
         : notif.payload;
       
       // You can customize message based on type and payload
-      return `Activity on product ${payload.product_id || 'item'}`;
+      return payload.product_id || payload.productId ? 'Open to see the product' : 'You have a new notification';
     }
   } catch (e) {
     // Ignore parsing errors

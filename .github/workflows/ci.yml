@@ -74,6 +74,11 @@ jobs:
         run: |
           set -euo pipefail
           base=$(.github/scripts/resolve-base.sh)
+          # Merging the default branch into a feature branch brings its commits
+          # along. They are already merged, so only check what the branch adds.
+          if [ "$GITHUB_REF_NAME" != "$DEFAULT_BRANCH" ]; then
+            export EXCLUDE_REF="origin/$DEFAULT_BRANCH"
+          fi
           .github/scripts/validate-commit-msg.sh --range "${base}..HEAD"
 
   # ---------------------------------------------------------------------------
@@ -254,18 +259,18 @@ jobs:
         working-directory: backend
 
     # Spring context tests boot against real infrastructure, mirroring
-    # docker-compose.yml so the defaults in application.properties just work.
-    # Concurrency tests start their own containers (Testcontainers).
+    # docker-compose.yml. The passwords are made per run and only guard these
+    # throwaway containers. Concurrency tests start their own (Testcontainers).
     services:
       mysql:
         image: mysql:8.0
         env:
-          MYSQL_ROOT_PASSWORD: root123
+          MYSQL_ROOT_PASSWORD: ci-${{ github.run_id }}
           MYSQL_DATABASE: mydb
         ports:
           - 3306:3306
         options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot123"
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci-${{ github.run_id }}"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=12
@@ -282,7 +287,7 @@ jobs:
         image: rabbitmq:3.13-management-alpine
         env:
           RABBITMQ_DEFAULT_USER: admin
-          RABBITMQ_DEFAULT_PASS: admin123
+          RABBITMQ_DEFAULT_PASS: ci-${{ github.run_id }}
         ports:
           - 5672:5672
           - 15672:15672
@@ -298,13 +303,14 @@ jobs:
       GRPC_INTERNAL_TOKEN: ci-internal-token-minimum-32-characters-long
       MYSQL_URL: r2dbc:mysql://localhost:3306/mydb
       MYSQL_USER: root
-      MYSQL_PASSWORD: root123
+      MYSQL_PASSWORD: ci-${{ github.run_id }}
+      CHAT_DB_PASSWORD: ci-${{ github.run_id }}
       REDIS_HOST: localhost
       REDIS_PORT: '6379'
       RABBITMQ_HOST: localhost
       RABBITMQ_PORT: '5672'
       RABBITMQ_USER: admin
-      RABBITMQ_PASSWORD: admin123
+      RABBITMQ_PASSWORD: ci-${{ github.run_id }}
       MODULE: ${{ matrix.module }}
 
     steps:
@@ -326,8 +332,8 @@ jobs:
           set -euo pipefail
           for file in $(printf '%s\n' products/src/main/resources/db/migration/V*.sql | sort -V); do
             echo "$file"
-            docker run --rm -i --network host mysql:8.0 \
-              mysql -h 127.0.0.1 -P 3306 -uroot -proot123 mydb < "$file"
+            docker run --rm -i --network host -e MYSQL_PWD="$MYSQL_PASSWORD" mysql:8.0 \
+              mysql -h 127.0.0.1 -P 3306 -uroot mydb < "$file"
           done
 
       - name: Compile the module and its dependencies

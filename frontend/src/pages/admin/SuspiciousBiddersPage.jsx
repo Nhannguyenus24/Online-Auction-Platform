@@ -16,12 +16,14 @@ import {
   Typography,
 } from '@mui/material';
 import { Link as RouterLink } from 'react-router-dom';
+import { useTranslation } from '../../i18n/useTranslation';
 import { adminApi } from '../../services/adminApi';
 
 const PERIODS = [30, 90, 365];
 const MINIMUMS = [3, 5, 10];
 
 const SuspiciousBiddersPage = () => {
+  const { t } = useTranslation();
   const [filter, setFilter] = useState({ days: 90, minAuctions: 5 });
   const [result, setResult] = useState({});
 
@@ -61,31 +63,26 @@ const SuspiciousBiddersPage = () => {
 
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
-      <Typography variant="h4" fontWeight={700} gutterBottom>
-        Suspicious bidders
-      </Typography>
-      <Typography color="text.secondary" sx={{ mb: 3 }}>
-        Bidders who mostly bid on one seller&apos;s auctions and win at most one in ten. It may be a second account of
-        the seller that pushes up prices, or just an unlucky fan: check before you act.
-      </Typography>
+      <Typography variant="h4" fontWeight={700} gutterBottom>{t('Suspicious bidders')}</Typography>
+      <Typography color="text.secondary" sx={{ mb: 3 }}>{t('Bidders who mostly bid on one seller\'s auctions and win at most one in ten. It may be a second account of the seller that pushes up prices, or just an unlucky fan: check before you act.')}</Typography>
 
       <Stack direction="row" spacing={2} sx={{ mb: 3 }}>
-        {select('days', 'Ended in the last', PERIODS, (days) => `${days} days`)}
-        {select('minAuctions', 'Auctions together', MINIMUMS, (count) => `At least ${count}`)}
+        {select('days', t('Ended in the last'), PERIODS, (days) => t('{n} days', { n: days }))}
+        {select('minAuctions', t('Auctions together'), MINIMUMS, (count) => t('At least {n}', { n: count }))}
       </Stack>
 
-      {result.error && <Alert severity="error">{result.error}</Alert>}
-      {result.bidders?.length === 0 && <Alert severity="success">No suspicious bidders found.</Alert>}
+      {result.error && <Alert severity="error">{t(result.error)}</Alert>}
+      {result.bidders?.length === 0 && <Alert severity="success">{t('No suspicious bidders found.')}</Alert>}
       {result.bidders?.length > 0 && (
         <TableContainer component={Paper}>
           <Table>
             <TableHead>
               <TableRow>
-                <TableCell>Bidder</TableCell>
-                <TableCell>Seller</TableCell>
-                <TableCell align="right">Auctions of this seller</TableCell>
-                <TableCell align="right">Won</TableCell>
-                <TableCell align="right">Auctions in total</TableCell>
+                <TableCell>{t('Bidder')}</TableCell>
+                <TableCell>{t('Seller')}</TableCell>
+                <TableCell align="right">{t('Auctions of this seller')}</TableCell>
+                <TableCell align="right">{t('Won')}</TableCell>
+                <TableCell align="right">{t('Auctions in total')}</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>

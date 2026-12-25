@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useForm, Controller } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
@@ -20,7 +20,9 @@ import { GoogleOAuthProvider, GoogleLogin } from "@react-oauth/google";
 import AuthLayout from "../../layouts/AuthLayout";
 import { authApi } from "../../utils/api";
 import { useAuth } from "../../hooks/useAuth";
+import { getSafeReturnTo } from "../../utils/returnTo";
 import ReCaptcha from "../../components/ReCaptcha";
+import { useTranslation } from '../../i18n/useTranslation';
 
 const loginSchema = yup.object({
   email: yup.string().email("Enter a valid email address.").required("Email is required."),
@@ -32,7 +34,10 @@ const loginSchema = yup.object({
 const defaultValues = { email: "", password: "", remember: true, recaptcha: "" };
 
 const Login = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const returnTo = getSafeReturnTo(searchParams.get("returnTo"));
   const { login: authLogin } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [status, setStatus] = useState(null);
@@ -78,7 +83,7 @@ const Login = () => {
     }
     await authLogin(response.accessToken, response.user || null);
     setStatus("success");
-    navigate("/");
+    navigate(returnTo, { replace: true });
   };
 
   const showError = (error, fallback) => {
@@ -154,15 +159,15 @@ const Login = () => {
   if (loginWithCode) {
     return (
       <AuthLayout
-        title="Two-step login"
-        subtitle="Enter the code of your authenticator app, or a recovery code."
+        title={t('Two-step login')}
+        subtitle={t('Enter the code of your authenticator app, or a recovery code.')}
         icon={<Gavel color="primary" fontSize="large" />}
         footerLinks={[]}
       >
         <Stack component="form" spacing={2.5} onSubmit={submitCode}>
-          {status === "error" && <Alert severity="error">{errorMessage}</Alert>}
+          {status === "error" && <Alert severity="error">{t(errorMessage)}</Alert>}
           <TextField
-            label="Code"
+            label={t('Code')}
             value={mfaCode}
             onChange={(event) => setMfaCode(event.target.value)}
             autoComplete="one-time-code"
@@ -171,7 +176,7 @@ const Login = () => {
             fullWidth
           />
           <Button type="submit" variant="contained" size="large" disabled={busy}>
-            Sign in
+            {t('Sign in')}
           </Button>
           <Button
             onClick={() => {
@@ -179,7 +184,7 @@ const Login = () => {
               setLoginWithCode(null);
             }}
           >
-            Back
+            {t('Back')}
           </Button>
         </Stack>
       </AuthLayout>
@@ -188,23 +193,26 @@ const Login = () => {
 
   return (
     <AuthLayout
-      title="Welcome back"
-      subtitle="Sign in to monitor bids, manage listings, and access real-time insights."
+      title={t('Welcome back')}
+      subtitle={t('Sign in to monitor bids, manage listings, and access real-time insights.')}
       icon={<Gavel color="primary" fontSize="large" />}
       footerLinks={[
         { label: "Forgot password?", to: "/auth/forgot-password" },
-        { label: "Create account", to: "/auth/register" },
+        {
+          label: "Create account",
+          to: returnTo === "/" ? "/auth/register" : `/auth/register?returnTo=${encodeURIComponent(returnTo)}`,
+        },
       ]}
     >
       <Stack component="form" spacing={2.5} onSubmit={handleSubmit(onSubmit)}>
         {status === "success" && (
           <Alert severity="success" sx={{ py: 1 }}>
-            Sign-in successful. Redirecting to dashboard…
+            {t('Sign-in successful. Taking you back…')}
           </Alert>
         )}
         {status === "error" && (
           <Alert severity="error" sx={{ py: 1 }}>
-            {errorMessage}
+            {t(errorMessage)}
           </Alert>
         )}
 
@@ -214,12 +222,12 @@ const Login = () => {
           render={({ field }) => (
             <TextField
               {...field}
-              label="Email address"
+              label={t('Email address')}
               type="email"
               required
               fullWidth
               error={Boolean(errors.email)}
-              helperText={errors.email?.message}
+              helperText={t(errors.email?.message)}
             />
           )}
         />
@@ -230,17 +238,17 @@ const Login = () => {
           render={({ field }) => (
             <TextField
               {...field}
-              label="Password"
+              label={t('Password')}
               type={showPassword ? "text" : "password"}
               required
               fullWidth
               error={Boolean(errors.password)}
-              helperText={errors.password?.message}
+              helperText={t(errors.password?.message)}
               InputProps={{
                 endAdornment: (
                   <InputAdornment position="end">
                     <IconButton
-                      aria-label="toggle password visibility"
+                      aria-label={t('toggle password visibility')}
                       onClick={() => setShowPassword((prev) => !prev)}
                       edge="end"
                     >
@@ -259,7 +267,7 @@ const Login = () => {
           render={({ field: { value, onChange } }) => (
             <FormControlLabel
               control={<Checkbox checked={value} onChange={onChange} />}
-              label="Keep me signed in"
+              label={t('Keep me signed in')}
             />
           )}
         />
@@ -271,15 +279,15 @@ const Login = () => {
         />
         {errors.recaptcha && (
           <Alert severity="error" sx={{ py: 0.5, mt: -1 }}>
-            {errors.recaptcha.message}
+            {t(errors.recaptcha.message)}
           </Alert>
         )}
 
         <Button type="submit" variant="contained" size="large" disabled={isSubmitting}>
-          {isSubmitting ? "Signing in..." : "Sign in"}
+          {isSubmitting ? t('Signing in...') : t('Sign in')}
         </Button>
 
-        <Divider>or continue with</Divider>
+        <Divider>{t('or continue with')}</Divider>
 
         <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID}>
           <div style={{ width: "100%", display: "flex", justifyContent: "center" }}>

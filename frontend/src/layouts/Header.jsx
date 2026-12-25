@@ -1,654 +1,458 @@
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { Link as RouterLink, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AppBar,
-  Box,
-  Toolbar,
-  Typography,
-  Button,
-  IconButton,
   Avatar,
   Badge,
-  Menu,
-  MenuItem,
+  Box,
+  Button,
+  Container,
   Divider,
+  Drawer,
+  IconButton,
+  InputAdornment,
+  Link,
+  List,
+  ListItemButton,
   ListItemIcon,
   ListItemText,
-  TextField,
-  InputAdornment,
-  Container,
+  ListSubheader,
+  Menu,
+  MenuItem,
   Stack,
-  Grid,
+  TextField,
+  Toolbar,
+  Tooltip,
+  Typography,
 } from '@mui/material';
 import {
-  Search,
-  Notifications,
-  ShoppingCart,
-  Gavel,
-  Person,
-  Logout,
-  Dashboard,
   AttachMoney,
   Category,
+  Dashboard,
+  FavoriteBorder,
+  Gavel,
   KeyboardArrowDown,
+  Logout,
+  Menu as MenuIcon,
+  Notifications,
+  Person,
+  Search,
   Security,
+  ShoppingBag,
 } from '@mui/icons-material';
+import LanguageSwitch from '../components/LanguageSwitch';
 import NotificationMenu from '../components/NotificationMenu';
-import ShoppingCartMenu from '../components/ShoppingCartMenu';
+import WatchlistMenu from '../components/WatchlistMenu';
 import { useAuth } from '../hooks/useAuth';
-import { authApi } from '../utils/api';
+import { useTranslation } from '../i18n/useTranslation';
 import { categoryApi } from '../services/categoryApi';
 import { notificationApi } from '../services/notificationApi';
-import { watchlistApi } from '../services/watchlistApi';
+import { WATCHLIST_CHANGED, watchlistApi } from '../services/watchlistApi';
+import { authApi } from '../utils/api';
+import { loginPathFor } from '../utils/returnTo';
+
+const SECURITY_LINK = { label: 'Two-step login', to: '/security', icon: <Security fontSize="small" /> };
+const ACCOUNT_LINKS = {
+  bidder: [
+    { label: 'Dashboard', to: '/bidder/home', icon: <Dashboard fontSize="small" /> },
+    { label: 'My Orders', to: '/bidder/orders', icon: <ShoppingBag fontSize="small" /> },
+    { label: 'Profile', to: '/bidder/profile', icon: <Person fontSize="small" /> },
+    SECURITY_LINK,
+  ],
+  seller: [{ label: 'Seller Dashboard', to: '/seller/home', icon: <AttachMoney fontSize="small" /> }, SECURITY_LINK],
+  admin: [{ label: 'Admin Dashboard', to: '/admin/dashboard', icon: <Dashboard fontSize="small" /> }, SECURITY_LINK],
+};
+
+const getRole = (user) =>
+  String(user?.roleName || user?.role || user?.roles?.[0] || '')
+    .toLowerCase()
+    .replace(/^role_/, '');
+
+const SearchBox = ({ initialValue, onDone, autoFocus = false }) => {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [query, setQuery] = useState(initialValue);
+
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    const text = query.trim();
+    navigate(text ? `/search?q=${encodeURIComponent(text)}` : '/search');
+    onDone?.();
+  };
+
+  return (
+    <Box component="form" role="search" onSubmit={handleSubmit} sx={{ width: '100%' }}>
+      <TextField
+        fullWidth
+        size="small"
+        autoFocus={autoFocus}
+        placeholder={t('Search for products...')}
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        slotProps={{
+          htmlInput: { 'aria-label': t('Search for products...'), enterKeyHint: 'search' },
+          input: {
+            startAdornment: (
+              <InputAdornment position="start">
+                <Search color="action" />
+              </InputAdornment>
+            ),
+            sx: { bgcolor: 'grey.50' },
+          },
+        }}
+      />
+    </Box>
+  );
+};
 
 const Header = () => {
+  const { t } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
   const { isAuthenticated, user, logout: authLogout } = useAuth();
-  
-  // Get user info from auth context
+
   const userName = user?.fullName || user?.name || '';
-  
-  // Get role from multiple possible sources and normalize it
-  const getNormalizedRole = () => {
-    // Try multiple ways to get role: role (string), roles[0] (array), roleName
-    const rawRole = user?.role || user?.roles?.[0] || user?.roleName || '';
-    
-    if (!rawRole) return '';
-    
-    // Convert to string and lowercase
-    const roleStr = String(rawRole).toLowerCase();
-    
-    // Remove "ROLE_" prefix if present (e.g., "ROLE_SELLER" -> "seller")
-    const normalizedRole = roleStr.replace(/^role_/, '');
-    
-    return normalizedRole;
-  };
-  
-  const userRole = getNormalizedRole();
-  
-  // Get user avatar from multiple possible fields
-  const userAvatar = user?.avatar || user?.profilePicture || '';
-  
-  // Menu states
+  const role = getRole(user);
+  const accountLinks = ACCOUNT_LINKS[role] || [];
+  const urlQuery = location.pathname === '/search' ? searchParams.get('q') || '' : '';
+
   const [anchorElUser, setAnchorElUser] = useState(null);
   const [anchorElNotif, setAnchorElNotif] = useState(null);
-  const [anchorElCart, setAnchorElCart] = useState(null);
+  const [anchorElWatchlist, setAnchorElWatchlist] = useState(null);
   const [anchorElCategory, setAnchorElCategory] = useState(null);
-  const [hoveredCategory, setHoveredCategory] = useState(null);
-  
-  // Notifications state
-  const [notifications, setNotifications] = useState([]);
-  const [notificationsLoading, setNotificationsLoading] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(0);
-  
-  // Watchlist state
-  const [watchlistItems, setWatchlistItems] = useState([]);
-  const [watchlistLoading, setWatchlistLoading] = useState(false);
-  const [watchlistCount, setWatchlistCount] = useState(0);
-  
-  const [searchQuery, setSearchQuery] = useState('');
-  
-  // Categories state
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+
   const [categories, setCategories] = useState([]);
-  
-  // Fetch categories from API
+  const [notifications, setNotifications] = useState({ loading: true, items: [], unread: 0 });
+  const [watchlist, setWatchlist] = useState({ loading: true, items: [], total: 0 });
+
   useEffect(() => {
-    const fetchCategories = async () => {
-      try {
-        const response = await categoryApi.getCategories();
-        if (response.success) {
-          setCategories(response.data || []);
-        }
-      } catch (error) {
-        console.error('Error fetching categories:', error);
-      }
-    };
-    
-    fetchCategories();
+    categoryApi
+      .getCategories()
+      .then((response) => setCategories(response.data || []))
+      .catch((error) => console.error('Error fetching categories:', error));
   }, []);
-  
-  // Fetch notifications when user is authenticated
+
   useEffect(() => {
-    const fetchNotifications = async () => {
-      if (!isAuthenticated) {
-        setNotifications([]);
-        setUnreadCount(0);
-        return;
-      }
-      
-      try {
-        setNotificationsLoading(true);
-        const response = await notificationApi.getUserNotifications();
-        if (response.success) {
-          setNotifications(response.data || []);
-          setUnreadCount(response.unreadCount || 0);
-        }
-      } catch (error) {
-        console.error('Error fetching notifications:', error);
-        setNotifications([]);
-        setUnreadCount(0);
-      } finally {
-        setNotificationsLoading(false);
-      }
-    };
-    
-    fetchNotifications();
-  }, [isAuthenticated, user]);
-  
-  // Fetch watchlist when user is authenticated
+    if (!isAuthenticated) return;
+    notificationApi
+      .getUserNotifications()
+      .then((response) =>
+        setNotifications({ loading: false, items: response.data || [], unread: response.unreadCount || 0 })
+      )
+      .catch(() => setNotifications({ loading: false, items: [], unread: 0 }));
+  }, [isAuthenticated]);
+
+  const fetchWatchlist = useCallback(() => {
+    // Only a short preview is shown in the menu
+    watchlistApi
+      .getWatchlist(1, 5, 'active')
+      .then((response) =>
+        setWatchlist({
+          loading: false,
+          items: response.data || [],
+          total: response.pageInfo?.totalItems || response.data?.length || 0,
+        })
+      )
+      .catch(() => setWatchlist({ loading: false, items: [], total: 0 }));
+  }, []);
+
   useEffect(() => {
-    const fetchWatchlist = async () => {
-      if (!isAuthenticated) {
-        setWatchlistItems([]);
-        setWatchlistCount(0);
-        return;
-      }
-      
-      try {
-        setWatchlistLoading(true);
-        // Get only 5 items for quick preview
-        const response = await watchlistApi.getWatchlist(1, 5, 'active');
-        if (response.success) {
-          setWatchlistItems(response.data || []);
-          setWatchlistCount(response.pageInfo?.totalItems || response.data?.length || 0);
-        }
-      } catch (error) {
-        console.error('Error fetching watchlist:', error);
-        setWatchlistItems([]);
-        setWatchlistCount(0);
-      } finally {
-        setWatchlistLoading(false);
-      }
-    };
-    
+    if (!isAuthenticated) return undefined;
     fetchWatchlist();
-  }, [isAuthenticated, user]);
-  
-
-  const handleOpenUserMenu = (event) => {
-    setAnchorElUser(event.currentTarget);
-  };
-
-  const handleCloseUserMenu = () => {
-    setAnchorElUser(null);
-  };
-
-  const handleOpenNotifMenu = (event) => {
-    setAnchorElNotif(event.currentTarget);
-  };
-
-  const handleCloseNotifMenu = () => {
-    setAnchorElNotif(null);
-  };
-
-  const handleOpenCartMenu = (event) => {
-    setAnchorElCart(event.currentTarget);
-  };
-
-  const handleCloseCartMenu = () => {
-    setAnchorElCart(null);
-  };
-
-  const handleOpenCategoryMenu = (event) => {
-    setAnchorElCategory(event.currentTarget);
-  };
-
-  const handleCloseCategoryMenu = () => {
-    setAnchorElCategory(null);
-    setHoveredCategory(null);
-  };
-
-  const handleSearch = (e) => {
-    e.preventDefault();
-    if (searchQuery.trim()) {
-      navigate(`/search?q=${searchQuery}`);
-    }
-  };
+    window.addEventListener(WATCHLIST_CHANGED, fetchWatchlist);
+    return () => window.removeEventListener(WATCHLIST_CHANGED, fetchWatchlist);
+  }, [isAuthenticated, fetchWatchlist]);
 
   const handleLogout = async () => {
+    setAnchorElUser(null);
+    setMobileMenuOpen(false);
     try {
       await authApi.logout();
     } catch (error) {
       console.error('Logout error:', error);
     } finally {
-      authLogout();
-      handleCloseUserMenu();
+      await authLogout();
       navigate('/');
     }
   };
 
   const handleMarkAsRead = async (notificationId) => {
-    // Optimistic update - update UI immediately for smooth UX
-    setNotifications(prevNotifications => 
-      prevNotifications.map(notif => 
-        notif.id === notificationId 
-          ? { ...notif, isRead: true, readAt: Date.now() }
-          : notif
-      )
-    );
-    
-    // Update unread count immediately
-    setUnreadCount(prev => Math.max(0, prev - 1));
-    
-    // Call API in background
+    const setRead = (isRead) =>
+      setNotifications((prev) => ({
+        ...prev,
+        unread: Math.max(0, prev.unread + (isRead ? -1 : 1)),
+        items: prev.items.map((item) => (item.id === notificationId ? { ...item, isRead } : item)),
+      }));
+
+    setRead(true); // Show it immediately, undo if the request fails
     try {
       await notificationApi.markAsRead(notificationId);
     } catch (error) {
       console.error('Error marking notification as read:', error);
-      // Revert optimistic update on error
-      setNotifications(prevNotifications => 
-        prevNotifications.map(notif => 
-          notif.id === notificationId 
-            ? { ...notif, isRead: false, readAt: null }
-            : notif
-        )
-      );
-      setUnreadCount(prev => prev + 1);
+      setRead(false);
     }
   };
 
-  const handleRemoveFromWatchlist = async (productId) => {
-    try {
-      await watchlistApi.removeFromWatchlist(productId);
-      
-      // Update local state
-      setWatchlistItems(prevItems => prevItems.filter(item => item.id !== productId));
-      setWatchlistCount(prev => Math.max(0, prev - 1));
-    } catch (error) {
-      console.error('Error removing from watchlist:', error);
-      // Optionally show error to user
-    }
-  };
+  const handleLogin = () => navigate(loginPathFor(location), { state: location.state });
+  const closeMobileMenu = () => setMobileMenuOpen(false);
 
   return (
-    <AppBar 
-      position="sticky" 
-      elevation={1}
-      sx={{ 
-        bgcolor: 'white', 
-        color: 'text.primary',
-        borderBottom: 1,
-        borderColor: 'divider',
-      }}
+    <AppBar
+      position="sticky"
+      elevation={0}
+      sx={{ bgcolor: 'background.paper', color: 'text.primary', borderBottom: 1, borderColor: 'divider' }}
     >
       <Container maxWidth="xl">
-        <Toolbar disableGutters sx={{ minHeight: { xs: 64, md: 70 } }}>
-          {/* Logo */}
-          <Box
-            onClick={() => navigate('/')}
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 1,
-              cursor: 'pointer',
-              mr: 4,
-              '&:hover': { opacity: 0.8 },
-            }}
+        <Toolbar disableGutters sx={{ minHeight: { xs: 60, md: 70 }, gap: { xs: 0.5, md: 2 } }}>
+          <IconButton
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label={t('Open menu')}
+            edge="start"
+            sx={{ display: { lg: 'none' } }}
           >
-            <Gavel sx={{ fontSize: 32, color: 'primary.main' }} />
+            <MenuIcon />
+          </IconButton>
+
+          <Link
+            component={RouterLink}
+            to="/"
+            underline="none"
+            aria-label="AuctionHub"
+            sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
+          >
+            <Gavel sx={{ fontSize: 30 }} />
             <Typography
               variant="h5"
+              component="span"
               fontWeight="bold"
-              sx={{
-                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                backgroundClip: 'text',
-                textFillColor: 'transparent',
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent',
-                display: { xs: 'none', sm: 'block' },
-              }}
+              sx={{ display: { xs: 'none', sm: 'block' } }}
             >
               AuctionHub
             </Typography>
-          </Box>
+          </Link>
 
-          {/* Categories Dropdown */}
           <Button
-            onClick={handleOpenCategoryMenu}
-            endIcon={<KeyboardArrowDown />}
+            onClick={(event) => setAnchorElCategory(event.currentTarget)}
             startIcon={<Category />}
-            sx={{
-              mr: 2,
-              borderRadius: 2,
-              px: 2,
-              py: 1,
-              color: 'text.primary',
-              bgcolor: 'grey.50',
-              fontWeight: 'bold',
-              textTransform: 'none',
-              '&:hover': {
-                bgcolor: 'grey.100',
-              },
-              display: { xs: 'none', lg: 'flex' },
-            }}
+            endIcon={<KeyboardArrowDown />}
+            color="inherit"
+            aria-haspopup="menu"
+            sx={{ display: { xs: 'none', lg: 'flex' } }}
           >
-            Categories
+            {t('Categories')}
           </Button>
 
-          {/* Search Bar */}
-          <Box
-            component="form"
-            onSubmit={handleSearch}
-            sx={{ 
-              flexGrow: 1, 
-              maxWidth: 600,
-              display: { xs: 'none', md: 'block' },
-            }}
-          >
-            <TextField
-              fullWidth
-              size="small"
-              placeholder="Search for products..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <Search color="action" />
-                  </InputAdornment>
-                ),
-                sx: {
-                  borderRadius: 3,
-                  bgcolor: 'grey.50',
-                  '& fieldset': { border: 'none' },
-                  '&:hover': { bgcolor: 'grey.100' },
-                },
-              }}
-            />
+          <Box sx={{ flexGrow: 1, maxWidth: 600, display: { xs: 'none', md: 'block' } }}>
+            <SearchBox key={urlQuery} initialValue={urlQuery} />
           </Box>
 
-          {/* Right Side - Conditional Rendering */}
-          <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1 }}>
-            {!isAuthenticated ? (
-              // Not Logged In - Show Login Button
-              <Stack direction="row" spacing={1}>
+          <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: { xs: 0, sm: 1 } }}>
+            <IconButton
+              onClick={() => setMobileSearchOpen((prev) => !prev)}
+              aria-label={t('Search')}
+              aria-expanded={mobileSearchOpen}
+              sx={{ display: { md: 'none' } }}
+            >
+              <Search />
+            </IconButton>
+            <LanguageSwitch sx={{ display: { xs: 'none', lg: 'flex' } }} />
+
+            {isAuthenticated ? (
+              <>
+                <Tooltip title={t('Notifications')}>
+                  <IconButton
+                    color="inherit"
+                    onClick={(event) => setAnchorElNotif(event.currentTarget)}
+                    aria-label={t('Notifications ({n} unread)', { n: notifications.unread })}
+                  >
+                    <Badge badgeContent={notifications.unread} color="error">
+                      <Notifications />
+                    </Badge>
+                  </IconButton>
+                </Tooltip>
+                <Tooltip title={t('Watchlist')}>
+                  <IconButton
+                    color="inherit"
+                    onClick={(event) => setAnchorElWatchlist(event.currentTarget)}
+                    aria-label={t('Watchlist ({n} items)', { n: watchlist.total })}
+                  >
+                    <Badge badgeContent={watchlist.total} color="primary">
+                      <FavoriteBorder />
+                    </Badge>
+                  </IconButton>
+                </Tooltip>
                 <Button
-                  variant="outlined"
-                  onClick={() => navigate('/auth/login')}
-                  sx={{
-                    borderRadius: 2,
-                    px: 3,
-                    fontWeight: 'bold',
-                  }}
+                  color="inherit"
+                  onClick={(event) => setAnchorElUser(event.currentTarget)}
+                  aria-haspopup="menu"
+                  aria-label={t('Account menu')}
+                  sx={{ minWidth: 0 }}
                 >
-                  Login
+                  <Avatar src={user?.avatar || ''} alt="" sx={{ width: 34, height: 34 }}>
+                    {userName ? userName.charAt(0).toUpperCase() : 'U'}
+                  </Avatar>
+                  <Typography
+                    variant="body2"
+                    fontWeight={600}
+                    noWrap
+                    sx={{ ml: 1, maxWidth: 140, display: { xs: 'none', lg: 'block' } }}
+                  >
+                    {userName}
+                  </Typography>
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button variant="outlined" size="small" onClick={handleLogin}>
+                  {t('Login')}
                 </Button>
                 <Button
                   variant="contained"
-                  onClick={() => navigate('/auth/register')}
-                  sx={{
-                    borderRadius: 2,
-                    px: 3,
-                    fontWeight: 'bold',
-                    boxShadow: 2,
-                  }}
+                  size="small"
+                  component={RouterLink}
+                  to="/auth/register"
+                  sx={{ display: { xs: 'none', sm: 'inline-flex' } }}
                 >
-                  Sign Up
+                  {t('Sign Up')}
                 </Button>
-              </Stack>
-            ) : (
-              // Logged In - Show User Menu, Notifications, and Cart
-              <div>
-                {/* Notifications */}
-                <IconButton
-                  onClick={handleOpenNotifMenu}
-                  sx={{
-                    color: 'text.primary',
-                    '&:hover': { bgcolor: 'primary.lighter' },
-                  }}
-                >
-                  <Badge badgeContent={unreadCount} color="error">
-                    <Notifications />
-                  </Badge>
-                </IconButton>
-
-                {/* Watchlist (For all authenticated users) */}
-                <IconButton
-                  onClick={handleOpenCartMenu}
-                  sx={{
-                    color: 'text.primary',
-                    '&:hover': { bgcolor: 'primary.lighter' },
-                  }}
-                >
-                  <Badge badgeContent={watchlistCount} color="primary">
-                    <ShoppingCart />
-                  </Badge>
-                </IconButton>
-
-                {/* User Avatar & Name */}
-                <Button
-                  onClick={handleOpenUserMenu}
-                  sx={{
-                    ml: 1,
-                    borderRadius: 3,
-                    textTransform: 'none',
-                    color: 'text.primary',
-                    '&:hover': { bgcolor: 'grey.100' },
-                  }}
-                >
-                  <Avatar
-                    src={userAvatar}
-                    alt={userName}
-                    sx={{ width: 36, height: 36, mr: 1 }}
-                  >
-                    {userName ? userName.charAt(0).toUpperCase() : 'U'}
-                  </Avatar>
-                  <Typography variant="body2" fontWeight="600" sx={{ display: { xs: 'none', sm: 'block' } }}>
-                    {userName || 'User'}
-                  </Typography>
-                </Button>
-              </div>
+              </>
             )}
           </Box>
         </Toolbar>
+
+        {mobileSearchOpen && (
+          <Box sx={{ pb: 1.5, display: { md: 'none' } }}>
+            <SearchBox
+              key={urlQuery}
+              initialValue={urlQuery}
+              autoFocus
+              onDone={() => setMobileSearchOpen(false)}
+            />
+          </Box>
+        )}
       </Container>
 
-      {/* User Menu */}
-      {isAuthenticated && (
-        <Menu
-          anchorEl={anchorElUser}
-          open={Boolean(anchorElUser)}
-          onClose={handleCloseUserMenu}
-          transformOrigin={{ horizontal: 'right', vertical: 'top' }}
-          anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
-          PaperProps={{
-            sx: {
-              mt: 1.5,
-              minWidth: 220,
-              borderRadius: 2,
-              boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
-            },
-          }}
-        >
-          <Box sx={{ px: 2, py: 1.5 }}>
-            <Typography variant="subtitle2" fontWeight="bold">
-              {userName || 'User'}
-            </Typography>
-            <Typography variant="caption" color="text.secondary">
-              {userRole === 'bidder' 
-                ? 'Bidder' 
-                : userRole === 'seller' 
-                ? 'Seller' 
-                : userRole === 'admin'
-                ? 'Admin'
-                : userRole 
-                ? userRole.charAt(0).toUpperCase() + userRole.slice(1) 
-                : 'Bidder'}
-            </Typography>
-          </Box>
+      {/* Phone and tablet menu */}
+      <Drawer open={mobileMenuOpen} onClose={closeMobileMenu} slotProps={{ paper: { sx: { width: 290 } } }}>
+        <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ p: 2 }}>
+          <Typography variant="h6" component="p" fontWeight="bold">
+            AuctionHub
+          </Typography>
+          <LanguageSwitch />
+        </Stack>
         <Divider />
+        <List component="nav" onClick={closeMobileMenu}>
+          {accountLinks.map((link) => (
+            <ListItemButton key={link.to} component={RouterLink} to={link.to}>
+              <ListItemIcon sx={{ minWidth: 36 }}>{link.icon}</ListItemIcon>
+              <ListItemText primary={t(link.label)} />
+            </ListItemButton>
+          ))}
+          {!isAuthenticated && (
+            <ListItemButton component={RouterLink} to="/auth/register">
+              <ListItemText primary={t('Sign Up')} />
+            </ListItemButton>
+          )}
+          <ListItemButton component={RouterLink} to="/search">
+            <ListItemText primary={t('All Products')} />
+          </ListItemButton>
+          <ListItemButton component={RouterLink} to="/how-to-bid">
+            <ListItemText primary={t('How to Bid')} />
+          </ListItemButton>
+          <ListSubheader>{t('Categories')}</ListSubheader>
+          {categories.map((category) => (
+            <ListItemButton key={category.id} component={RouterLink} to={`/category/${category.id}`}>
+              <ListItemText primary={category.name} />
+            </ListItemButton>
+          ))}
+        </List>
+        {isAuthenticated && (
+          <>
+            <Divider />
+            <ListItemButton onClick={handleLogout} sx={{ color: 'error.main', flexGrow: 0 }}>
+              <ListItemText primary={t('Logout')} />
+            </ListItemButton>
+          </>
+        )}
+      </Drawer>
 
-        <MenuItem onClick={() => { 
-          if (userRole === 'bidder') {
-            navigate('/bidder/profile');
-          } else if (userRole === 'seller') {
-            navigate('/seller/home');
-          } else {
-            navigate('/admin/dashboard'); // Default fallback
-          }
-          handleCloseUserMenu(); 
-        }}>
-          <ListItemIcon>
-            {userRole === 'admin' ? <Dashboard fontSize="small" /> : userRole === 'seller' ? <AttachMoney fontSize="small" /> : <Person fontSize="small" />}
-          </ListItemIcon>
-          <ListItemText>
-            {userRole === 'bidder' ? 'Profile' : userRole === 'seller' ? 'Seller Dashboard' : 'Admin Dashboard'}
-          </ListItemText>
-        </MenuItem>
-        <MenuItem onClick={() => { navigate('/security'); handleCloseUserMenu(); }}>
-          <ListItemIcon>
-            <Security fontSize="small" />
-          </ListItemIcon>
-          <ListItemText>Two-step login</ListItemText>
-        </MenuItem>
+      <Menu
+        anchorEl={anchorElUser}
+        open={Boolean(anchorElUser)}
+        onClose={() => setAnchorElUser(null)}
+        slotProps={{ paper: { sx: { mt: 1, minWidth: 220 } } }}
+      >
+        <Typography variant="subtitle2" sx={{ px: 2, py: 1 }}>
+          {userName}
+        </Typography>
         <Divider />
-        
-          <MenuItem onClick={handleLogout}>
-            <ListItemIcon>
-              <Logout fontSize="small" color="error" />
-            </ListItemIcon>
-            <ListItemText sx={{ color: 'error.main' }}>Logout</ListItemText>
+        {accountLinks.map((link) => (
+          <MenuItem key={link.to} component={RouterLink} to={link.to} onClick={() => setAnchorElUser(null)}>
+            <ListItemIcon>{link.icon}</ListItemIcon>
+            <ListItemText>{t(link.label)}</ListItemText>
           </MenuItem>
-        </Menu>
-      )}
+        ))}
+        <Divider />
+        <MenuItem onClick={handleLogout} sx={{ color: 'error.main' }}>
+          <ListItemIcon>
+            <Logout fontSize="small" color="error" />
+          </ListItemIcon>
+          <ListItemText>{t('Logout')}</ListItemText>
+        </MenuItem>
+      </Menu>
 
-      {/* Notifications Menu */}
       <NotificationMenu
         anchorEl={anchorElNotif}
         open={Boolean(anchorElNotif)}
-        onClose={handleCloseNotifMenu}
-        notifications={notifications}
-        loading={notificationsLoading}
+        onClose={() => setAnchorElNotif(null)}
+        notifications={notifications.items}
+        loading={notifications.loading}
         onMarkAsRead={handleMarkAsRead}
       />
 
-      {/* Saved Items / Cart Menu */}
-      <ShoppingCartMenu
-        anchorEl={anchorElCart}
-        open={Boolean(anchorElCart)}
-        onClose={handleCloseCartMenu}
-        items={watchlistItems}
-        itemCount={watchlistCount}
-        loading={watchlistLoading}
-        onRemove={handleRemoveFromWatchlist}
+      <WatchlistMenu
+        anchorEl={anchorElWatchlist}
+        open={Boolean(anchorElWatchlist)}
+        onClose={() => setAnchorElWatchlist(null)}
+        items={watchlist.items}
+        itemCount={watchlist.total}
+        loading={watchlist.loading}
+        showFullLink={role === 'bidder'}
       />
 
-      {/* Categories Menu (2-level) */}
+      {/* Every category and subcategory is visible, so nothing depends on hovering */}
       <Menu
         anchorEl={anchorElCategory}
         open={Boolean(anchorElCategory)}
-        onClose={handleCloseCategoryMenu}
-        transformOrigin={{ horizontal: 'left', vertical: 'top' }}
-        anchorOrigin={{ horizontal: 'left', vertical: 'bottom' }}
-        PaperProps={{
-          sx: {
-            mt: 1.5,
-            width: 700,
-            borderRadius: 2,
-            boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
-          },
-        }}
+        onClose={() => setAnchorElCategory(null)}
+        slotProps={{ paper: { sx: { mt: 1, minWidth: 260, maxHeight: '70vh' } } }}
       >
-        <Box sx={{ display: 'flex' }}>
-          {/* Parent Categories */}
-          <Box
-            sx={{
-              width: 250,
-              bgcolor: 'grey.50',
-              borderRight: 1,
-              borderColor: 'divider',
-            }}
+        {categories.flatMap((category) => [
+          <MenuItem
+            key={category.id}
+            component={RouterLink}
+            to={`/category/${category.id}`}
+            onClick={() => setAnchorElCategory(null)}
+            sx={{ fontWeight: 700 }}
           >
-            <Box sx={{ px: 2, py: 1.5, borderBottom: 1, borderColor: 'divider' }}>
-              <Typography variant="subtitle2" fontWeight="bold" color="text.secondary">
-                Browse Categories
-              </Typography>
-            </Box>
-            {categories.map((category) => (
-              <MenuItem
-                key={category.id}
-                onMouseEnter={() => setHoveredCategory(category.id)}
-                onClick={() => {
-                  navigate(`/category/${category.id}`);
-                  handleCloseCategoryMenu();
-                }}
-                sx={{
-                  py: 1.5,
-                  px: 2,
-                  bgcolor: hoveredCategory === category.id ? 'primary.lighter' : 'transparent',
-                  borderLeft: hoveredCategory === category.id ? 3 : 0,
-                  borderColor: 'primary.main',
-                  '&:hover': {
-                    bgcolor: 'primary.lighter',
-                  },
-                }}
-              >
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, width: '100%' }}>
-                  <Typography sx={{ fontSize: '1.5rem' }}>{category.icon}</Typography>
-                  <Typography variant="body2" fontWeight={hoveredCategory === category.id ? 'bold' : 'normal'}>
-                    {category.name}
-                  </Typography>
-                  <KeyboardArrowDown
-                    sx={{
-                      ml: 'auto',
-                      transform: 'rotate(-90deg)',
-                      fontSize: 20,
-                      color: hoveredCategory === category.id ? 'primary.main' : 'text.secondary',
-                    }}
-                  />
-                </Box>
-              </MenuItem>
-            ))}
-          </Box>
-
-          {/* Child Categories */}
-          <Box sx={{ width: 450, p: 2 }}>
-            {hoveredCategory ? (
-              <div>
-                <Typography variant="h6" fontWeight="bold" sx={{ mb: 2, px: 1 }}>
-                  {categories.find((c) => c.id === hoveredCategory)?.name}
-                </Typography>
-                <Grid container spacing={1}>
-                  {categories
-                    .find((c) => c.id === hoveredCategory)
-                    ?.children?.map((child) => (
-                      <Grid item xs={6} key={`${hoveredCategory}-${child.id}`}>
-                        <MenuItem
-                          onClick={() => {
-                            navigate(`/category/${hoveredCategory}/${child.id}`);
-                            handleCloseCategoryMenu();
-                          }}
-                          sx={{
-                            borderRadius: 1.5,
-                            py: 1.5,
-                            '&:hover': {
-                              bgcolor: 'primary.lighter',
-                            },
-                          }}
-                        >
-                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                            <Typography sx={{ fontSize: '1.25rem' }}>{child.name}</Typography>
-                          </Box>
-                        </MenuItem>
-                      </Grid>
-                    ))}
-                </Grid>
-              </div>
-            ) : (
-              <Box
-                sx={{
-                  height: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: 'text.secondary',
-                }}
-              >
-                <Typography variant="body2">Hover over a category to see subcategories</Typography>
-              </Box>
-            )}
-          </Box>
-        </Box>
+            {category.name}
+          </MenuItem>,
+          ...(category.children || []).map((child) => (
+            <MenuItem
+              key={`${category.id}-${child.id}`}
+              component={RouterLink}
+              to={`/category/${category.id}/${child.id}`}
+              onClick={() => setAnchorElCategory(null)}
+              dense
+              sx={{ pl: 4 }}
+            >
+              {child.name}
+            </MenuItem>
+          )),
+        ])}
       </Menu>
     </AppBar>
   );

@@ -22,7 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
-.envdist-e2e
+.env
+dist-e2e
 playwright-report
 test-results
 coverage

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import {
   Box,
   Container,
@@ -29,10 +29,11 @@ import {
 import Page from '../components/Page';
 import { authApi } from '../utils/api';
 import { fVNDate } from '../utils/formatTime';
+import { useTranslation } from '../i18n/useTranslation';
 
 const UserProfilePage = () => {
+  const { t } = useTranslation();
   const { userId } = useParams();
-  const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [profile, setProfile] = useState(null);
@@ -68,7 +69,7 @@ const UserProfilePage = () => {
 
   if (loading) {
     return (
-      <Page title="Loading Profile...">
+      <Page title={t('Loading Profile...')}>
         <Container maxWidth="md" sx={{ py: 4 }}>
           <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '50vh' }}>
             <CircularProgress />
@@ -80,10 +81,10 @@ const UserProfilePage = () => {
 
   if (error || !profile) {
     return (
-      <Page title="Profile Not Found">
+      <Page title={t('Profile Not Found')}>
         <Container maxWidth="md" sx={{ py: 4 }}>
           <Alert severity="error" sx={{ mb: 2 }}>
-            {error || 'User profile not found'}
+            {t(error || 'User profile not found')}
           </Alert>
         </Container>
       </Page>
@@ -96,7 +97,7 @@ const UserProfilePage = () => {
   const ratingPercent = totalReviews > 0 ? (positiveReviews / totalReviews) * 100 : 0;
 
   return (
-    <Page title={`${profile.fullName || 'User'} - Profile`}>
+    <Page title={t('{name} - Profile', { name: profile.fullName || t('User') })}>
       <Container maxWidth="md" sx={{ py: 4 }}>
         <Card>
           <CardContent sx={{ p: 4 }}>
@@ -110,18 +111,18 @@ const UserProfilePage = () => {
               <Box sx={{ flex: 1 }}>
                 <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 1 }}>
                   <Typography variant="h4" fontWeight={600}>
-                    {profile.fullName || 'No name'}
+                    {profile.fullName || t('No name')}
                   </Typography>
                   {profile.isVerified && (
                     <Chip
                       icon={<CheckCircle />}
-                      label="Verified"
+                      label={t('Verified')}
                       color="success"
                       size="small"
                     />
                   )}
                   <Chip
-                    label={profile.role || 'bidder'}
+                    label={t(profile.role || 'bidder')}
                     color={profile.role === 'seller' ? 'primary' : 'default'}
                     size="small"
                   />
@@ -135,7 +136,7 @@ const UserProfilePage = () => {
                 {profile.createdAt && (
                   <Typography variant="body2" color="text.secondary">
                     <AccessTime sx={{ fontSize: 16, verticalAlign: 'middle', mr: 0.5 }} />
-                    Member since {fVNDate(profile.createdAt)}
+                    {t('Member since')} {fVNDate(profile.createdAt)}
                   </Typography>
                 )}
               </Box>
@@ -147,10 +148,10 @@ const UserProfilePage = () => {
             {totalReviews > 0 && (
               <Box sx={{ mb: 4 }}>
                 <Typography variant="h6" fontWeight={600} gutterBottom>
-                  Rating & Reviews
+                  {t('Rating & Reviews')}
                 </Typography>
                 <Grid container spacing={3}>
-                  <Grid item xs={12} md={6}>
+                  <Grid size={{ xs: 12, md: 6 }}>
                     <Paper sx={{ p: 3, bgcolor: 'grey.50' }}>
                       <Stack direction="row" spacing={2} alignItems="center" justifyContent="center">
                         <Box sx={{ textAlign: 'center' }}>
@@ -158,7 +159,7 @@ const UserProfilePage = () => {
                             {ratingPercent.toFixed(0)}%
                           </Typography>
                           <Typography variant="body2" color="text.secondary">
-                            Positive Rating
+                            {t('Positive Rating')}
                           </Typography>
                         </Box>
                         <Divider orientation="vertical" flexItem />
@@ -167,19 +168,19 @@ const UserProfilePage = () => {
                             {totalReviews}
                           </Typography>
                           <Typography variant="body2" color="text.secondary">
-                            Total Reviews
+                            {t('Total Reviews')}
                           </Typography>
                         </Box>
                       </Stack>
                     </Paper>
                   </Grid>
-                  <Grid item xs={12} md={6}>
+                  <Grid size={{ xs: 12, md: 6 }}>
                     <Stack spacing={2}>
                       <Box>
                         <Stack direction="row" spacing={1} alignItems="center">
                           <ThumbUp color="success" />
                           <Typography variant="body1" fontWeight="medium">
-                            Positive Reviews
+                            {t('Positive Reviews')}
                           </Typography>
                           <Box sx={{ flex: 1 }} />
                           <Typography variant="h6" fontWeight="bold" color="success.main">
@@ -191,7 +192,7 @@ const UserProfilePage = () => {
                         <Stack direction="row" spacing={1} alignItems="center">
                           <ThumbDown color="error" />
                           <Typography variant="body1" fontWeight="medium">
-                            Negative Reviews
+                            {t('Negative Reviews')}
                           </Typography>
                           <Box sx={{ flex: 1 }} />
                           <Typography variant="h6" fontWeight="bold" color="error.main">
@@ -208,7 +209,7 @@ const UserProfilePage = () => {
             {totalReviews === 0 && (
               <Box sx={{ mb: 4 }}>
                 <Alert severity="info">
-                  This user hasn't received any reviews yet.
+                  {t('This user hasn\'t received any reviews yet.')}
                 </Alert>
               </Box>
             )}
@@ -218,7 +219,7 @@ const UserProfilePage = () => {
             {/* Contact Information */}
             <Box>
               <Typography variant="h6" fontWeight={600} gutterBottom>
-                Contact Information
+                {t('Contact Information')}
               </Typography>
               <Stack spacing={2}>
                 {profile.phoneNumber && (
@@ -235,7 +236,7 @@ const UserProfilePage = () => {
                 )}
                 {!profile.phoneNumber && !profile.address && (
                   <Typography variant="body2" color="text.secondary">
-                    No contact information available.
+                    {t('No contact information available.')}
                   </Typography>
                 )}
               </Stack>

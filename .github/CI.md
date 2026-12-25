@@ -122,7 +122,7 @@ that must be rebuilt, so a frontend-only change never waits for a backend build.
 | `backend/common_libs/**` | shared code — test the libraries and build **all** services |
 | `backend/pom.xml`, `backend/Dockerfile` | build and test **all** services |
 | `.github/workflows/**`, `.github/scripts/**` | full backend and frontend build, to validate the pipeline itself |
-| `frontend/**` | lint and build the SPA |
+| `frontend/**` | lint, test and build the SPA |
 | `backend/deploy/**`, `monitoring/prometheus/**` | run the full stack |
 | `docs/**`, `*.md`, other `monitoring/**`, `docker-compose.yml` | no build |
 
@@ -151,8 +151,8 @@ mvn -B -ntp -pl <module> verify                          # run its tests
 ```
 
 `@SpringBootTest` context tests need real infrastructure, so the job starts
-MySQL 8.0, Redis 7.2 and RabbitMQ 3.13 service containers with the same
-credentials as [`docker-compose.yml`](../docker-compose.yml) and loads the
+MySQL 8.0, Redis 7.2 and RabbitMQ 3.13 service containers with
+passwords made for that run and loads the
 [migrations](../backend/products/src/main/resources/db/migration). The
 `products` tests on bidding and the `notification` test on message delivery
 start their own MySQL and RabbitMQ with Testcontainers, so they also run
@@ -175,7 +175,7 @@ The frontend job runs `npm ci --legacy-peer-deps`, `npm run lint`, `npm test`,
 themselves ([`e2e/api.js`](../frontend/e2e/api.js)), so they need no backend. `--legacy-peer-deps` is required because `react-helmet-async`
 still declares a React 18 peer range while the app is on React 19.
 
-`npm run lint` is a gate. The 35 errors that predate it are listed in
+`npm run lint` is a gate. The 24 errors that predate it are listed in
 [`frontend/eslint-suppressions.json`](../frontend/eslint-suppressions.json), so
 only new ones fail. After fixing old ones run `npx eslint . --prune-suppressions`;
 do not add new entries. Warnings do not fail.
