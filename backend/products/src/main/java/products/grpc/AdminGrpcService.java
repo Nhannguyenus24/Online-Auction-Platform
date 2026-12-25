@@ -185,4 +185,26 @@ public class AdminGrpcService extends ReactorAdminProductServiceGrpc.AdminProduc
                 }
             });
     }
+
+    @Override
+    public Mono<SuspiciousBiddersResponse> getSuspiciousBidders(Mono<SuspiciousBiddersRequest> request) {
+        return request
+            .doOnNext(req -> {
+                GrpcRequestValidator.validatePositive(req.getDays(), "days");
+                GrpcRequestValidator.validatePositive(req.getMinAuctions(), "minAuctions");
+            })
+            .flatMapMany(req -> adminService.suspiciousBidders(req.getDays(), req.getMinAuctions()))
+            .map(pair -> SuspiciousBidder.newBuilder()
+                .setSellerId(pair.sellerId())
+                .setSellerName(pair.sellerName())
+                .setBidderId(pair.bidderId())
+                .setBidderName(pair.bidderName())
+                .setSharedAuctions(pair.sharedAuctions())
+                .setWonAuctions(pair.wonAuctions())
+                .setAllAuctions(pair.allAuctions())
+                .build())
+            .collectList()
+            .map(bidders -> SuspiciousBiddersResponse.newBuilder().addAllBidders(bidders).build())
+            .onErrorMap(e -> GrpcErrorHandler.handleException(e, SERVICE_NAME + ".getSuspiciousBidders"));
+    }
 }

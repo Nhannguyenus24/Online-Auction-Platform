@@ -1,0 +1,13 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Default password of the local RabbitMQ container in docker-compose.yml"
+regexTarget = "match"
+regexes = ['''admin:admin123''']
+
+[[allowlists]]
+description = "Key made of counted digits in MfaServiceTest"
+condition = "AND"
+paths = ['''backend/user/src/test/java/user/mfa/MfaServiceTest\.java''']
+regexes = ['''^0123456789abcdef$''']

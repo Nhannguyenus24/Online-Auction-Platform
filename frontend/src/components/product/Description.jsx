@@ -4,6 +4,7 @@ import { useSnackbar } from 'notistack';
 import RichTextEditor from '../RichTextEditor';
 import { useTranslation } from '../../i18n/useTranslation';
 import { productApi } from '../../services/productApi';
+import { sanitizeHtml } from '../../utils/sanitizeHtml';
 
 const Description = ({ productId, html, isSeller, onUpdated }) => {
   const { t } = useTranslation();
@@ -42,7 +43,7 @@ const Description = ({ productId, html, isSeller, onUpdated }) => {
         </Typography>
         <Box
           sx={{ overflowWrap: 'anywhere', '& img': { maxWidth: '100%' }, '& ul, & ol': { pl: 3 } }}
-          dangerouslySetInnerHTML={{ __html: html }}
+          dangerouslySetInnerHTML={{ __html: sanitizeHtml(html) }}
         />
         {isSeller &&
           (editing ? (

@@ -18,14 +18,16 @@ import { formatPrice } from '../../utils/formatNumber';
 import { getMinimumBid, validateBid } from '../../utils/product';
 
 /** Mount only while open, so it always starts from the current minimum bid. */
-const BidDialog = ({ product, onClose, onSubmit }) => {
+const BidDialog = ({ product, isLeading, onClose, onSubmit }) => {
   const { t } = useTranslation();
   const [amount, setAmount] = useState(String(getMinimumBid(product)));
   const [submitting, setSubmitting] = useState(false);
   const [serverError, setServerError] = useState('');
+  const [unusualAmount, setUnusualAmount] = useState(null); // the server asked to confirm this one
 
   const minimum = getMinimumBid(product);
   const problem = validateBid(Number(amount), product);
+  const isUnusual = !problem && Number(amount) === unusualAmount;
   const suggestions = [0, 1, 2]
     .map((step) => minimum + step * product.bidIncrement)
     .filter((value, index, all) => all.indexOf(value) === index)
@@ -37,9 +39,13 @@ const BidDialog = ({ product, onClose, onSubmit }) => {
     setSubmitting(true);
     setServerError('');
     try {
-      await onSubmit(Number(amount));
+      await onSubmit(Number(amount), isUnusual);
     } catch (error) {
-      setServerError(error.response?.data?.message || error.message || 'Failed to place bid');
+      if (error.response?.status === 409 && !isUnusual) {
+        setUnusualAmount(Number(amount));
+      } else {
+        setServerError(error.response?.data?.message || error.message || 'Failed to place bid');
+      }
       setSubmitting(false);
     }
   };
@@ -92,6 +98,16 @@ const BidDialog = ({ product, onClose, onSubmit }) => {
                 ))}
               </Stack>
             )}
+            {isLeading && (
+              <Alert severity="info">
+                {t('You are already leading. A new bid only raises your maximum, not the current price.')}
+              </Alert>
+            )}
+            {isUnusual && (
+              <Alert severity="warning">
+                {t('{price} is far above the current price. Bid this amount?', { price: formatPrice(Number(amount)) })}
+              </Alert>
+            )}
             {serverError && <Alert severity="error">{t(serverError)}</Alert>}
           </Stack>
         </DialogContent>
@@ -104,7 +120,7 @@ const BidDialog = ({ product, onClose, onSubmit }) => {
               ? t('Placing bid...')
               : problem
                 ? t('Confirm Bid')
-                : t('Bid {price}', { price: formatPrice(Number(amount)) })}
+                : t(isUnusual ? 'Yes, bid {price}' : 'Bid {price}', { price: formatPrice(Number(amount)) })}
           </Button>
         </DialogActions>
       </Box>

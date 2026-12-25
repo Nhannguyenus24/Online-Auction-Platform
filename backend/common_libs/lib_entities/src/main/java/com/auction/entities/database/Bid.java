@@ -24,7 +24,13 @@ public class Bid {
     
     private Integer bidderId;
     
+    /** The bidder's maximum. Private: show priceAfter to others. */
     private BigDecimal amount;
+
+    /** Public price after this bid; null on bids from before it was recorded. */
+    private BigDecimal priceAfter;
+
+    private String idempotencyKey;
     
     private Boolean isAuto;
     

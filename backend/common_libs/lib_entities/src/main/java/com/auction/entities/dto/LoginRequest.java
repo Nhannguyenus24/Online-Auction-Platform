@@ -10,4 +10,7 @@ import lombok.NoArgsConstructor;
 public class LoginRequest {
     private String email;
     private String password;
+
+    /** Only for accounts with two-step login, after a first try answered mfaRequired. */
+    private String mfaCode;
 }

@@ -8,10 +8,10 @@ import com.auction.grpc.GrpcConstants;
 import org.springframework.grpc.server.service.GrpcService;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.Flux;
+import user.mfa.MfaService;
 import user.service.AuthService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.auction.utils.JsonUtils;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -31,9 +31,11 @@ public class AuthGrpcService extends ReactorAuthServiceGrpc.AuthServiceImplBase 
     private static final Logger log = LoggerFactory.getLogger(AuthGrpcService.class);
     private static final String SERVICE_NAME = "AuthGrpcService";
     private final AuthService authService;
+    private final MfaService mfa;
 
-    public AuthGrpcService(AuthService authService) {
+    public AuthGrpcService(AuthService authService, MfaService mfa) {
         this.authService = authService;
+        this.mfa = mfa;
     }
 
     @Override
@@ -64,7 +66,6 @@ public class AuthGrpcService extends ReactorAuthServiceGrpc.AuthServiceImplBase 
                             .setSuccess(true)
                             .setUserId(String.valueOf(result.userId()))
                             .setEmail(result.email())
-                            .setOtp(result.otp())
                             .setMessage(result.message())
                             .build();
                     })
@@ -94,22 +95,8 @@ public class AuthGrpcService extends ReactorAuthServiceGrpc.AuthServiceImplBase 
                     GrpcRequestValidator.validateEmail(req.getEmail(), "email");
                     GrpcRequestValidator.validateRequired(req.getPassword(), "password");
 
-                    return authService.login(req.getEmail(), req.getPassword())
-                        .map(result -> {
-                            log.info("User logged in successfully: {}", maskEmail(req.getEmail()));
-                            return LoginResponse.newBuilder()
-                                .setAccessToken(result.accessToken())
-                                .setRefreshToken(result.refreshToken())
-                                .setMessage("Login success")
-                                .setSuccess(true)
-                                .setUserInfo(UserInfo.newBuilder()
-                                    .setId(String.valueOf(result.userId()))
-                                    .setEmail(result.email())
-                                    .setFullName(result.fullName())
-                                    .setRole(result.role())
-                                    .build())
-                                .build();
-                        })
+                    return authService.login(req.getEmail(), req.getPassword(), req.getMfaCode())
+                        .map(result -> toLoginResponse(result, "Login success"))
                         .onErrorResume(e -> {
                             log.warn("Login failed for {}: {}", maskEmail(req.getEmail()), e.getMessage());
                             throw GrpcErrorHandler.handleException(e, SERVICE_NAME + ".login");
@@ -122,6 +109,14 @@ public class AuthGrpcService extends ReactorAuthServiceGrpc.AuthServiceImplBase 
                     throw GrpcErrorHandler.handleException(e, SERVICE_NAME + ".login");
                 }
             });
+    }
+
+    @Override
+    public Mono<LogoutResponse> logout(Mono<LogoutRequest> request) {
+        return request
+            .flatMap(req -> authService.logout(req.getRefreshToken()))
+            .thenReturn(LogoutResponse.getDefaultInstance())
+            .onErrorMap(RuntimeException.class, e -> GrpcErrorHandler.handleException(e, SERVICE_NAME + ".logout"));
     }
 
     @Override
@@ -198,7 +193,7 @@ public class AuthGrpcService extends ReactorAuthServiceGrpc.AuthServiceImplBase 
 
     @Override
     public Mono<ChangePasswordResponse> changePassword(Mono<ChangePasswordRequest> request) {
-        return request.doOnNext(req -> log.info("Raw change password request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("change password request"))
                 .flatMap(req ->
             authService.changePassword(
                 Integer.parseInt(req.getUserId()),
@@ -209,7 +204,7 @@ public class AuthGrpcService extends ReactorAuthServiceGrpc.AuthServiceImplBase 
                 .setSuccess(true)
                 .setMessage(message)
                 .build())
-                .doOnNext(result -> log.info("Raw change password response: {}", JsonUtils.toJson(result)))
+                .doOnNext(result -> log.debug("change password response"))
             .onErrorResume(e -> {
                 log.error("Change password error: {}", e.getMessage());
                 return Mono.just(ChangePasswordResponse.newBuilder()
@@ -222,7 +217,7 @@ public class AuthGrpcService extends ReactorAuthServiceGrpc.AuthServiceImplBase 
 
     @Override
     public Mono<VerifyOTPResponse> verifyOTP(Mono<VerifyOTPRequest> request) {
-        return request.doOnNext(req -> log.info("Raw verify OTP request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("verify OTP request"))
                 .flatMap(req ->
             authService.verifyOTP(
                 req.getEmail(),
@@ -232,7 +227,7 @@ public class AuthGrpcService extends ReactorAuthServiceGrpc.AuthServiceImplBase 
                 .setSuccess(true)
                 .setMessage(message)
                 .build())
-            .doOnNext(result -> log.info("Raw verify OTP response: {}", JsonUtils.toJson(result)))
+            .doOnNext(result -> log.debug("verify OTP response"))
             .onErrorResume(e -> {
                 log.error("Verify OTP error: {}", e.getMessage());
                 return Mono.just(VerifyOTPResponse.newBuilder()
@@ -245,11 +240,11 @@ public class AuthGrpcService extends ReactorAuthServiceGrpc.AuthServiceImplBase 
 
     @Override
     public Mono<ReproduceOTPResponse> reproduceOTP(Mono<ReproduceOTPRequest> request) {
-        return request.doOnNext(req -> log.info("Raw reproduce OTP request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("reproduce OTP request"))
                 .flatMap(req ->
                 authService.reproduceOTP(req.getEmail()))
                 .map(message -> ReproduceOTPResponse.newBuilder().setSuccess(true).setMessage(message).build())
-                .doOnNext(result -> log.info("Raw reproduce OTP response: {}", JsonUtils.toJson(result)))
+                .doOnNext(result -> log.debug("reproduce OTP response"))
                 .onErrorResume(e -> {
                     log.error("Reproduce OTP error: {}", e.getMessage());
                     return Mono.just(ReproduceOTPResponse.newBuilder().setSuccess(false).setMessage(e.getMessage()).build());
@@ -258,7 +253,7 @@ public class AuthGrpcService extends ReactorAuthServiceGrpc.AuthServiceImplBase 
 
     @Override
     public Mono<GetProfileResponse> getProfile(Mono<GetProfileRequest> request) {
-        return request.doOnNext(req -> log.info("Raw get profile request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("get profile request"))
                 .flatMap(req -> {
                     try {
                         Integer userId = Integer.parseInt(req.getUserId());
@@ -283,7 +278,7 @@ public class AuthGrpcService extends ReactorAuthServiceGrpc.AuthServiceImplBase 
                                 .build());
                     }
                 })
-                .doOnNext(result -> log.info("Raw get profile response: {}", JsonUtils.toJson(result)))
+                .doOnNext(result -> log.debug("get profile response"))
                 .onErrorResume(e -> {
                     log.error("Get profile error: {}", e.getMessage());
                     return Mono.just(GetProfileResponse.newBuilder()
@@ -294,7 +289,7 @@ public class AuthGrpcService extends ReactorAuthServiceGrpc.AuthServiceImplBase 
 
     @Override
     public Mono<UpdateProfileResponse> updateProfile(Mono<UpdateProfileRequest> request) {
-        return request.doOnNext(req -> log.info("Raw update profile request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("update profile request"))
                 .flatMap(req -> {
                     try {
                         Integer userId = Integer.parseInt(req.getUserId());
@@ -328,7 +323,7 @@ public class AuthGrpcService extends ReactorAuthServiceGrpc.AuthServiceImplBase 
                                 .build());
                     }
                 })
-                .doOnNext(result -> log.info("Raw update profile response: {}", JsonUtils.toJson(result)))
+                .doOnNext(result -> log.debug("update profile response"))
                 .onErrorResume(e -> {
                     log.error("Update profile error: {}", e.getMessage());
                     return Mono.just(UpdateProfileResponse.newBuilder()
@@ -340,45 +335,73 @@ public class AuthGrpcService extends ReactorAuthServiceGrpc.AuthServiceImplBase 
 
     @Override
     public Mono<LoginResponse> loginWithGoogle(Mono<LoginWithGoogleRequest> request) {
-        return request.doOnNext(req -> log.info("Raw login with Google request: {}", JsonUtils.toJson(req)))
-                .flatMap(req ->
-                    authService.loginWithGoogle(
-                            req.getGoogleIdToken(),
-                            req.getEmail(),
-                            req.getFullName(),
-                            req.getProfilePicture()
-                    )
-                    .map(result -> LoginResponse.newBuilder()
-                            .setAccessToken(result.accessToken())
-                            .setRefreshToken(result.refreshToken())
-                            .setMessage("Google login success")
-                            .setUserInfo(UserInfo.newBuilder()
-                                    .setId(String.valueOf(result.userId()))
-                                    .setEmail(result.email())
-                                    .setFullName(result.fullName())
-                                    .setRole(result.role())
-                                    .build())
-                            .build())
-                    .doOnNext(result -> log.info("Raw login response: {}", JsonUtils.toJson(result)))
-                    .onErrorResume(e -> {
-                        log.error("Google login error: {}", e.getMessage());
-                        return Mono.just(LoginResponse.newBuilder()
-                                .setMessage("Google login failed: " + e.getMessage())
-                                .build());
-                    })
-                );
+        return request
+            .flatMap(req -> authService.loginWithGoogle(req.getGoogleIdToken(), req.getEmail(), req.getFullName(),
+                req.getProfilePicture(), req.getMfaCode()))
+            .map(result -> toLoginResponse(result, "Google login success"))
+            .onErrorMap(e -> GrpcErrorHandler.handleException(e, SERVICE_NAME + ".loginWithGoogle"));
+    }
+
+    private static LoginResponse toLoginResponse(AuthService.LoginResult result, String message) {
+        if (result == AuthService.LoginResult.MFA_REQUIRED) {
+            return LoginResponse.newBuilder().setSuccess(true).setMfaRequired(true).build();
+        }
+        return LoginResponse.newBuilder()
+            .setAccessToken(result.accessToken())
+            .setRefreshToken(result.refreshToken())
+            .setMessage(message)
+            .setSuccess(true)
+            .setUserInfo(UserInfo.newBuilder()
+                .setId(String.valueOf(result.userId()))
+                .setEmail(result.email())
+                .setFullName(result.fullName())
+                .setRole(result.role())
+                .build())
+            .build();
+    }
+
+    @Override
+    public Mono<MfaStatusResponse> getMfaStatus(Mono<MfaUserRequest> request) {
+        return request
+            .flatMap(req -> mfa.isEnabled(Integer.parseInt(req.getUserId())))
+            .map(enabled -> MfaStatusResponse.newBuilder().setEnabled(enabled).build())
+            .onErrorMap(e -> GrpcErrorHandler.handleException(e, SERVICE_NAME + ".getMfaStatus"));
+    }
+
+    @Override
+    public Mono<SetUpMfaResponse> setUpMfa(Mono<SetUpMfaRequest> request) {
+        return request
+            .flatMap(req -> mfa.prepare(Integer.parseInt(req.getUserId()), req.getPassword()))
+            .map(setup -> SetUpMfaResponse.newBuilder().setSecret(setup.secret()).setUri(setup.uri()).build())
+            .onErrorMap(e -> GrpcErrorHandler.handleException(e, SERVICE_NAME + ".setUpMfa"));
+    }
+
+    @Override
+    public Mono<EnableMfaResponse> enableMfa(Mono<MfaCodeRequest> request) {
+        return request
+            .flatMap(req -> mfa.enable(Integer.parseInt(req.getUserId()), req.getCode()))
+            .map(codes -> EnableMfaResponse.newBuilder().addAllRecoveryCodes(codes).build())
+            .onErrorMap(e -> GrpcErrorHandler.handleException(e, SERVICE_NAME + ".enableMfa"));
+    }
+
+    @Override
+    public Mono<DisableMfaResponse> disableMfa(Mono<MfaCodeRequest> request) {
+        return request
+            .flatMap(req -> mfa.disable(Integer.parseInt(req.getUserId()), req.getCode()))
+            .thenReturn(DisableMfaResponse.getDefaultInstance())
+            .onErrorMap(e -> GrpcErrorHandler.handleException(e, SERVICE_NAME + ".disableMfa"));
     }
 
     @Override
     public Mono<ForgotPasswordResponse> forgotPassword(Mono<ForgotPasswordRequest> request) {
-        return request.doOnNext(req -> log.info("Raw forgot password request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("forgot password request"))
                 .flatMap(req ->
                     authService.forgotPassword(req.getEmail())
                         .map(message -> ForgotPasswordResponse.newBuilder()
                             .setSuccess(true)
                             .setMessage(message)
                             .build())
-                        .doOnNext(result -> log.info("Raw forgot password response: {}", JsonUtils.toJson(result)))
+                        .doOnNext(result -> log.debug("forgot password response"))
                         .onErrorResume(e -> {
                             log.error("Forgot password error: {}", e.getMessage());
                             return Mono.just(ForgotPasswordResponse.newBuilder()

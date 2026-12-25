@@ -11,14 +11,23 @@ public class AuthResponseDto {
 
     private String email;
     private String userId;
-    private String otp;
     private int otpExpiryMinutes;
     private String accessToken;
     private int expiresIn;
     private UserInfoDto user;
     private Map<String, Object> profile;
+    /** True instead of tokens: the login has to be sent again with a code. */
+    private Boolean mfaRequired;
 
     // Getters and setters
+    public Boolean getMfaRequired() {
+        return mfaRequired;
+    }
+
+    public void setMfaRequired(Boolean mfaRequired) {
+        this.mfaRequired = mfaRequired;
+    }
+
     public String getEmail() {
         return email;
     }
@@ -33,14 +42,6 @@ public class AuthResponseDto {
 
     public void setUserId(String userId) {
         this.userId = userId;
-    }
-
-    public String getOtp() {
-        return otp;
-    }
-
-    public void setOtp(String otp) {
-        this.otp = otp;
     }
 
     public int getOtpExpiryMinutes() {

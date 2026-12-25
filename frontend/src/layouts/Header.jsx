@@ -37,6 +37,7 @@ import {
   Notifications,
   Person,
   Search,
+  Security,
   ShoppingBag,
 } from '@mui/icons-material';
 import LanguageSwitch from '../components/LanguageSwitch';
@@ -50,14 +51,16 @@ import { WATCHLIST_CHANGED, watchlistApi } from '../services/watchlistApi';
 import { authApi } from '../utils/api';
 import { loginPathFor } from '../utils/returnTo';
 
+const SECURITY_LINK = { label: 'Two-step login', to: '/security', icon: <Security fontSize="small" /> };
 const ACCOUNT_LINKS = {
   bidder: [
     { label: 'Dashboard', to: '/bidder/home', icon: <Dashboard fontSize="small" /> },
     { label: 'My Orders', to: '/bidder/orders', icon: <ShoppingBag fontSize="small" /> },
     { label: 'Profile', to: '/bidder/profile', icon: <Person fontSize="small" /> },
+    SECURITY_LINK,
   ],
-  seller: [{ label: 'Seller Dashboard', to: '/seller/home', icon: <AttachMoney fontSize="small" /> }],
-  admin: [{ label: 'Admin Dashboard', to: '/admin/dashboard', icon: <Dashboard fontSize="small" /> }],
+  seller: [{ label: 'Seller Dashboard', to: '/seller/home', icon: <AttachMoney fontSize="small" /> }, SECURITY_LINK],
+  admin: [{ label: 'Admin Dashboard', to: '/admin/dashboard', icon: <Dashboard fontSize="small" /> }, SECURITY_LINK],
 };
 
 const getRole = (user) =>

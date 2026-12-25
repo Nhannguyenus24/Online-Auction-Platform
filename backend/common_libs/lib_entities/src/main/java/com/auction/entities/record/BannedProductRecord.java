@@ -15,7 +15,6 @@ public record BannedProductRecord(
     String productImage,
     String sellerName,
     String reason,
-    LocalDateTime bannedAt,
-    LocalDateTime bannedUntil
+    LocalDateTime bannedAt
 ) {
 }

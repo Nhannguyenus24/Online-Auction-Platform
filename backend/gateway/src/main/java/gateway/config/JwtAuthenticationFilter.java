@@ -3,6 +3,8 @@ package gateway.config;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Locale;
+import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,10 +29,15 @@ import jakarta.servlet.http.HttpServletResponse;
  */
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
+    /** The user's role may only be used after a two-step login, and this was none. */
+    static final GrantedAuthority MFA_MISSING = new SimpleGrantedAuthority("MFA_MISSING");
+
     private final JwtUtils jwtUtils;
+    private final Set<String> mfaRequiredRoles;
     private static final Logger log =  LoggerFactory.getLogger(JwtAuthenticationFilter.class);
-    public  JwtAuthenticationFilter(JwtUtils jwtUtils) {
+    public  JwtAuthenticationFilter(JwtUtils jwtUtils, Set<String> mfaRequiredRoles) {
         this.jwtUtils = jwtUtils;
+        this.mfaRequiredRoles = mfaRequiredRoles;
     }
 
     @Override
@@ -56,7 +63,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 String token = authHeader.substring(7);
                 
                 // Validate and decode JWT using JwtUtils
-                JWTClaimsSet claims = jwtUtils.validateToken(token);
+                JWTClaimsSet claims = jwtUtils.validateAccessToken(token);
                 
                 // Extract claims
                 String userId = claims.getSubject();
@@ -64,6 +71,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 
                 // Build authorities
                 Collection<GrantedAuthority> authorities = new ArrayList<>();
+                if (role != null && mfaRequiredRoles.contains(role.toLowerCase(Locale.ROOT))
+                        && !Boolean.TRUE.equals(claims.getClaim(JwtUtils.MFA_CLAIM))) {
+                    // Without the role instead of refusing the request, so the user can still turn it on
+                    authorities.add(MFA_MISSING);
+                    role = "bidder";
+                }
                 if (role != null) {
                     // Add ROLE_ prefix if not already present
                     String roleName = role.startsWith("ROLE_") ? role.toUpperCase() : "ROLE_" + role.toUpperCase();
@@ -84,19 +97,31 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             } catch (Exception e) {
                 log.warn("JWT validation failed: {}", e.getMessage());
                 // Return 401 Unauthorized for invalid token
-                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid or expired token");
+                reject(response, "Invalid or expired token");
                 return;
             }
         } else if (isProtectedEndpoint) {
             // Return 401 Unauthorized if token is missing for protected endpoint
             log.warn("Missing authorization token for protected endpoint: {}", requestPath);
-            response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Missing authorization token");
+            reject(response, "Missing authorization token");
             return;
         }
         
         filterChain.doFilter(request, response);
     }
     
+    /**
+     * Answer 401 directly. sendError() would forward to /error, which needs a
+     * login itself and turns the answer into 403, so clients would not refresh
+     * their token.
+     */
+    private static void reject(HttpServletResponse response, String message) throws IOException {
+        SecurityContextHolder.clearContext();
+        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+        response.setContentType("application/json");
+        response.getWriter().write("{\"success\":false,\"statusCode\":401,\"message\":\"" + message + "\"}");
+    }
+
     /**
      * Check if the request path is a protected endpoint
      */

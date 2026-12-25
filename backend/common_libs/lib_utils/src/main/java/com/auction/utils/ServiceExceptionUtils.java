@@ -64,9 +64,9 @@ public final class ServiceExceptionUtils {
     /**
      * Create an IllegalArgumentException for bid too low
      */
-    public static <T> Mono<T> bidTooLow(double minBid) {
+    public static <T> Mono<T> bidTooLow(java.math.BigDecimal minBid) {
         return Mono.error(new IllegalArgumentException(
-            String.format(ServiceConstants.ERROR_BID_TOO_LOW, minBid)
+            String.format(ServiceConstants.ERROR_BID_TOO_LOW, minBid.toPlainString())
         ));
     }
 

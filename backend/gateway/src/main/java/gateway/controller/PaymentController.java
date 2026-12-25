@@ -1,7 +1,9 @@
 package gateway.controller;
 
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,6 +13,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -18,11 +21,16 @@ import com.auction.proto.user.ConfirmPaymentRequest;
 import com.auction.proto.user.ConfirmPaymentResponse;
 import com.auction.proto.user.GetOrderByIdRequest;
 import com.auction.proto.user.GetOrderByIdResponse;
+import com.auction.proto.user.OrderDetail;
 import com.auction.proto.user.UpdateOrderPaymentIntentRequest;
 import com.auction.proto.user.UpdateOrderPaymentIntentResponse;
+import com.auction.constants.ServiceConstants;
 import com.auction.dto.ApiResponse;
 import com.auction.utils.ValidationUtils;
+import com.stripe.exception.InvalidRequestException;
+import com.stripe.exception.SignatureVerificationException;
 import com.stripe.exception.StripeException;
+import com.stripe.model.PaymentIntent;
 import org.springframework.web.bind.annotation.PathVariable;
 
 import gateway.grpc.BidderGrpcClient;
@@ -38,10 +46,13 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 @SecurityRequirement(name = "bearerAuth")
 public class PaymentController {
     private static final Logger log = LoggerFactory.getLogger(PaymentController.class);
-    private static final String INVALID_AMOUNT = "Invalid amount: amount must be greater than 0";
-    private static final String PAYMENT_INTENT_REQUIRED = "Either orderId or amount must be provided";
     private static final String ORDER_ID_REQUIRED = "orderId is required";
     private static final String PAYMENT_INTENT_ID_REQUIRED = "paymentIntentId is required";
+    private static final String ORDER_NOT_PAYABLE = "Only the buyer can pay for this order";
+    private static final String ALREADY_PAID = "This order has already been paid";
+    private static final String PAYMENT_IN_PROGRESS = "A payment for this order is being processed. Try again shortly.";
+    private static final String PAYMENT_MISMATCH = "The payment does not match this order. Please contact support.";
+    private static final Duration GRPC_TIMEOUT = Duration.ofSeconds(10);
 
     private final StripeService stripeService;
     private final BidderGrpcClient bidderGrpcClient;
@@ -57,7 +68,7 @@ public class PaymentController {
     }
     
     @PostMapping("/create-payment-intent")
-    @Operation(summary = "Create payment intent", description = "Create a Stripe payment intent for an order. Requires authentication.")
+    @Operation(summary = "Create payment intent", description = "Create a Stripe payment intent for an order. The amount and currency come from the order. Requires authentication.")
     public ResponseEntity<ApiResponse<Map<String, Object>>> createPaymentIntent(
             @RequestBody Map<String, Object> requestBody) {
 
@@ -65,118 +76,83 @@ public class PaymentController {
         log.info("Create payment intent request [userId={}]", userId);
 
         try {
-            // Extract parameters
-            Integer orderId = null;
-            Double amount = null;
-            String currency = "usd";
+            if (requestBody.get("orderId") == null) {
+                return ResponseEntity.badRequest().body(ApiResponse.badRequest(ORDER_ID_REQUIRED));
+            }
+            int orderId = Integer.parseInt(requestBody.get("orderId").toString());
 
-            if (requestBody.containsKey("orderId")) {
-                Object orderIdObj = requestBody.get("orderId");
-                if (orderIdObj != null) {
-                    orderId = Integer.parseInt(orderIdObj.toString());
-                }
+            GetOrderByIdResponse orderResponse = fetchOrder(orderId, userId);
+            if (orderResponse == null || !orderResponse.getSuccess()) {
+                return ResponseEntity.badRequest().body(ApiResponse.badRequest(
+                    orderResponse != null ? orderResponse.getMessage() : "Failed to fetch order"));
             }
 
-            if (requestBody.containsKey("amount")) {
-                Object amountObj = requestBody.get("amount");
-                if (amountObj != null) {
-                    amount = Double.parseDouble(amountObj.toString());
-                }
+            OrderDetail order = orderResponse.getOrder();
+            if (order.getBuyerId() != userId) {
+                log.warn("Payment attempt by someone other than the buyer [userId={}, orderId={}]", userId, orderId);
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(ApiResponse.forbidden(ORDER_NOT_PAYABLE));
+            }
+            if (ServiceConstants.PAYMENT_STATUS_COMPLETED.equals(order.getPaymentStatus())) {
+                return conflict(ALREADY_PAID);
             }
 
-            if (requestBody.containsKey("currency")) {
-                currency = requestBody.get("currency").toString();
-            }
-
-            // Validate input
-            if (orderId == null && amount == null) {
-                log.warn("Neither orderId nor amount provided [userId={}]", userId);
-                return ResponseEntity.badRequest().body(ApiResponse.badRequest(PAYMENT_INTENT_REQUIRED));
-            }
-
-            // If orderId is provided, fetch order to get amount
-            if (orderId != null) {
-                log.debug("Fetching order [userId={}, orderId={}] to get amount", userId, orderId);
-                GetOrderByIdRequest grpcRequest = GetOrderByIdRequest.newBuilder()
-                    .setOrderId(orderId)
-                    .setUserId(userId)
-                    .build();
-
-                GetOrderByIdResponse grpcResponse = bidderGrpcClient.getOrderById(grpcRequest)
-                    .block(java.time.Duration.ofSeconds(10));
-
-                if (grpcResponse == null || !grpcResponse.getSuccess()) {
-                    log.warn("Failed to fetch order [userId={}, orderId={}]", userId, orderId);
-                    String message = grpcResponse != null ? grpcResponse.getMessage() : "Failed to fetch order";
-                    return ResponseEntity.badRequest().body(ApiResponse.badRequest(message));
-                }
-
-                // Verify user is the buyer
-                if (grpcResponse.getOrder().getBuyerId() != userId) {
-                    log.error("Unauthorized access to order [userId={}, orderId={}, buyerId={}]", userId, orderId, grpcResponse.getOrder().getBuyerId());
-                    return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                        .body(ApiResponse.forbidden("You don't have access to this order"));
-                }
-
-                // Use order amount if amount not provided
-                if (amount == null) {
-                    amount = grpcResponse.getOrder().getAmount();
-                }
-
-                log.debug("Order found [userId={}, orderId={}, amount={}]", userId, orderId, amount);
-            }
-
-            // Validate amount
-            if (amount == null || amount <= 0) {
-                log.warn("Invalid amount [userId={}, amount={}]", userId, amount);
-                return ResponseEntity.badRequest().body(ApiResponse.badRequest(INVALID_AMOUNT));
-            }
-
-            // Create Stripe payment intent
-            com.stripe.model.PaymentIntent paymentIntent = stripeService.createPaymentIntent(
-                amount, currency, orderId, userId);
-
-            // Extract shipping address if provided
-            String shippingAddress = null;
-            if (requestBody.containsKey("shippingAddress")) {
-                Object shippingAddressObj = requestBody.get("shippingAddress");
-                if (shippingAddressObj != null) {
-                    shippingAddress = shippingAddressObj.toString();
+            // Reuse the order's open payment, so reloading the page cannot lead to paying twice
+            PaymentIntent paymentIntent = findExistingIntent(order);
+            if (paymentIntent != null) {
+                boolean matches = stripeService.matchesOrder(paymentIntent, order.getAmount(), orderId, userId);
+                switch (paymentIntent.getStatus()) {
+                    case "succeeded" -> {
+                        if (!matches) {
+                            log.error("Order has a succeeded payment that does not match it [orderId={}, paymentIntentId={}]",
+                                orderId, paymentIntent.getId());
+                            return conflict(PAYMENT_MISMATCH);
+                        }
+                        // Paid, but the confirmation never reached us: record it now
+                        ConfirmPaymentResponse confirmed = recordPayment(orderId, userId, paymentIntent.getId());
+                        return conflict(confirmed != null && confirmed.getSuccess() ? ALREADY_PAID : PAYMENT_IN_PROGRESS);
+                    }
+                    case "processing" -> {
+                        return conflict(PAYMENT_IN_PROGRESS);
+                    }
+                    case "canceled" -> paymentIntent = null;
+                    default -> {
+                        if (!matches) {
+                            paymentIntent = null;
+                        }
+                    }
                 }
             }
-
-            // Update order with payment intent ID if orderId was provided
-            if (orderId != null) {
-                log.debug("Updating order [userId={}, orderId={}] with payment intent", userId, orderId);
-                UpdateOrderPaymentIntentRequest.Builder updateRequestBuilder = UpdateOrderPaymentIntentRequest.newBuilder()
-                    .setOrderId(orderId)
-                    .setUserId(userId)
-                    .setStripePaymentIntentId(paymentIntent.getId())
-                    .setPaymentStatus("pending");
-
-                if (shippingAddress != null && !shippingAddress.trim().isEmpty()) {
-                    updateRequestBuilder.setShippingAddress(shippingAddress);
-                }
-
-                UpdateOrderPaymentIntentResponse updateResponse = bidderGrpcClient.updateOrderPaymentIntent(updateRequestBuilder.build())
-                    .block(java.time.Duration.ofSeconds(10));
-
-                if (updateResponse == null || !updateResponse.getSuccess()) {
-                    log.warn("Failed to update order [userId={}, orderId={}], continuing with payment intent", userId, orderId);
-                }
+            if (paymentIntent == null) {
+                paymentIntent = stripeService.createPaymentIntent(order.getAmount(), orderId, userId);
             }
 
-            // Build response
+            UpdateOrderPaymentIntentRequest.Builder updateRequest = UpdateOrderPaymentIntentRequest.newBuilder()
+                .setOrderId(orderId)
+                .setUserId(userId)
+                .setStripePaymentIntentId(paymentIntent.getId())
+                .setPaymentStatus("pending");
+            Object shippingAddress = requestBody.get("shippingAddress");
+            if (shippingAddress != null && !shippingAddress.toString().isBlank()) {
+                updateRequest.setShippingAddress(shippingAddress.toString());
+            }
+
+            // Without this link the payment could never be confirmed, so do not let the buyer pay
+            UpdateOrderPaymentIntentResponse updateResponse =
+                bidderGrpcClient.updateOrderPaymentIntent(updateRequest.build()).block(GRPC_TIMEOUT);
+            if (updateResponse == null || !updateResponse.getSuccess()) {
+                log.error("Failed to link payment intent to order [userId={}, orderId={}]", userId, orderId);
+                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(ApiResponse.internalServerError("Failed to create payment intent"));
+            }
+
             Map<String, Object> responseData = new HashMap<>();
             responseData.put("clientSecret", paymentIntent.getClientSecret());
             responseData.put("paymentIntentId", paymentIntent.getId());
-            responseData.put("amount", amount);
-            responseData.put("currency", currency);
-            if (orderId != null) {
-                responseData.put("orderId", orderId);
-            }
+            responseData.put("amount", order.getAmount());
+            responseData.put("currency", StripeService.CURRENCY);
+            responseData.put("orderId", orderId);
 
-            log.info("Payment intent created successfully [userId={}, paymentIntentId={}, orderId={}]",
+            log.info("Payment intent ready [userId={}, paymentIntentId={}, orderId={}]",
                 userId, paymentIntent.getId(), orderId);
             return ResponseEntity.ok(ApiResponse.ok(responseData));
 
@@ -233,15 +209,27 @@ public class PaymentController {
                 return ResponseEntity.badRequest().body(ApiResponse.badRequest(PAYMENT_INTENT_ID_REQUIRED));
             }
 
-            // Confirm payment
-            ConfirmPaymentRequest grpcRequest = ConfirmPaymentRequest.newBuilder()
-                .setOrderId(orderId)
-                .setUserId(userId)
-                .setPaymentIntentId(paymentIntentId)
-                .build();
+            // Ask Stripe whether the money arrived: the client's word is not proof of payment
+            GetOrderByIdResponse orderResponse = fetchOrder(orderId, userId);
+            if (orderResponse == null || !orderResponse.getSuccess()) {
+                return ResponseEntity.badRequest().body(ApiResponse.badRequest(
+                    orderResponse != null ? orderResponse.getMessage() : "Failed to fetch order"));
+            }
 
-            ConfirmPaymentResponse grpcResponse = bidderGrpcClient.confirmPayment(grpcRequest)
-                .block(java.time.Duration.ofSeconds(10));
+            PaymentIntent paymentIntent = stripeService.retrievePaymentIntent(paymentIntentId);
+            if (!stripeService.matchesOrder(paymentIntent, orderResponse.getOrder().getAmount(), orderId, userId)) {
+                log.warn("Payment intent does not match the order [userId={}, orderId={}, paymentIntentId={}]",
+                    userId, orderId, paymentIntentId);
+                return ResponseEntity.badRequest().body(ApiResponse.badRequest(PAYMENT_MISMATCH));
+            }
+            if (!"succeeded".equals(paymentIntent.getStatus())) {
+                log.warn("Payment is not complete [userId={}, orderId={}, status={}]",
+                    userId, orderId, paymentIntent.getStatus());
+                return ResponseEntity.badRequest().body(ApiResponse.badRequest("The payment has not been completed"));
+            }
+
+            // Confirm payment
+            ConfirmPaymentResponse grpcResponse = recordPayment(orderId, userId, paymentIntentId);
 
             if (grpcResponse == null || !grpcResponse.getSuccess()) {
                 log.warn("Failed to confirm payment [userId={}, orderId={}, message={}]", userId, orderId,
@@ -261,6 +249,10 @@ public class PaymentController {
             log.info("Payment confirmed successfully [userId={}, orderId={}, paymentIntentId={}]", userId, orderId, paymentIntentId);
             return ResponseEntity.ok(ApiResponse.ok(responseData));
 
+        } catch (StripeException e) {
+            log.error("Stripe error confirming payment [userId={}]: {}", userId, e.getMessage(), e);
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                .body(ApiResponse.error(HttpStatus.BAD_GATEWAY.value(), "Could not verify the payment. Try again shortly."));
         } catch (NumberFormatException e) {
             log.error("Invalid number format in request [userId={}]: {}", userId, e.getMessage(), e);
             return ResponseEntity.badRequest()
@@ -270,5 +262,99 @@ public class PaymentController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(ApiResponse.internalServerError("Failed to confirm payment: " + e.getMessage()));
         }
+    }
+
+    /**
+     * Payments confirmed by Stripe itself, so an order is marked paid even if the
+     * buyer closes the page right after paying. Stripe repeats a delivery until it
+     * gets a 2xx answer, so every step here can run more than once.
+     */
+    @PostMapping("/webhooks/stripe")
+    @Operation(summary = "Stripe webhook", description = "Called by Stripe. Authenticated by the Stripe-Signature header.")
+    public ResponseEntity<Void> stripeWebhook(@RequestBody String payload,
+                                              @RequestHeader("Stripe-Signature") String signature) {
+        Optional<String> succeededPayment;
+        try {
+            succeededPayment = stripeService.verifySucceededPayment(payload, signature);
+        } catch (SignatureVerificationException e) {
+            log.warn("Rejected a Stripe webhook: {}", e.getMessage());
+            return ResponseEntity.badRequest().build();
+        } catch (IllegalStateException e) {
+            log.error("Stripe webhook received but not configured: {}", e.getMessage());
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+        }
+        if (succeededPayment.isEmpty()) {
+            return ResponseEntity.ok().build(); // An event we do not need
+        }
+
+        try {
+            return recordWebhookPayment(succeededPayment.get())
+                ? ResponseEntity.ok().build()
+                : ResponseEntity.internalServerError().build();
+        } catch (StripeException | RuntimeException e) {
+            log.error("Stripe webhook failed, Stripe will retry [paymentIntentId={}]", succeededPayment.get(), e);
+            return ResponseEntity.internalServerError().build();
+        }
+    }
+
+    /** @return false if Stripe should send the event again */
+    private boolean recordWebhookPayment(String paymentIntentId) throws StripeException {
+        PaymentIntent paymentIntent = stripeService.retrievePaymentIntent(paymentIntentId);
+        Map<String, String> metadata = paymentIntent.getMetadata();
+        if (metadata == null || metadata.get("orderId") == null || metadata.get("userId") == null) {
+            log.warn("Ignoring a payment that is not for an order [paymentIntentId={}]", paymentIntentId);
+            return true;
+        }
+        int orderId = Integer.parseInt(metadata.get("orderId"));
+        int buyerId = Integer.parseInt(metadata.get("userId"));
+
+        GetOrderByIdResponse response = fetchOrder(orderId, buyerId);
+        if (response == null || !response.getSuccess()) {
+            return false;
+        }
+        OrderDetail order = response.getOrder();
+        if (ServiceConstants.PAYMENT_STATUS_COMPLETED.equals(order.getPaymentStatus())
+                && paymentIntentId.equals(order.getStripePaymentIntentId())) {
+            return true;
+        }
+        if (!"succeeded".equals(paymentIntent.getStatus())
+                || !paymentIntentId.equals(order.getStripePaymentIntentId())
+                || !stripeService.matchesOrder(paymentIntent, order.getAmount(), orderId, buyerId)) {
+            // Retrying cannot fix this. The money may have to be refunded by hand
+            log.error("Stripe payment does not match its order [orderId={}, paymentIntentId={}]", orderId, paymentIntentId);
+            return true;
+        }
+        ConfirmPaymentResponse confirmed = recordPayment(orderId, buyerId, paymentIntentId);
+        return confirmed != null && confirmed.getSuccess();
+    }
+
+    private GetOrderByIdResponse fetchOrder(int orderId, int userId) {
+        return bidderGrpcClient.getOrderById(
+            GetOrderByIdRequest.newBuilder().setOrderId(orderId).setUserId(userId).build()).block(GRPC_TIMEOUT);
+    }
+
+    private ConfirmPaymentResponse recordPayment(int orderId, int userId, String paymentIntentId) {
+        return bidderGrpcClient.confirmPayment(ConfirmPaymentRequest.newBuilder()
+            .setOrderId(orderId)
+            .setUserId(userId)
+            .setPaymentIntentId(paymentIntentId)
+            .build()).block(GRPC_TIMEOUT);
+    }
+
+    private PaymentIntent findExistingIntent(OrderDetail order) throws StripeException {
+        if (order.getStripePaymentIntentId().isBlank()) {
+            return null;
+        }
+        try {
+            return stripeService.retrievePaymentIntent(order.getStripePaymentIntentId());
+        } catch (InvalidRequestException e) {
+            // Unknown to this Stripe account, so it cannot have been paid here
+            log.warn("Order refers to an unknown payment intent [orderId={}]: {}", order.getId(), e.getMessage());
+            return null;
+        }
+    }
+
+    private ResponseEntity<ApiResponse<Map<String, Object>>> conflict(String message) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiResponse.conflict(message));
     }
 }
