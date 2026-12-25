@@ -1,0 +1,60 @@
+groups:
+  - name: auctions
+    rules:
+      - alert: AuctionsNotClosing
+        expr: max(auction_overdue) > 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $value }} auctions ended but were not closed"
+          action: Look for "Failed to close auction" in the products log.
+
+      - alert: EventsStuckInOutbox
+        expr: max(outbox_oldest_age_seconds) > 120
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: Events have been waiting for RabbitMQ for {{ $value | humanizeDuration }}
+          action: Check RabbitMQ. Nothing is lost, the events are sent once it is back.
+
+      - alert: EmailsFailed
+        expr: max(rabbitmq_queue_messages{queue="notification.mail.dead"}) > 0
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $value }} emails could not be sent"
+          action: Fix the cause in the notification log, then move the messages back to notification.mail.
+
+      - alert: BidsSlow
+        expr: histogram_quantile(0.95, sum by (le) (rate(auction_bid_seconds_bucket[5m]))) > 1
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: 5% of bids take longer than {{ $value | humanizeDuration }}
+          action: Bids on one auction wait for each other. Look for slow queries that hold the lock.
+
+      - alert: BidsFailing
+        expr: sum(rate(auction_bid_seconds_count{outcome="error"}[5m])) > 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: Bids are failing with an internal error
+          action: Look for errors in the products log. Refused bids do not count here.
+
+  - name: services
+    rules:
+      - alert: ServiceDown
+        expr: up == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.instance }} does not answer"
+
+      - alert: ManyServerErrors
+        expr: |
+          sum(rate(http_server_requests_seconds_count{application="gateway", status=~"5.."}[5m]))
+            / sum(rate(http_server_requests_seconds_count{application="gateway"}[5m])) > 0.05
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of API requests fail"

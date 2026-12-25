@@ -841,6 +841,11 @@ export default {
   'Highest Prices': 'Giá cao nhất',
   'The most valuable items on auction': 'Những sản phẩm giá trị nhất đang đấu giá',
   'Your maximum bid of {price} was placed': 'Đã đặt giá tối đa {price}',
+  'Your bid was placed, but someone else has a higher maximum.': 'Đã đặt giá, nhưng có người đặt giá tối đa cao hơn.',
+  'You are already leading. A new bid only raises your maximum, not the current price.':
+    'Bạn đang dẫn đầu. Đặt thêm chỉ tăng giá tối đa của bạn, không tăng giá hiện tại.',
+  '{price} is far above the current price. Bid this amount?': '{price} cao hơn nhiều so với giá hiện tại. Bạn vẫn muốn đặt giá này?',
+  'Yes, bid {price}': 'Đúng, đặt {price}',
   '{n} positive reviews': '{n} đánh giá tích cực',
   '{n} negative reviews': '{n} đánh giá tiêu cực',
   'Your Maximum Bid Amount': 'Giá tối đa bạn đặt',

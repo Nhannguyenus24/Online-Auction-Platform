@@ -98,11 +98,10 @@ const SellerChatPage = () => {
       if (isFromOtherParty && !isCurrentConversation) {
         // Message from other party and we're NOT viewing it -> refresh from DB to get accurate unread count
         // Add small delay to ensure backend has committed the transaction
-        const userId = user?.id?.toString();
-        if (!userId) return; // Don't refresh if user is not loaded
+        if (!user?.id) return; // Don't refresh if user is not loaded
         
         setTimeout(() => {
-          getConversations('SELLER', userId)
+          getConversations('SELLER')
             .then((data) => {
               const updatedConversations = (data || []).map(mapConversationToUI);
               setConversations(updatedConversations);
@@ -111,7 +110,7 @@ const SellerChatPage = () => {
               const targetConv = updatedConversations.find(c => c.orderId === payload.orderId);
               if (targetConv && targetConv.unreadCount === 0) {
                 setTimeout(() => {
-                  getConversations('SELLER', userId)
+                  getConversations('SELLER')
                     .then((retryData) => {
                       setConversations((retryData || []).map(mapConversationToUI));
                     })
@@ -190,9 +189,8 @@ const SellerChatPage = () => {
     
     let isMounted = true;
     setLoadingConversations(true);
-    const userId = user.id.toString();
 
-    getConversations('SELLER', userId)
+    getConversations('SELLER')
       .then((data) => {
         if (!isMounted) return;
         setConversations((data || []).map(mapConversationToUI));
@@ -215,8 +213,7 @@ const SellerChatPage = () => {
     if (!orderId || !user?.id) return; // Don't refresh if user is not available
     
     // We're on the conversation list page, refresh to get latest unread counts
-    const userId = user.id.toString();
-    getConversations('SELLER', userId)
+    getConversations('SELLER')
       .then((data) => {
         setConversations((data || []).map(mapConversationToUI));
       })
@@ -235,16 +232,15 @@ const SellerChatPage = () => {
     setMessages([]);
 
     // Mark conversation as read
-    const userId = user?.id?.toString();
-    if (!userId) {
+    if (!user?.id) {
       setLoading(false);
       return;
     }
     
-    markConversationAsRead(orderId, 'SELLER')
+    markConversationAsRead(orderId)
       .then(() => {
         // Refresh conversations list to update unread status
-        return getConversations('SELLER', userId);
+        return getConversations('SELLER');
       })
       .then((data) => {
         if (!isMounted) return;
@@ -297,9 +293,6 @@ const SellerChatPage = () => {
     if (!message.trim() || !orderId || !user?.id) return;
     const payload = {
       orderId: orderId,
-      senderRole: 'SELLER',
-      senderName: user.fullName || user.name || `User ${user.id}`,
-      senderEmail: user.email || `user${user.id}@example.com`,
       content: message.trim(),
     };
 

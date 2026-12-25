@@ -16,9 +16,6 @@ public class ConfigConstants {
      * CORS origins configuration defaults.
      */
     public static final class Cors {
-        public static final String DEFAULT_ORIGIN_LOCALHOST_3000 = "http://localhost:3000";
-        public static final String DEFAULT_ORIGIN_LOCALHOST_5173 = "http://localhost:5173";
-        public static final String DEFAULT_ORIGIN_LOCALHOST_8080 = "http://localhost:8080";
 
         public static final long CORS_MAX_AGE_SECONDS = 3600L; // 1 hour
 
@@ -92,44 +89,6 @@ public class ConfigConstants {
         public static final long DEFAULT_REFRESH_TOKEN_EXPIRATION_MS = 604_800_000L; // 7 days
 
         private Jwt() {
-            // Utility class
-        }
-    }
-
-    // ============================================================================
-    // RATE LIMITING CONFIGURATION
-    // ============================================================================
-
-    /**
-     * Rate limit configuration defaults.
-     */
-    public static final class RateLimit {
-        // Authentication endpoints
-        public static final int AUTH_CAPACITY_DEFAULT = 20;
-        public static final int AUTH_REFILL_TOKENS_DEFAULT = 20;
-        public static final int AUTH_REFILL_PERIOD_SECONDS_DEFAULT = 60;
-
-        // Public endpoints
-        public static final int PUBLIC_CAPACITY_DEFAULT = 100;
-        public static final int PUBLIC_REFILL_TOKENS_DEFAULT = 100;
-        public static final int PUBLIC_REFILL_PERIOD_SECONDS_DEFAULT = 60;
-
-        // Authenticated user endpoints
-        public static final int AUTHENTICATED_CAPACITY_DEFAULT = 200;
-        public static final int AUTHENTICATED_REFILL_TOKENS_DEFAULT = 200;
-        public static final int AUTHENTICATED_REFILL_PERIOD_SECONDS_DEFAULT = 60;
-
-        // Cache configuration
-        public static final int CACHE_MAX_SIZE_DEFAULT = 10_000;
-        public static final int CACHE_EXPIRE_MINUTES_DEFAULT = 10;
-
-        // Endpoint paths for rate limiting
-        public static final String AUTH_PATH_PREFIX = "/api/auth/";
-        public static final String GUEST_PATH_PREFIX = "/api/guest/";
-        public static final String SWAGGER_PATH = "/swagger-ui/";
-        public static final String API_DOCS_PATH = "/api-docs/";
-
-        private RateLimit() {
             // Utility class
         }
     }

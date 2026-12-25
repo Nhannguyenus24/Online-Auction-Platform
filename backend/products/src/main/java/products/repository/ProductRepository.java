@@ -2,6 +2,7 @@ package products.repository;
 
 import java.time.LocalDateTime;
 
+import org.springframework.data.r2dbc.repository.Modifying;
 import org.springframework.data.r2dbc.repository.Query;
 import org.springframework.data.r2dbc.repository.R2dbcRepository;
 import org.springframework.data.repository.query.Param;
@@ -33,6 +34,22 @@ public interface ProductRepository extends R2dbcRepository<Product, Integer>{
     // Update product status by id
     @Query("UPDATE products SET status = :status, updated_at = CURRENT_TIMESTAMP WHERE id = :productId")
     Mono<Void> updateStatus(@Param("productId") Integer productId, @Param("status") String status);
+
+    @Query("SELECT COUNT(*) FROM products WHERE status = 'active' AND ends_at <= :before")
+    Mono<Long> countOverdue(@Param("before") LocalDateTime before);
+
+    // Active auctions whose end time has passed, oldest first
+    @Query("SELECT id FROM products WHERE status = 'active' AND ends_at <= :now ORDER BY ends_at LIMIT :limit")
+    Flux<Integer> findDueAuctionIds(@Param("now") LocalDateTime now, @Param("limit") int limit);
+
+    /**
+     * End an auction if it is still active and due.
+     * @return 1 for the single caller that ended it, 0 if it was extended or already ended
+     */
+    @Modifying
+    @Query("UPDATE products SET status = 'ended', updated_at = CURRENT_TIMESTAMP "
+        + "WHERE id = :productId AND status = 'active' AND ends_at <= :now")
+    Mono<Integer> claimDueAuction(@Param("productId") Integer productId, @Param("now") LocalDateTime now);
 
     // Increment product view count
     @Query("UPDATE products SET views_count = views_count + 1 WHERE id = :productId")
@@ -100,7 +117,7 @@ public interface ProductRepository extends R2dbcRepository<Product, Integer>{
         WHERE p.category_id = :categoryId
               AND p.status = COALESCE(:status, 'active')
               AND p.current_price >= COALESCE(:minPrice, 0)
-              AND p.current_price <= COALESCE(:maxPrice, 9999999)
+              AND p.current_price <= COALESCE(:maxPrice, 9999999999999999)
               AND (COALESCE(:searchKeyword, '') = '' OR MATCH(p.title) AGAINST(:searchKeyword IN BOOLEAN MODE))
         """)
     Mono<Integer> countProductsByCategory(
@@ -124,33 +141,18 @@ public interface ProductRepository extends R2dbcRepository<Product, Integer>{
                u.positive_reviews as seller_positive_reviews,
                u.negative_reviews as seller_negative_reviews,
                CASE 
-                   WHEN MAX_BID.bidder_id IS NOT NULL THEN
+                   WHEN p.highest_bidder_id IS NOT NULL THEN
                        CONCAT(SUBSTRING(u2.email, 1, 3), '***@', SUBSTRING(u2.email, LOCATE('@', u2.email) + 1))
                    ELSE NULL
                END as highest_bidder_masked
         FROM products p
         LEFT JOIN categories c ON p.category_id = c.id
         LEFT JOIN users u ON p.seller_id = u.id
-        LEFT JOIN (
-            SELECT b1.product_id, b1.bidder_id
-            FROM bids b1
-            WHERE b1.id = (
-                SELECT MIN(b2.id)
-                FROM bids b2
-                WHERE b2.product_id = b1.product_id 
-                AND b2.amount = (SELECT MAX(amount) FROM bids WHERE product_id = b1.product_id)
-            )
-        ) MAX_BID ON p.id = MAX_BID.product_id
-        LEFT JOIN users u2 ON MAX_BID.bidder_id = u2.id
+        LEFT JOIN users u2 ON p.highest_bidder_id = u2.id
         WHERE (COALESCE(:status, '') = '' OR p.status = :status)
               AND p.current_price >= COALESCE(:minPrice, 0)
-              AND p.current_price <= COALESCE(:maxPrice, 999999999)
+              AND p.current_price <= COALESCE(:maxPrice, 9999999999999999)
               AND (COALESCE(:searchKeyword, '') = '' OR MATCH(p.title) AGAINST(:searchKeyword IN BOOLEAN MODE))
-        GROUP BY p.id, p.seller_id, p.category_id, c.name, p.title, p.description, 
-                 p.starting_price, p.current_price, p.step_price, p.buy_now_price, 
-                 p.starts_at, p.ends_at, p.is_auto_extend, p.auto_extend_seconds, 
-                 p.status, p.views_count, p.bids_count, p.created_at, p.updated_at, 
-                 u.full_name, u.positive_reviews, u.negative_reviews, MAX_BID.bidder_id, u2.email
         ORDER BY
             CASE WHEN :sortOrder = 'ENDING_SOON_DESC' THEN p.ends_at END ASC,
             CASE WHEN :sortOrder = 'ENDING_SOON_ASC' THEN p.ends_at END DESC,
@@ -176,7 +178,7 @@ public interface ProductRepository extends R2dbcRepository<Product, Integer>{
         SELECT COUNT(*) FROM products p
         WHERE (COALESCE(:status, '') = '' OR p.status = :status)
               AND p.current_price >= COALESCE(:minPrice, 0)
-              AND p.current_price <= COALESCE(:maxPrice, 999999999)
+              AND p.current_price <= COALESCE(:maxPrice, 9999999999999999)
               AND (COALESCE(:searchKeyword, '') = '' OR MATCH(p.title) AGAINST(:searchKeyword IN BOOLEAN MODE))
         """)
     Mono<Integer> countProductsByName(
@@ -197,34 +199,19 @@ public interface ProductRepository extends R2dbcRepository<Product, Integer>{
                u.positive_reviews as seller_positive_reviews,
                u.negative_reviews as seller_negative_reviews,
                CASE 
-                   WHEN MAX_BID.bidder_id IS NOT NULL THEN
+                   WHEN p.highest_bidder_id IS NOT NULL THEN
                        CONCAT(SUBSTRING(u2.email, 1, 3), '***@', SUBSTRING(u2.email, LOCATE('@', u2.email) + 1))
                    ELSE NULL
                END as highest_bidder_masked
         FROM products p
         LEFT JOIN categories c ON p.category_id = c.id
         LEFT JOIN users u ON p.seller_id = u.id
-        LEFT JOIN (
-            SELECT b1.product_id, b1.bidder_id
-            FROM bids b1
-            WHERE b1.id = (
-                SELECT MIN(b2.id)
-                FROM bids b2
-                WHERE b2.product_id = b1.product_id 
-                AND b2.amount = (SELECT MAX(amount) FROM bids WHERE product_id = b1.product_id)
-            )
-        ) MAX_BID ON p.id = MAX_BID.product_id
-        LEFT JOIN users u2 ON MAX_BID.bidder_id = u2.id
+        LEFT JOIN users u2 ON p.highest_bidder_id = u2.id
         WHERE p.category_id = :categoryId
               AND (COALESCE(:status, '') = '' OR p.status = :status)
               AND p.current_price >= COALESCE(:minPrice, 0)
-              AND p.current_price <= COALESCE(:maxPrice, 999999999)
+              AND p.current_price <= COALESCE(:maxPrice, 9999999999999999)
               AND (COALESCE(:searchKeyword, '') = '' OR MATCH(p.title) AGAINST(:searchKeyword IN BOOLEAN MODE))
-        GROUP BY p.id, p.seller_id, p.category_id, c.name, p.title, p.description, 
-                 p.starting_price, p.current_price, p.step_price, p.buy_now_price, 
-                 p.starts_at, p.ends_at, p.is_auto_extend, p.auto_extend_seconds, 
-                 p.status, p.views_count, p.bids_count, p.created_at, p.updated_at, 
-                 u.full_name, u.positive_reviews, u.negative_reviews, MAX_BID.bidder_id, u2.email
         ORDER BY
             CASE WHEN :sortOrder = 'ENDING_SOON_DESC' THEN p.ends_at END ASC,
             CASE WHEN :sortOrder = 'ENDING_SOON_ASC' THEN p.ends_at END DESC,
@@ -257,7 +244,8 @@ public interface ProductRepository extends R2dbcRepository<Product, Integer>{
                p.bids_count, p.created_at, p.updated_at,
                u.id as seller_id, u.full_name as seller_name, u.email as seller_email,
                u.positive_reviews as seller_positive_reviews,
-               u.negative_reviews as seller_negative_reviews
+               u.negative_reviews as seller_negative_reviews,
+               p.highest_bidder_id
         FROM products p
         LEFT JOIN categories c ON p.category_id = c.id
         LEFT JOIN users u ON p.seller_id = u.id
@@ -318,11 +306,13 @@ public interface ProductRepository extends R2dbcRepository<Product, Integer>{
     @Query("""
         SELECT b.id, b.product_id, b.bidder_id,
                CONCAT(SUBSTRING(u.email, 1, 3), '***@', SUBSTRING(u.email, LOCATE('@', u.email) + 1)) as bidder_name_masked,
-               b.amount, b.is_auto, b.created_at
+               b.amount, COALESCE(b.price_after, LEAST(b.amount, p.current_price)) as price_after,
+               b.is_auto, b.created_at
         FROM bids b
+        JOIN products p ON p.id = b.product_id
         LEFT JOIN users u ON b.bidder_id = u.id
         WHERE b.product_id = :productId
-        ORDER BY b.amount DESC
+        ORDER BY b.id DESC
         LIMIT :limit OFFSET :offset
         """)
     Flux<BidRowRecord> getProductBids(@Param("productId") Integer productId, @Param("limit") int limit, @Param("offset") int offset);
@@ -357,18 +347,6 @@ public interface ProductRepository extends R2dbcRepository<Product, Integer>{
     @Query("UPDATE questions SET answer = :answer, answered_by = :answeredBy, answered_at = CURRENT_TIMESTAMP WHERE id = :questionId")
     Mono<Void> updateQuestionAnswer(@Param("questionId") Integer questionId, @Param("answer") String answer, @Param("answeredBy") Integer answeredBy);
     
-    // Insert a new bid
-    @Query("INSERT INTO bids (product_id, bidder_id, amount, is_auto, created_at) VALUES (:productId, :bidderId, :amount, :isAuto, CURRENT_TIMESTAMP)")
-    Mono<Void> insertBid(@Param("productId") Integer productId, @Param("bidderId") Integer bidderId, @Param("amount") Double amount, @Param("isAuto") Boolean isAuto);
-    
-    // Update product current price and bid count
-    @Query("UPDATE products SET current_price = :currentPrice, bids_count = bids_count + 1, updated_at = CURRENT_TIMESTAMP WHERE id = :productId")
-    Mono<Void> updateProductPrice(@Param("productId") Integer productId, @Param("currentPrice") Double currentPrice);
-    
-    // Update product end time (for auto-extend)
-    @Query("UPDATE products SET ends_at = :endsAt, updated_at = CURRENT_TIMESTAMP WHERE id = :productId")
-    Mono<Void> updateProductEndTime(@Param("productId") Integer productId, @Param("endsAt") java.time.LocalDateTime endsAt);
-    
     // Get banned user IDs for a product
     @Query("SELECT user_id FROM product_bans WHERE product_id = :productId")
     Flux<Integer> getBannedUserIds(@Param("productId") Integer productId);
@@ -378,7 +356,7 @@ public interface ProductRepository extends R2dbcRepository<Product, Integer>{
         SELECT b.id as bid_id, b.product_id, p.title as product_title,
                pi.url as product_primary_image, b.amount as bid_amount, p.current_price, p.status as product_status,
                CAST(b.is_auto AS UNSIGNED) as is_auto,
-               IF(b.amount = (SELECT MAX(amount) FROM bids WHERE product_id = p.id), 1, 0) as is_winning,
+               IF(p.highest_bidder_id = b.bidder_id, 1, 0) as is_winning,
                p.status, b.created_at as bid_created_at, p.ends_at as product_ends_at,
                IF(pb.user_id IS NOT NULL, 1, 0) as is_banned
         FROM bids b
@@ -395,14 +373,6 @@ public interface ProductRepository extends R2dbcRepository<Product, Integer>{
     @Query("SELECT COUNT(*) FROM bids WHERE bidder_id = :userId")
     Mono<Integer> countMyBids(@Param("userId") Integer userId);
     
-    // Check if user is the highest bidder
-    @Query("""
-        SELECT COUNT(*) FROM bids
-        WHERE product_id = :productId AND bidder_id = :userId
-        AND amount = (SELECT MAX(amount) FROM bids WHERE product_id = :productId)
-        """)
-    Mono<Long> isHighestBidder(@Param("productId") Integer productId, @Param("userId") Integer userId);
-    
     // Get user full name by user ID
     @Query("SELECT full_name FROM users WHERE id = :userId")
     Mono<String> getUserFullName(@Param("userId") Integer userId);
@@ -411,19 +381,9 @@ public interface ProductRepository extends R2dbcRepository<Product, Integer>{
     @Query("SELECT email FROM users WHERE id = :userId")
     Mono<String> getUserEmail(@Param("userId") Integer userId);
 
-    // Find user by ID
-    @Query("SELECT * FROM users WHERE id = :userId")
+    // The account of this service cannot read the other columns, such as the password hash
+    @Query("SELECT id, email, full_name, role, positive_reviews, negative_reviews FROM users WHERE id = :userId")
     Mono<User> findUserById(@Param("userId") Integer userId);
-    
-    // Get last bid time for a user on a specific product
-    @Query("""
-        SELECT created_at
-        FROM bids
-        WHERE product_id = :productId AND bidder_id = :userId
-        ORDER BY created_at DESC
-        LIMIT 1
-        """)
-    Mono<LocalDateTime> getLastBidTimeForUser(@Param("productId") Integer productId, @Param("userId") Integer userId);
     
     // Check if user already has a pending upgrade request
     @Query("""
@@ -456,14 +416,15 @@ public interface ProductRepository extends R2dbcRepository<Product, Integer>{
      * @return flux of banned products
      */
     @Query("""
-        SELECT id, product_id as productId, bidder_id as bidderId, seller_id as sellerId, 
-               (SELECT title FROM products WHERE id = product_id) as productTitle,
-               (SELECT url FROM product_images WHERE product_id = product_id AND is_primary = true LIMIT 1) as productImage,
-               (SELECT full_name FROM users WHERE id = seller_id) as sellerName,
-               reason, banned_at as bannedAt, banned_until as bannedUntil
-        FROM banned_products
-        WHERE bidder_id = :biderId
-        ORDER BY banned_at DESC
+        SELECT ban.id, ban.product_id, ban.user_id AS bidder_id, p.seller_id, p.title AS product_title,
+               (SELECT url FROM product_images pi
+                WHERE pi.product_id = p.id AND pi.is_primary = true LIMIT 1) AS product_image,
+               s.full_name AS seller_name, ban.reason, ban.created_at AS banned_at
+        FROM product_bans ban
+        JOIN products p ON p.id = ban.product_id
+        JOIN users s ON s.id = p.seller_id
+        WHERE ban.user_id = :biderId
+        ORDER BY ban.id DESC
         LIMIT :limit OFFSET :offset
         """)
     Flux<BannedProductRecord> getBannedProductsByUserId(
@@ -478,8 +439,8 @@ public interface ProductRepository extends R2dbcRepository<Product, Integer>{
      * @return count of banned products
      */
     @Query("""
-        SELECT COUNT(*) FROM banned_products
-        WHERE bidder_id = :biderId
+        SELECT COUNT(*) FROM product_bans
+        WHERE user_id = :biderId
         """)
     Mono<Integer> countBannedProductsByUserId(@Param("biderId") Integer biderId);
 }

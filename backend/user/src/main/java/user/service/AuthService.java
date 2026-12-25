@@ -1,9 +1,10 @@
 package user.service;
 
+import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Random;
+import java.util.Locale;
 import java.util.UUID;
 
 import org.slf4j.Logger;
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Service;
 import com.auction.entities.database.User;
 import com.auction.entities.msg.EventType;
 import com.auction.entities.msg.RabbitMessage;
+import com.auction.rabbitmq.config.RabbitTopology;
 import com.auction.rabbitmq.services.ReactiveRabbitProducer;
 import com.auction.redis.service.ReactiveRedisService;
 import com.auction.utils.JwtUtils;
@@ -29,10 +31,17 @@ public class AuthService {
 
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
+    private static final SecureRandom RANDOM = new SecureRandom();
+    private static final int OTP_BOUND = 1_000_000;
+    private static final int MAX_OTP_ATTEMPTS = 5;
+    private static final int MAX_OTP_SENDS_PER_HOUR = 5;
+    private static final Duration OTP_TTL = Duration.ofMinutes(ServiceConstants.OTP_EXPIRY_MINUTES);
+
     private final UserRepository userRepository;
     private final BCryptPasswordEncoder passwordEncoder;
     private final ReactiveRedisService redisClient;
     private final JwtUtils jwtUtils;
+    private final RefreshTokenService refreshTokens;
     private final ReactiveRabbitProducer rabbitProducer;
 
     public AuthService(
@@ -40,12 +49,14 @@ public class AuthService {
             BCryptPasswordEncoder passwordEncoder,
             ReactiveRedisService redisClient,
             JwtUtils jwtUtils,
+            RefreshTokenService refreshTokens,
             ReactiveRabbitProducer rabbitProducer
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.redisClient = redisClient;
         this.jwtUtils = jwtUtils;
+        this.refreshTokens = refreshTokens;
         this.rabbitProducer = rabbitProducer;
     }
 
@@ -77,16 +88,12 @@ public class AuthService {
                     return userRepository.save(user)
                             .flatMap(savedUser -> {
                                 String otp = generateOTP();
-                                String redisKey = ServiceConstants.REDIS_KEY_OTP_PREFIX + savedUser.getEmail();
 
-                                log.debug("Generated OTP for user {} with Redis key: {}", savedUser.getId(), redisKey);
-
-                                return redisClient.set(redisKey, otp, Duration.ofMinutes(ServiceConstants.OTP_EXPIRY_MINUTES))
-                                        .then(sendOTPEmail(savedUser.getEmail(), otp, savedUser.getId()))
+                                return storeOTP(otpKey(ServiceConstants.REDIS_KEY_OTP_PREFIX, savedUser.getEmail()), otp)
+                                        .then(sendOTPEmail(savedUser, otp))
                                         .then(Mono.just(new RegisterResult(
                                                 savedUser.getId(),
                                                 savedUser.getEmail(),
-                                                otp,
                                                 ServiceConstants.SUCCESS_REGISTRATION
                                         )))
                                         .doOnSuccess(v -> log.info("User registered successfully: email={}, userId={}", email, savedUser.getId()))
@@ -100,17 +107,61 @@ public class AuthService {
      * Generate 6-digit OTP
      */
     private String generateOTP() {
-        Random random = new Random();
-        int otp = random.nextInt(999999);
-        return String.format("%06d", otp);
+        return String.format("%06d", RANDOM.nextInt(OTP_BOUND));
+    }
+
+    /** One key per mailbox however the address is typed, so changing case does not buy extra attempts. */
+    private static String otpKey(String prefix, String email) {
+        return prefix + email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    /** Store a new code and give it a fresh set of attempts. */
+    private Mono<Void> storeOTP(String key, String otp) {
+        return redisClient.set(key, otp, OTP_TTL)
+                .then(redisClient.delete(key + ":attempts"))
+                .then();
+    }
+
+    /**
+     * Check a code. Each check uses up an attempt before comparing, so parallel
+     * guesses cannot get past the limit.
+     */
+    private Mono<Void> checkOTP(String key, String otp) {
+        String attemptsKey = key + ":attempts";
+        return redisClient.get(key)
+                .switchIfEmpty(ServiceExceptionUtils.otpExpired())
+                .flatMap(cachedOtp -> redisClient.hIncrement(attemptsKey, "count", 1)
+                        .flatMap(attempts -> redisClient.expire(attemptsKey, OTP_TTL).thenReturn(attempts))
+                        .flatMap(attempts -> {
+                            if (attempts > MAX_OTP_ATTEMPTS) {
+                                return redisClient.delete(key).then(ServiceExceptionUtils.<Void>otpExpired());
+                            }
+                            return cachedOtp.equals(otp) ? Mono.<Void>empty() : ServiceExceptionUtils.<Void>invalidOTP();
+                        }));
+    }
+
+    /**
+     * Limit how many codes one address can request per hour. Counted before the
+     * account lookup, so the answer does not reveal whether the account exists.
+     */
+    private Mono<Void> limitOTPSends(String key) {
+        String sendsKey = key + ":sends:" + System.currentTimeMillis() / Duration.ofHours(1).toMillis();
+        return redisClient.hIncrement(sendsKey, "count", 1)
+                .flatMap(sends -> redisClient.expire(sendsKey, Duration.ofHours(1)).thenReturn(sends))
+                .flatMap(sends -> sends > MAX_OTP_SENDS_PER_HOUR
+                        ? ServiceExceptionUtils.<Void>customError(ServiceConstants.ERROR_TOO_MANY_OTP_REQUESTS)
+                        : Mono.<Void>empty());
     }
     
     /**
      * Send OTP email via RabbitMQ (fire and forget)
      */
-    private Mono<Void> sendOTPEmail(String email, String otp, Integer userId) {
+    private Mono<Void> sendOTPEmail(User user, String otp) {
+        String email = user.getEmail();
+        Integer userId = user.getId();
         Map<String, String> emailPayload = new HashMap<>();
         emailPayload.put("email", email);
+        emailPayload.put("userName", user.getFullName() != null ? user.getFullName() : email);
         emailPayload.put("otp", otp);
         emailPayload.put("expiryMinutes", String.valueOf(ServiceConstants.OTP_EXPIRY_MINUTES));
 
@@ -122,9 +173,7 @@ public class AuthService {
                 .payload(emailPayload)
                 .build();
 
-        log.debug("Sending OTP email to: {} via queue: {}", email, ServiceConstants.NOTIFICATION_QUEUE);
-
-        return rabbitProducer.sendToQueue(ServiceConstants.NOTIFICATION_QUEUE, message)
+        return rabbitProducer.publish(RabbitTopology.mailKey(message.getEventType()), message.getEventId(), message)
                 .doOnSuccess(v -> log.info("OTP email sent successfully to queue for userId={}, email={}", userId, email))
                 .doOnError(e -> log.error("Failed to send OTP email to queue for userId={}, email={}, error={}", userId, email, e.getMessage(), e))
                 .onErrorResume(e -> Mono.empty()); // Fire and forget
@@ -154,54 +203,43 @@ public class AuthService {
                         return ServiceExceptionUtils.emailNotVerified();
                     }
 
-                    String accessToken = jwtUtils.generateAccessToken(user.getId(), user.getEmail(), user.getRole());
-                    String refreshToken = jwtUtils.generateRefreshToken(user.getId());
-
                     log.info("Login successful for userId: {}, email: {}", user.getId(), email);
 
-                    return Mono.just(new LoginResult(
-                            accessToken,
-                            refreshToken,
-                            user.getId(),
-                            user.getEmail(),
-                            user.getFullName(),
-                            user.getRole()
-                    ));
+                    return startSession(user);
                 })
                 .doOnError(e -> log.error("Error during login for email={}: {}", email, e.getMessage(), e));
     }
 
+    private Mono<LoginResult> startSession(User user) {
+        return refreshTokens.start(user.getId())
+                .map(refreshToken -> new LoginResult(
+                        jwtUtils.generateAccessToken(user.getId(), user.getEmail(), user.getRole()),
+                        refreshToken,
+                        user.getId(),
+                        user.getEmail(),
+                        user.getFullName(),
+                        user.getRole()
+                ));
+    }
+
     /**
-     * Refresh access token (validate refresh token from cookie)
+     * Exchange a refresh token for a new pair. The old one stops working.
      */
     public Mono<RefreshResult> refreshToken(String refreshToken) {
-        try {
-            Integer userId = jwtUtils.getUserIdFromToken(refreshToken);
-            log.debug("Refreshing token for userId: {}", userId);
+        return refreshTokens.renew(refreshToken)
+                .flatMap(renewed -> userRepository.findById(renewed.userId())
+                        .switchIfEmpty(ServiceExceptionUtils.invalidRefreshToken())
+                        .map(user -> new RefreshResult(
+                                // The role is read again, so a changed role takes effect here
+                                jwtUtils.generateAccessToken(user.getId(), user.getEmail(), user.getRole()),
+                                renewed.refreshToken())));
+    }
 
-            return userRepository.findById(userId)
-                    .switchIfEmpty(Mono.defer(() -> {
-                        log.warn("Token refresh failed - user not found for userId: {}", userId);
-                        return ServiceExceptionUtils.userNotFound(userId);
-                    }))
-                    .flatMap(user -> {
-                        String newAccessToken = jwtUtils.generateAccessToken(
-                                user.getId(),
-                                user.getEmail(),
-                                user.getRole()
-                        );
-
-                        String newRefreshToken = jwtUtils.generateRefreshToken(user.getId());
-
-                        log.info("Token refreshed successfully for userId: {}", userId);
-
-                        return Mono.just(new RefreshResult(newAccessToken, newRefreshToken));
-                    })
-                    .doOnError(e -> log.error("Error refreshing token for userId={}: {}", userId, e.getMessage(), e));
-        } catch (Exception e) {
-            log.warn("Invalid or expired refresh token: {}", e.getMessage());
-            return ServiceExceptionUtils.invalidRefreshToken();
-        }
+    /**
+     * Log out: the refresh token and everything issued from it stop working
+     */
+    public Mono<Void> logout(String refreshToken) {
+        return refreshTokens.end(refreshToken);
     }
 
     /**
@@ -210,34 +248,20 @@ public class AuthService {
     public Mono<String> verifyOTP(String email, String otp) {
         log.info("OTP verification initiated for email: {}", email);
 
-        String redisKey = ServiceConstants.REDIS_KEY_OTP_PREFIX + email;
+        String key = otpKey(ServiceConstants.REDIS_KEY_OTP_PREFIX, email);
 
-        return redisClient.get(redisKey)
-                .switchIfEmpty(Mono.defer(() -> {
-                    log.warn("OTP verification failed - OTP expired or not found for email: {}", email);
-                    return ServiceExceptionUtils.otpExpired();
-                }))
-                .flatMap(cachedOtp -> {
-                    if (!cachedOtp.equals(otp)) {
-                        log.warn("OTP verification failed - invalid OTP for email: {}", email);
-                        return ServiceExceptionUtils.invalidOTP();
-                    }
-
-                    return userRepository.findByEmail(email)
-                            .switchIfEmpty(Mono.defer(() -> {
-                                log.warn("OTP verification failed - user not found for email: {}", email);
-                                return ServiceExceptionUtils.customError(ServiceConstants.ERROR_USER_NOT_FOUND);
-                            }))
-                            .flatMap(user -> {
-                                user.setIsEmailVerified(true);
-                                user.setUpdatedAt(TimeUtils.now());
-                                return userRepository.save(user);
-                            })
-                            .then(redisClient.delete(redisKey))
-                            .then(Mono.just(ServiceConstants.SUCCESS_EMAIL_VERIFIED))
-                            .doOnSuccess(v -> log.info("Email verified successfully for userId: {}", email))
-                            .doOnError(e -> log.error("Error verifying OTP for email={}: {}", email, e.getMessage(), e));
-                });
+        return checkOTP(key, otp)
+                .then(Mono.defer(() -> userRepository.findByEmail(email)))
+                .switchIfEmpty(ServiceExceptionUtils.invalidOTP())
+                .flatMap(user -> {
+                    user.setIsEmailVerified(true);
+                    user.setUpdatedAt(TimeUtils.now());
+                    return userRepository.save(user);
+                })
+                .flatMap(user -> redisClient.delete(key))
+                .thenReturn(ServiceConstants.SUCCESS_EMAIL_VERIFIED)
+                .doOnSuccess(v -> log.info("Email verified successfully for email: {}", email))
+                .doOnError(e -> log.warn("OTP verification failed for email={}: {}", email, e.getMessage()));
     }
 
     /**
@@ -246,25 +270,17 @@ public class AuthService {
     public Mono<String> reproduceOTP(String email) {
         log.info("OTP resend initiated for email: {}", email);
 
-        return userRepository.existsByEmail(email)
-                .flatMap(exists -> {
-                    if (!exists) {
-                        log.warn("OTP resend failed - email not found: {}", email);
-                        return ServiceExceptionUtils.customError(ServiceConstants.ERROR_USER_NOT_FOUND);
-                    }
+        String key = otpKey(ServiceConstants.REDIS_KEY_OTP_PREFIX, email);
 
+        // Same answer whether or not the account exists
+        return limitOTPSends(key)
+                .then(Mono.defer(() -> userRepository.findByEmail(email)))
+                .flatMap(user -> {
                     String otp = generateOTP();
-                    String redisKey = ServiceConstants.REDIS_KEY_OTP_PREFIX + email;
-
-                    log.debug("Generated new OTP for email: {}", email);
-
-                    return userRepository.findByEmail(email)
-                            .flatMap(user -> redisClient.set(redisKey, otp, Duration.ofMinutes(ServiceConstants.OTP_EXPIRY_MINUTES))
-                                    .then(sendOTPEmail(email, otp, user.getId()))
-                                    .then(Mono.just(ServiceConstants.SUCCESS_OTP_RESENT))
-                                    .doOnSuccess(v -> log.info("OTP resent successfully for userId: {}", user.getId()))
-                                    .doOnError(e -> log.error("Error resending OTP for email={}: {}", email, e.getMessage(), e)));
-                });
+                    return storeOTP(key, otp).then(sendOTPEmail(user, otp));
+                })
+                .thenReturn(ServiceConstants.SUCCESS_OTP_RESENT)
+                .doOnError(e -> log.error("Error resending OTP for email={}: {}", email, e.getMessage()));
     }
 
     /**
@@ -273,14 +289,13 @@ public class AuthService {
     public Mono<String> forgotPassword(String email) {
         log.info("Forgot password initiated for email: {}", email);
 
-        return userRepository.findByEmail(email)
-                .switchIfEmpty(Mono.defer(() -> {
-                    log.warn("Forgot password failed - user not found for email: {}", email);
-                    return ServiceExceptionUtils.customError(ServiceConstants.ERROR_USER_NOT_FOUND);
-                }))
+        String redisKey = otpKey(ServiceConstants.REDIS_KEY_FORGOT_PASSWORD_PREFIX, email);
+
+        // Same answer whether or not the account exists
+        return limitOTPSends(redisKey)
+                .then(Mono.defer(() -> userRepository.findByEmail(email)))
                 .flatMap(user -> {
                     String otp = generateOTP();
-                    String redisKey = ServiceConstants.REDIS_KEY_FORGOT_PASSWORD_PREFIX + email;
 
                     Map<String, String> emailPayload = new HashMap<>();
                     emailPayload.put("email", email);
@@ -298,14 +313,14 @@ public class AuthService {
 
                     log.debug("Generated reset password OTP for userId: {}", user.getId());
 
-                    return redisClient.set(redisKey, otp, Duration.ofMinutes(ServiceConstants.OTP_EXPIRY_MINUTES))
-                            .then(rabbitProducer.sendToQueue(ServiceConstants.NOTIFICATION_QUEUE, message)
+                    return storeOTP(redisKey, otp)
+                            .then(rabbitProducer.publish(RabbitTopology.mailKey(message.getEventType()), message.getEventId(), message)
                                     .doOnSuccess(v -> log.info("Reset password OTP sent to queue for userId={}, email={}", user.getId(), email))
                                     .doOnError(e -> log.error("Failed to send reset password OTP for userId={}, email={}, error={}", user.getId(), email, e.getMessage(), e))
                                     .onErrorResume(e -> Mono.empty()))
-                            .then(Mono.just(ServiceConstants.SUCCESS_FORGOT_PASSWORD_OTP))
-                            .doOnSuccess(v -> log.info("Forgot password OTP sent successfully for userId: {}", user.getId()));
+                            .doOnSuccess(v -> log.info("Forgot password OTP sent for userId: {}", user.getId()));
                 })
+                .thenReturn(ServiceConstants.SUCCESS_FORGOT_PASSWORD_OTP)
                 .doOnError(e -> log.error("Error in forgot password for email={}: {}", email, e.getMessage(), e));
     }
 
@@ -315,33 +330,19 @@ public class AuthService {
     public Mono<String> resetPassword(String email, String otp, String newPassword) {
         log.info("Password reset initiated for email: {}", email);
 
-        String redisKey = ServiceConstants.REDIS_KEY_FORGOT_PASSWORD_PREFIX + email;
+        String key = otpKey(ServiceConstants.REDIS_KEY_FORGOT_PASSWORD_PREFIX, email);
 
-        return redisClient.get(redisKey)
-                .switchIfEmpty(Mono.defer(() -> {
-                    log.warn("Password reset failed - OTP expired or not found for email: {}", email);
-                    return ServiceExceptionUtils.otpExpired();
-                }))
-                .flatMap(cachedOtp -> {
-                    if (!cachedOtp.equals(otp)) {
-                        log.warn("Password reset failed - invalid OTP for email: {}", email);
-                        return ServiceExceptionUtils.invalidOTP();
-                    }
-
-                    return userRepository.findByEmail(email)
-                            .switchIfEmpty(Mono.defer(() -> {
-                                log.warn("Password reset failed - user not found for email: {}", email);
-                                return ServiceExceptionUtils.customError(ServiceConstants.ERROR_USER_NOT_FOUND);
-                            }))
-                            .flatMap(user -> {
-                                user.setPasswordHash(passwordEncoder.encode(newPassword));
-                                return userRepository.save(user);
-                            })
-                            .then(redisClient.delete(redisKey))
-                            .then(Mono.just(ServiceConstants.SUCCESS_PASSWORD_RESET))
-                            .doOnSuccess(v -> log.info("Password reset successfully for userId: {}", email))
-                            .doOnError(e -> log.error("Error resetting password for email={}: {}", email, e.getMessage(), e));
-                });
+        return checkOTP(key, otp)
+                .then(Mono.defer(() -> userRepository.findByEmail(email)))
+                .switchIfEmpty(ServiceExceptionUtils.invalidOTP())
+                .flatMap(user -> {
+                    user.setPasswordHash(passwordEncoder.encode(newPassword));
+                    return userRepository.save(user);
+                })
+                .flatMap(user -> refreshTokens.endAll(user.getId()).then(redisClient.delete(key)))
+                .thenReturn(ServiceConstants.SUCCESS_PASSWORD_RESET)
+                .doOnSuccess(v -> log.info("Password reset successfully for email: {}", email))
+                .doOnError(e -> log.warn("Password reset failed for email={}: {}", email, e.getMessage()));
     }
 
     /**
@@ -380,6 +381,8 @@ public class AuthService {
                     user.setUpdatedAt(TimeUtils.now());
 
                     return userRepository.save(user)
+                            // Whoever knew the old password must not stay logged in
+                            .then(refreshTokens.endAll(userId))
                             .then(Mono.just(ServiceConstants.SUCCESS_PASSWORD_CHANGED))
                             .doOnSuccess(v -> log.info("Password changed successfully for userId: {}", userId));
                 })
@@ -494,25 +497,15 @@ public class AuthService {
                     })
                 )
                 .flatMap(user -> {
-                    String accessToken = jwtUtils.generateAccessToken(user.getId(), user.getEmail(), user.getRole());
-                    String refreshToken = jwtUtils.generateRefreshToken(user.getId());
-
                     log.info("Google login successful for userId: {}, email: {}", user.getId(), email);
 
-                    return Mono.just(new LoginResult(
-                            accessToken,
-                            refreshToken,
-                            user.getId(),
-                            user.getEmail(),
-                            user.getFullName(),
-                            user.getRole()
-                    ));
+                    return startSession(user);
                 })
                 .doOnError(e -> log.error("Error during Google login for email={}: {}", email, e.getMessage(), e));
     }
 
     // Result classes
-    public record RegisterResult(Integer userId, String email, String otp, String message) {}
+    public record RegisterResult(Integer userId, String email, String message) {}
     public record LoginResult(String accessToken, String refreshToken, Integer userId, String email, String fullName, String role) {}
     public record RefreshResult(String accessToken, String refreshToken) {}
     public record ValidateResult(boolean isValid, Integer userId, String email, String role, String errorMessage) {}

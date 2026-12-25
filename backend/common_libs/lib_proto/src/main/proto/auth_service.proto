@@ -18,6 +18,9 @@ service AuthService {
   // 3. Cấp lại Access Token mới bằng Refresh Token
   rpc RefreshToken (RefreshTokenRequest) returns (RefreshTokenResponse);
 
+  // 4. Đăng xuất: thu hồi refresh token
+  rpc Logout (LogoutRequest) returns (LogoutResponse);
+
   // 5. Kiểm tra Token hợp lệ (Dùng cho Gateway hoặc Service khác gọi internal)
   rpc ValidateToken (ValidateTokenRequest) returns (ValidateTokenResponse);
 
@@ -62,7 +65,9 @@ message RegisterResponse {
   string email = 2;
   bool success = 3;
   string message = 4;
-  string otp = 5; // OTP 6 chữ số được gửi qua email, hết hạn sau 10 phút
+  // The OTP only goes to the mailbox: returning it would defeat the verification
+  reserved 5;
+  reserved "otp";
 }
 
 // 2. LOGIN
@@ -97,6 +102,12 @@ message RefreshTokenResponse {
   string message = 3;
   int64 access_token_expires_in = 4;
 }
+
+message LogoutRequest {
+  string refresh_token = 1;
+}
+
+message LogoutResponse {}
 
 message ValidateTokenRequest {
   string access_token = 1;

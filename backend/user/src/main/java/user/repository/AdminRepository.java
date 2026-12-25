@@ -57,30 +57,30 @@ public interface AdminRepository extends R2dbcRepository<User, Integer> {
     // Get monthly profit statistics
     @Query("""
         SELECT
-            DATE_FORMAT(p.paid_at, '%Y-%m') as period,
+            DATE_FORMAT(p.payment_completed_at, '%Y-%m') as period,
             COALESCE(SUM(p.amount), 0) as total_sales,
             COALESCE(SUM(p.amount) * 0.3, 0) as profit,
-            COUNT(DISTINCT p.order_id) as completed_orders
-        FROM payments p
-        WHERE p.status = 'completed'
-            AND p.paid_at IS NOT NULL
-            AND DATE_FORMAT(p.paid_at, '%Y-%m') = :month
-        GROUP BY DATE_FORMAT(p.paid_at, '%Y-%m')
+            COUNT(*) as completed_orders
+        FROM orders p
+        WHERE p.payment_status = 'completed'
+            AND p.payment_completed_at IS NOT NULL
+            AND DATE_FORMAT(p.payment_completed_at, '%Y-%m') = :month
+        GROUP BY DATE_FORMAT(p.payment_completed_at, '%Y-%m')
         """)
     Mono<ProfitRecord> getMonthlyProfit(String month);
     
     // Get yearly profit statistics
     @Query("""
         SELECT
-            YEAR(p.paid_at) as period,
+            YEAR(p.payment_completed_at) as period,
             COALESCE(SUM(p.amount), 0) as total_sales,
             COALESCE(SUM(p.amount) * 0.3, 0) as profit,
-            COUNT(DISTINCT p.order_id) as completed_orders
-        FROM payments p
-        WHERE p.status = 'completed'
-            AND p.paid_at IS NOT NULL
-            AND YEAR(p.paid_at) = :year
-        GROUP BY YEAR(p.paid_at)
+            COUNT(*) as completed_orders
+        FROM orders p
+        WHERE p.payment_status = 'completed'
+            AND p.payment_completed_at IS NOT NULL
+            AND YEAR(p.payment_completed_at) = :year
+        GROUP BY YEAR(p.payment_completed_at)
         """)
     Mono<ProfitRecord> getYearlyProfit(int year);
 }

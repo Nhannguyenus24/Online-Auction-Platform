@@ -83,7 +83,11 @@ REDIS_HOST=localhost
 REDIS_PASSWORD=
 
 # JWT
-JWT_SECRET=your_secure_jwt_secret_minimum_32_characters
+# Required by gateway, user and chat. Generate with: openssl rand -hex 32
+JWT_SECRET=
+
+# Required by gateway, user and products, the same value for all three
+GRPC_INTERNAL_TOKEN=
 
 # Email (for notifications)
 MAIL_USERNAME=your_email@gmail.com
@@ -210,19 +214,9 @@ See Swagger UI for complete API specification.
 
 ## 🐳 Docker Deployment
 
-### Build Images
 ```bash
-docker build -t auction-gateway:1.0.0 --build-arg SERVICE_NAME=gateway .
-docker build -t auction-products:1.0.0 --build-arg SERVICE_NAME=products .
-```
-
-### Run Containers
-```bash
-docker run -e SPRING_PROFILES_ACTIVE=prod \
-           -e MYSQL_PASSWORD=secure_password \
-           -e JWT_SECRET=secure_jwt_secret \
-           -p 8080:8080 \
-           auction-gateway:1.0.0
+cp deploy/.env.example deploy/.env      # fill in every value
+docker compose -f deploy/compose.yml up -d --wait
 ```
 
 See [DEPLOYMENT.md](./DEPLOYMENT.md) for comprehensive deployment guide.
@@ -255,7 +249,7 @@ mvn spring-boot:run
 **Memory leaks**
 ```bash
 # Monitor heap usage
-curl http://localhost:8080/actuator/prometheus | grep jvm_memory
+curl http://localhost:8081/actuator/prometheus | grep jvm_memory
 ```
 
 ## 📋 Database Schema

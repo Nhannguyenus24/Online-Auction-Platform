@@ -1,158 +1,108 @@
 package gateway.config;
 
+import java.util.Map;
+import java.util.regex.Pattern;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.github.benmanes.caffeine.cache.Cache;
+import com.google.common.net.InetAddresses;
 
-import io.github.bucket4j.Bucket;
-import io.github.bucket4j.ConsumptionProbe;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-import java.util.Arrays;
-
 /**
- * Interceptor that applies rate limiting to incoming HTTP requests.
- * Uses client IP address as the key for rate limiting.
+ * Limits requests per minute. Logged-in users are counted by account, everybody
+ * else by address. Guessing passwords or codes and placing bids have a stricter
+ * limit of their own.
  */
 @Component
 public class RateLimitInterceptor implements HandlerInterceptor {
-
     private static final Logger log = LoggerFactory.getLogger(RateLimitInterceptor.class);
 
-    private final Cache<String, Bucket> bucketCache;
-    private final RateLimitConfig rateLimitConfig;
-    private final ObjectMapper objectMapper;
+    private static final Pattern CREDENTIALS = Pattern.compile(
+        "/api/auth/(login|register|google|verify-otp|reproduce-otp|forgot-password|reset-password|change-password)");
+    private static final Pattern BIDDING = Pattern.compile("/api/bidder/products/[^/]+/(bids|buy-now)");
+    /** Already authenticated by its signature, and Stripe calls from few addresses. */
+    private static final String WEBHOOKS = "/api/webhooks/";
 
-    public RateLimitInterceptor(Cache<String, Bucket> bucketCache,
-                                RateLimitConfig rateLimitConfig,
-                                ObjectMapper objectMapper) {
-        this.bucketCache = bucketCache;
-        this.rateLimitConfig = rateLimitConfig;
+    private final RateLimiter limiter;
+    private final ObjectMapper objectMapper;
+    private final int credentialsLimit;
+    private final int biddingLimit;
+    private final int defaultLimit;
+
+    public RateLimitInterceptor(RateLimiter limiter, ObjectMapper objectMapper,
+                                @Value("${rate-limit.credentials-per-minute:20}") int credentialsLimit,
+                                @Value("${rate-limit.bidding-per-minute:30}") int biddingLimit,
+                                @Value("${rate-limit.default-per-minute:600}") int defaultLimit) {
+        this.limiter = limiter;
         this.objectMapper = objectMapper;
+        this.credentialsLimit = credentialsLimit;
+        this.biddingLimit = biddingLimit;
+        this.defaultLimit = defaultLimit;
     }
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
-        // Skip rate limiting for OPTIONS requests (CORS preflight)
-        if ("OPTIONS".equalsIgnoreCase(request.getMethod())) {
+        String path = request.getRequestURI();
+        if ("OPTIONS".equalsIgnoreCase(request.getMethod()) || path.startsWith(WEBHOOKS)) {
             return true;
         }
 
-        String clientIp = getClientIp(request);
-        String path = request.getRequestURI();
-        String key = clientIp + ":" + getEndpointCategory(path);
-
-        // Get or create bucket for this client
-        Bucket bucket = bucketCache.get(key, k ->
-            Bucket.builder()
-                .addLimit(Arrays.stream(rateLimitConfig.getBucketConfiguration(path).getBandwidths()).iterator().next())
-                .build()
-        );
-
-        // Try to consume 1 token
-        ConsumptionProbe probe = bucket.tryConsumeAndReturnRemaining(1);
-
-        if (probe.isConsumed()) {
-            // Request is allowed
-            response.addHeader("X-Rate-Limit-Remaining", String.valueOf(probe.getRemainingTokens()));
-            return true;
+        String client = request.getUserPrincipal() != null
+            ? "user:" + request.getUserPrincipal().getName() : "ip:" + clientIp(request);
+        boolean post = "POST".equalsIgnoreCase(request.getMethod());
+        RateLimiter.Result result;
+        if (post && CREDENTIALS.matcher(path).matches()) {
+            // Always by address: a logged-in account must not buy extra guesses
+            result = limiter.count("credentials:ip:" + clientIp(request), credentialsLimit);
+        } else if (post && BIDDING.matcher(path).matches()) {
+            result = limiter.count("bidding:" + client, biddingLimit);
         } else {
-            // Rate limit exceeded
-            long waitForRefill = probe.getNanosToWaitForRefill() / 1_000_000_000;
+            result = limiter.count("default:" + client, defaultLimit);
+        }
 
-            log.warn("Rate limit exceeded for IP: {} on path: {}. Retry after {} seconds",
-                     clientIp, path, waitForRefill);
+        if (result.allowed()) {
+            response.addHeader("X-Rate-Limit-Remaining", String.valueOf(result.remaining()));
+            return true;
+        }
+        log.warn("Rate limit exceeded by {} on {}", client, path);
+        response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+        response.setContentType("application/json");
+        response.addHeader("Retry-After", String.valueOf(result.retryAfterSeconds()));
+        response.getWriter().write(objectMapper.writeValueAsString(Map.of(
+            "success", false,
+            "statusCode", HttpStatus.TOO_MANY_REQUESTS.value(),
+            "message", "Too many requests. Please try again in " + result.retryAfterSeconds() + " seconds.")));
+        return false;
+    }
 
-            response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
-            response.setContentType("application/json");
-            response.addHeader("X-Rate-Limit-Retry-After-Seconds", String.valueOf(waitForRefill));
+    /**
+     * The address of the client. X-Forwarded-For is only believed when a proxy in
+     * our own network sent it, and only its last entry: that proxy added it, while
+     * the entries before it come from the client.
+     */
+    private static String clientIp(HttpServletRequest request) {
+        String peer = request.getRemoteAddr();
+        String forwarded = request.getHeader("X-Forwarded-For");
+        if (forwarded == null || !isInternal(peer)) {
+            return peer;
+        }
+        String last = forwarded.substring(forwarded.lastIndexOf(',') + 1).trim();
+        return InetAddresses.isInetAddress(last) ? last : peer;
+    }
 
-            var errorResponse = new java.util.HashMap<String, Object>();
-            errorResponse.put("error", "Too Many Requests");
-            errorResponse.put("message", "Rate limit exceeded. Please try again later.");
-            errorResponse.put("retryAfterSeconds", waitForRefill);
-            errorResponse.put("status", HttpStatus.TOO_MANY_REQUESTS.value());
-
-            response.getWriter().write(objectMapper.writeValueAsString(errorResponse));
+    private static boolean isInternal(String address) {
+        if (!InetAddresses.isInetAddress(address)) {
             return false;
         }
-    }
-
-    /**
-     * Extracts the client's IP address from the request.
-     * Only trusts X-Forwarded-For header if request comes from a known proxy (127.0.0.1, 0:0:0:0:0:0:0:1).
-     * This prevents IP spoofing attacks.
-     */
-    private String getClientIp(HttpServletRequest request) {
-        String remoteAddr = request.getRemoteAddr();
-
-        // Only trust X-Forwarded-For if request comes from a known proxy
-        if (isTrustedProxy(remoteAddr)) {
-            String xForwardedFor = request.getHeader("X-Forwarded-For");
-            if (xForwardedFor != null && !xForwardedFor.isEmpty()) {
-                // X-Forwarded-For can contain multiple IPs, take the LAST one (actual client)
-                String[] ips = xForwardedFor.split(",");
-                String clientIp = ips[ips.length - 1].trim();
-                if (isValidIpAddress(clientIp)) {
-                    log.debug("Using X-Forwarded-For IP: {} for rate limiting", clientIp);
-                    return clientIp;
-                }
-            }
-
-            String xRealIp = request.getHeader("X-Real-IP");
-            if (xRealIp != null && !xRealIp.isEmpty() && isValidIpAddress(xRealIp)) {
-                log.debug("Using X-Real-IP: {} for rate limiting", xRealIp);
-                return xRealIp;
-            }
-        }
-
-        return remoteAddr;
-    }
-
-    /**
-     * Validates that the given string is a valid IP address
-     */
-    private boolean isValidIpAddress(String ip) {
-        // Simple validation: check if it matches basic IPv4 or IPv6 patterns
-        // IPv4: xxx.xxx.xxx.xxx (each xxx is 0-255)
-        String ipv4Pattern = "^([0-9]{1,3}\\.){3}[0-9]{1,3}$";
-        // IPv6: basic pattern
-        String ipv6Pattern = "^([0-9a-fA-F]{0,4}:){2,7}[0-9a-fA-F]{0,4}$";
-
-        return ip != null && (ip.matches(ipv4Pattern) || ip.matches(ipv6Pattern));
-    }
-
-    /**
-     * Check if the request comes from a trusted proxy (local network only)
-     * Only trust localhost and internal network addresses
-     */
-    private boolean isTrustedProxy(String remoteAddr) {
-        // Only trust localhost, 127.x.x.x, ::1 (IPv6 localhost), and 10.x.x.x (internal)
-        return remoteAddr.equals("127.0.0.1") ||
-               remoteAddr.startsWith("127.") ||
-               remoteAddr.equals("::1") ||
-               remoteAddr.startsWith("10.") ||
-               remoteAddr.startsWith("192.168.") ||
-               remoteAddr.startsWith("172.16.");
-    }
-
-    /**
-     * Determines the endpoint category for rate limiting purposes.
-     * Different categories have different rate limits.
-     */
-    private String getEndpointCategory(String path) {
-        if (path.startsWith("/api/auth/")) {
-            return "auth";
-        } else if (path.startsWith("/api/guest/") || path.startsWith("/swagger-ui/") || path.startsWith("/api-docs/")) {
-            return "public";
-        } else {
-            return "authenticated";
-        }
+        var parsed = InetAddresses.forString(address);
+        return parsed.isLoopbackAddress() || parsed.isSiteLocalAddress();
     }
 }

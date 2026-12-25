@@ -1,223 +1,81 @@
-# Deployment Guide
+# Deployment
 
-## Prerequisites
+To run the services on your own machine, see
+[docs/SYSTEM.md](../docs/SYSTEM.md#8-chạy-ở-local). This page is about running the
+images of a release, on a staging server for example.
 
-- Java 21+
-- Maven 3.9+
-- Docker & Docker Compose (for containerized deployment)
-- MySQL 8.0+
-- Redis 7.0+
-- RabbitMQ 3.13+
+## What a release is
 
-## Local Development Setup
+`backend-vX.Y.Z` is one version of all five services. They are released together
+because they share the gRPC contract and the database schema. The images are
+`ghcr.io/nhannguyenus24/auction-<service>:X.Y.Z`; how to make a release is in
+[.github/CI.md](../.github/CI.md#backend-releases).
 
-### 1. Start Infrastructure (Docker Compose)
+An image runs as an unprivileged user in the `prod` profile. It has no default
+passwords: a missing setting stops the service at startup.
+
+## Start
+
+[`deploy/compose.yml`](deploy/compose.yml) starts everything on one server:
 
 ```bash
 cd backend
-docker-compose up -d
+cp deploy/.env.example deploy/.env      # fill in every value
+docker compose -f deploy/compose.yml up -d --wait
 ```
 
-This will start:
-- MySQL (port 3306)
-- Redis (port 6379)
-- RabbitMQ (port 5672, management UI: http://localhost:15672)
-- Loki (port 3100)
-- Grafana (port 3000)
+Before the services start, three jobs run once: create the database account for
+migrations, migrate, and give every service its own account with only the rights
+it needs ([`db-accounts.sh`](deploy/db-accounts.sh)).
 
-### 2. Build the Project
+Put a reverse proxy with TLS in front of the gateway (8080) and chat (8085, with
+WebSocket). The proxy must set `X-Forwarded-For`, because the rate limits count
+addresses. Do not publish any other port: gRPC is not encrypted, and the
+management port 8081 asks for no login.
+
+Two things to set up elsewhere:
+
+- Stripe: a webhook to `https://<gateway>/api/webhooks/stripe` for
+  `payment_intent.succeeded`; its signing secret is `STRIPE_WEBHOOK_SECRET`.
+- `FRONTEND_URL` must be the exact origin of the site: it is the only one CORS allows.
+
+## Upgrade and roll back
+
+Set the `*_VERSION` lines in `deploy/.env` and run the same `up` command. Pin a
+version there; `latest` changes under you.
+
+- **Back up the database first** when a release has a new file in
+  `products/src/main/resources/db/migration`. Migrations only go forward.
+- To roll back, set the old version and run `up` again. The migration stays.
+  This works as long as migrations only add things. A release that removes or
+  renames something says so in its notes, and needs the backup to go back.
+- The gateway waits up to 10 seconds for a service that is restarting, so
+  replacing `user` or `products` delays requests instead of failing them.
+
+## Check
 
 ```bash
-mvn clean package
+deploy/smoke-test.sh
 ```
 
-Or skip tests for faster build:
-```bash
-mvn clean package -DskipTests
-```
+builds the images, starts the same setup with throwaway passwords, runs an
+auction from registration to the closing mails and removes everything again. CI
+runs it on every backend change.
 
-### 3. Run Individual Services
+| Where, inside the network | Tells |
+| --- | --- |
+| `:8081/actuator/health/liveness` | the process works |
+| `:8081/actuator/health/readiness` | it can serve requests, so its database answers |
+| `:8081/actuator/prometheus` | metrics |
 
-Each microservice can be run independently:
+Prometheus is part of the setup and collects them. Its
+[alerts](../monitoring/prometheus/alerts.yml) are not sent anywhere yet: add an
+Alertmanager with your own receiver.
 
-**Gateway (API Entry Point)**
-```bash
-cd gateway
-mvn spring-boot:run -Dspring-boot.run.profiles=dev
-```
-- URL: http://localhost:8080
-- Swagger UI: http://localhost:8080/swagger-ui.html
+## Before going live
 
-**User Service (gRPC)**
-```bash
-cd user
-mvn spring-boot:run -Dspring-boot.run.profiles=dev
-```
-- Port: 9090
-
-**Products Service (gRPC)**
-```bash
-cd products
-mvn spring-boot:run -Dspring-boot.run.profiles=dev
-```
-- Port: 9091
-
-**Notification Service**
-```bash
-cd notification
-mvn spring-boot:run -Dspring-boot.run.profiles=dev
-```
-
-**Chat Service**
-```bash
-cd chat
-mvn spring-boot:run -Dspring-boot.run.profiles=dev
-```
-
-## Environment Variables
-
-Copy `.env.example` to `.env` and set your values:
-
-```bash
-cp .env.example .env
-# Edit .env with your configuration
-```
-
-Key variables:
-- `MYSQL_PASSWORD` - Database password
-- `RABBITMQ_PASSWORD` - RabbitMQ password
-- `JWT_SECRET` - JWT signing secret (min 32 chars)
-- `STRIPE_SECRET_KEY` - Stripe API key
-- `GOOGLE_CLIENT_ID` - Google OAuth client ID
-- `CLOUDINARY_API_SECRET` - Cloudinary secret
-
-## Production Deployment
-
-### 1. Build Docker Images
-
-```bash
-# Build gateway image
-docker build -t auction-gateway:1.0.0 --build-arg SERVICE_NAME=gateway .
-
-# Build other services similarly
-docker build -t auction-products:1.0.0 --build-arg SERVICE_NAME=products .
-docker build -t auction-user:1.0.0 --build-arg SERVICE_NAME=user .
-docker build -t auction-notification:1.0.0 --build-arg SERVICE_NAME=notification .
-docker build -t auction-chat:1.0.0 --build-arg SERVICE_NAME=chat .
-```
-
-### 2. Deploy to Kubernetes (Example)
-
-```bash
-kubectl apply -f k8s/
-```
-
-Ensure you have configured:
-- ConfigMaps for application properties
-- Secrets for sensitive data (credentials, API keys)
-- PersistentVolumes for database storage
-
-### 3. Set Deployment Profile
-
-Use production configuration profile:
-
-```bash
-export SPRING_PROFILES_ACTIVE=prod
-```
-
-## Database Migrations
-
-Flyway automatically runs database migrations on application startup from:
-- `src/main/resources/db/migration/`
-
-To manually run migrations:
-```bash
-mvn flyway:migrate
-```
-
-## Health Checks
-
-### Liveness Probe (is service running?)
-```bash
-curl http://localhost:8080/actuator/health/liveness
-```
-
-### Readiness Probe (is service ready to serve requests?)
-```bash
-curl http://localhost:8080/actuator/health/readiness
-```
-
-## Monitoring
-
-### Prometheus Metrics
-```bash
-curl http://localhost:8080/actuator/prometheus
-```
-
-### Grafana Dashboard
-- URL: http://localhost:3000
-- Default credentials: admin/admin
-- Add Loki data source: http://loki:3100
-
-### Logs
-All logs are pushed to Loki and viewable in Grafana.
-
-## Performance Tuning
-
-### JVM Heap Settings
-```bash
-java -XX:+UseG1GC \
-     -XX:MaxRAMPercentage=75.0 \
-     -XX:InitialRAMPercentage=50.0 \
-     -jar gateway.jar
-```
-
-### Database Connection Pool
-Configured in `application.properties`:
-- `spring.r2dbc.pool.initial-size=10`
-- `spring.r2dbc.pool.max-size=20`
-
-Adjust based on expected concurrent connections.
-
-### Rate Limiting
-Configured per environment in `application-{profile}.properties`:
-- `rate.limit.auth.capacity` - Auth endpoint limit
-- `rate.limit.authenticated.capacity` - Authenticated user limit
-- `rate.limit.public.capacity` - Public endpoint limit
-
-## Troubleshooting
-
-### Service won't start
-1. Check logs: `docker logs <container-name>`
-2. Verify environment variables are set
-3. Check database connectivity: `mysql -h localhost -u root -p`
-
-### High latency
-1. Check Prometheus metrics for slow queries
-2. Monitor database connection pool usage
-3. Review Grafana dashboards for bottlenecks
-
-### Memory issues
-1. Monitor heap usage in Grafana
-2. Increase JVM heap size: `-Xmx2g`
-3. Check for memory leaks in logs
-
-## Graceful Shutdown
-
-Services gracefully shutdown with:
-```bash
-kill -SIGTERM <pid>
-```
-
-Maximum wait time: 30 seconds (configured in `application.properties`)
-
-## Security Checklist
-
-- [ ] All credentials in environment variables (not in config files)
-- [ ] HTTPS/TLS enabled in production
-- [ ] JWT secret is strong (min 32 characters)
-- [ ] Database credentials are unique per environment
-- [ ] Rate limiting is enabled
-- [ ] CORS origins are restricted
-- [ ] Sensitive endpoints require authentication
-- [ ] Logs don't contain sensitive information
+- [ ] New secrets, not the ones that were ever committed to this repository
+- [ ] TLS in front of the gateway and chat, no other port reachable
+- [ ] A database backup, and one restore from it that worked
+- [ ] A receiver for the alerts
+- [ ] The Stripe webhook delivers (Stripe dashboard shows 200)

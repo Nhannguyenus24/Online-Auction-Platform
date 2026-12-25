@@ -34,6 +34,8 @@ public class Product {
     private BigDecimal currentPrice;
     
     private BigDecimal stepPrice;
+
+    private Integer highestBidderId;
     
     private BigDecimal buyNowPrice;
     

@@ -27,9 +27,9 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         
         <!-- Dependency versions -->
-        <spring.boot.version>3.5.7</spring.boot.version>
+        <spring.boot.version>3.5.16</spring.boot.version>
         <reactor-rabbitmq.version>1.5.6</reactor-rabbitmq.version>
-        <jackson.version>2.18.2</jackson.version>
+        <jackson.version>2.21.10</jackson.version>
         <lombok.version>1.18.42</lombok.version>
         <junit.version>5.11.3</junit.version>
     </properties>

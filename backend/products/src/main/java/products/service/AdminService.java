@@ -21,14 +21,11 @@ public class AdminService {
     
     private final CategoryRepository categoryRepository;
     private final ProductRepository productRepository;
-    private final AuctionService auctionService;
 
     public AdminService(CategoryRepository categoryRepository, 
-                       ProductRepository productRepository,
-                       AuctionService auctionService) {
+                       ProductRepository productRepository) {
         this.categoryRepository = categoryRepository;
         this.productRepository = productRepository;
-        this.auctionService = auctionService;
     }
 
     // ============================================================================
@@ -151,11 +148,7 @@ public class AdminService {
             .flatMap(product -> {
                 String previousStatus = product.getStatus();
 
-                // Cancel scheduled auction end if exists
-                log.info("Cancelling scheduled auction for product {}", productId);
-                auctionService.cancel(Long.valueOf(productId));
-
-                // Update product status to banned
+                // Update product status to banned; only active auctions get closed, so this also cancels the auction
                 return productRepository.updateStatus(productId, ServiceConstants.PRODUCT_STATUS_BANNED)
                     .then(Mono.defer(() -> {
                         // Create ban record

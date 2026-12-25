@@ -73,6 +73,10 @@ public class GoogleOAuthService {
                         String picture = jsonNode.has("picture") ? jsonNode.get("picture").asText() : "";
                         boolean emailVerified = jsonNode.has("email_verified") ? jsonNode.get("email_verified").asBoolean() : false;
                         
+                        if (!emailVerified) {
+                            return Mono.error(new IllegalArgumentException("Google email is not verified"));
+                        }
+
                         log.info("Google token verified successfully for email: {}", email);
                         
                         return Mono.just(new GoogleUserProfile(email, name, picture, emailVerified));

@@ -1,0 +1,7 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Default password of the local RabbitMQ container in docker-compose.yml"
+regexTarget = "match"
+regexes = ['''admin:admin123''']

@@ -65,8 +65,8 @@ test('the bid starts at the minimum, is checked, and is sent once', async () => 
   await userEvent.type(input, '1100000');
   await userEvent.dblClick(dialog.getByRole('button', { name: /^Bid 1\.100\.000/ }));
   expect(placeBid).toHaveBeenCalledTimes(1);
-  expect(placeBid).toHaveBeenCalledWith(7, 1100000);
-  finish({});
+  expect(placeBid).toHaveBeenCalledWith(7, 1100000, { requestId: expect.any(String), confirmed: false });
+  finish({ isHighestBidder: true });
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 });
 
@@ -76,6 +76,21 @@ test('a rejected bid keeps the dialog open with the reason', async () => {
   await userEvent.click((await screen.findAllByRole('button', { name: 'Place Bid' }))[0]);
   await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Bid / }));
   expect(await screen.findByText('Bid is too low')).toBeInTheDocument();
+});
+
+test('an unusually high bid needs a second confirmation and keeps its id', async () => {
+  const placeBid = vi
+    .spyOn(productApi, 'placeBid')
+    .mockRejectedValueOnce(Object.assign(new Error(), { response: { status: 409 } }))
+    .mockResolvedValue({ isHighestBidder: false });
+  open({ auth: bidder });
+  await userEvent.click((await screen.findAllByRole('button', { name: 'Place Bid' }))[0]);
+  await userEvent.click(screen.getByRole('button', { name: /^Bid / }));
+  await userEvent.click(await screen.findByRole('button', { name: /^Yes, bid / }));
+  expect(await screen.findByText(/someone else has a higher maximum/)).toBeInTheDocument();
+  const [first, second] = placeBid.mock.calls.map((call) => call[2]);
+  expect(first.confirmed).toBe(false);
+  expect(second).toEqual({ requestId: first.requestId, confirmed: true });
 });
 
 test('polling shows when someone outbids you', async () => {
@@ -113,4 +128,13 @@ test('the seller cannot bid on their own product', async () => {
   open({ auth: { user: { id: 99, roleName: 'SELLER' }, isAuthenticated: true } });
   expect(await screen.findByText('This is your listing.')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Place Bid' })).not.toBeInTheDocument();
+});
+
+test('a script hidden in the description is removed', async () => {
+  const description = '<p>Works well</p><img src="x" onerror="alert(1)"><script>alert(1)</script>';
+  productApi.getProductById.mockResolvedValue({ product: { ...product, description } });
+  open({ auth: bidder });
+  const text = await screen.findByText('Works well');
+  expect(text.parentElement.querySelector('script')).toBeNull();
+  expect(text.parentElement.querySelector('img')).not.toHaveAttribute('onerror');
 });
