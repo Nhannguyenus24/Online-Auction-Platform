@@ -34,7 +34,7 @@
 		<testcontainers.version>1.21.4</testcontainers.version>
 		<grpc.version>1.76.0</grpc.version>
         <skipTests>false</skipTests>
-        <spring-grpc.version>0.12.0</spring-grpc.version>
+        <spring-grpc.version>1.1.2</spring-grpc.version>
 	</properties>
     <dependencyManagement>
         <dependencies>
