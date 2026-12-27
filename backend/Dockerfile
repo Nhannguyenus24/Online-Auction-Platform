@@ -1,5 +1,5 @@
 # One image per service: docker build --build-arg SERVICE_NAME=products -t auction-products .
-FROM maven:3.9-eclipse-temurin-21 AS builder
+FROM maven:3.10.2-eclipse-temurin-27 AS builder
 ARG SERVICE_NAME
 WORKDIR /app
 COPY . .
