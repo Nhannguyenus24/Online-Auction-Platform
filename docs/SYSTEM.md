@@ -58,10 +58,10 @@ sửa hay xoá được bảng `bids`.
 
 | Lớp | Công nghệ |
 | --- | --- |
-| Backend | Java 21, Spring Boot 3.5, Maven multi-module, Reactor, R2DBC (chat dùng JPA) |
+| Backend | Java 21, Spring Boot 4.2, Maven multi-module, Reactor, R2DBC (chat dùng JPA) |
 | Giao tiếp | REST, gRPC (protobuf), STOMP/SockJS, RabbitMQ |
 | Lưu trữ | MySQL 8.0, Redis 7 |
-| Frontend | React 19, Vite 7, MUI 7, React Router 7, axios |
+| Frontend | React 19, Vite 8, MUI 9, React Router 7, axios |
 | Quan sát | Loki + Grafana cho log, Actuator + Prometheus cho metrics và cảnh báo |
 
 ## 2. Các service

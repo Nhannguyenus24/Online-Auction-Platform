@@ -172,10 +172,11 @@ machine, so CI does not run it.
 
 The frontend job runs `npm ci --legacy-peer-deps`, `npm run lint`, `npm test`,
 `npm run test:e2e` and `npm run build`. The browser tests answer the API calls
-themselves ([`e2e/api.js`](../frontend/e2e/api.js)), so they need no backend. `--legacy-peer-deps` is required because `react-helmet-async`
-still declares a React 18 peer range while the app is on React 19.
+themselves ([`e2e/api.js`](../frontend/e2e/api.js)), so they need no backend. `--legacy-peer-deps`
+is no longer needed since `react-helmet-async` 3, but does no harm.
 
-`npm run lint` is a gate. The 24 errors that predate it are listed in
+`npm run lint` is a gate. The 42 known errors, 24 of them
+reported only since eslint-plugin-react-hooks 7.1, are listed in
 [`frontend/eslint-suppressions.json`](../frontend/eslint-suppressions.json), so
 only new ones fail. After fixing old ones run `npx eslint . --prune-suppressions`;
 do not add new entries. Warnings do not fail.

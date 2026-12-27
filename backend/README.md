@@ -1,6 +1,6 @@
 # Online Auction Platform - Backend Services
 
-Enterprise-grade microservices architecture for an online auction platform built with Spring Boot 3.5.7 and Spring Cloud.
+Enterprise-grade microservices architecture for an online auction platform built with Spring Boot 4.2 and Spring Cloud.
 
 ## 🏗️ Architecture Overview
 
