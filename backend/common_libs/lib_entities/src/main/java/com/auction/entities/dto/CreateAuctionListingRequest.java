@@ -25,12 +25,12 @@ public class CreateAuctionListingRequest {
     @NotNull(message = "Starting price is required")
     @Positive(message = "Starting price must be positive")
     @Schema(description = "Starting price", example = "100.0")
-    private Float startingPrice;
+    private Double startingPrice;
 
     @NotNull(message = "Step price is required")
     @Positive(message = "Step price must be positive")
     @Schema(description = "Step price for bidding", example = "10.0")
-    private Float stepPrice;
+    private Double stepPrice;
 
     @NotBlank(message = "Start date is required")
     @Schema(description = "Auction start date and time (format: yyyy-MM-dd'T'HH:mm:ss)", example = "2025-01-01T10:00:00")
@@ -41,7 +41,7 @@ public class CreateAuctionListingRequest {
     private String endsAt;
 
     @Schema(description = "Buy now price (optional)", example = "500.0")
-    private Float buyNowPrice;
+    private Double buyNowPrice;
 
     @Schema(description = "Enable auto-extend (optional)", example = "true")
     private Boolean isAutoExtend;
@@ -83,19 +83,19 @@ public class CreateAuctionListingRequest {
         this.categoryId = categoryId;
     }
 
-    public Float getStartingPrice() {
+    public Double getStartingPrice() {
         return startingPrice;
     }
 
-    public void setStartingPrice(Float startingPrice) {
+    public void setStartingPrice(Double startingPrice) {
         this.startingPrice = startingPrice;
     }
 
-    public Float getStepPrice() {
+    public Double getStepPrice() {
         return stepPrice;
     }
 
-    public void setStepPrice(Float stepPrice) {
+    public void setStepPrice(Double stepPrice) {
         this.stepPrice = stepPrice;
     }
 
@@ -115,11 +115,11 @@ public class CreateAuctionListingRequest {
         this.endsAt = endsAt;
     }
 
-    public Float getBuyNowPrice() {
+    public Double getBuyNowPrice() {
         return buyNowPrice;
     }
 
-    public void setBuyNowPrice(Float buyNowPrice) {
+    public void setBuyNowPrice(Double buyNowPrice) {
         this.buyNowPrice = buyNowPrice;
     }
 

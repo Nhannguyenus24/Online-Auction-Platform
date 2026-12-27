@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link as RouterLink, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   Alert,
@@ -91,6 +91,7 @@ const ProductView = ({ product, bidders, user, isAuthenticated, refresh, setProd
   const [watchlisted, setWatchlisted] = useState(product.isInWatchlist);
   const [savingWatchlist, setSavingWatchlist] = useState(false);
   const [orderCreated, setOrderCreated] = useState(false);
+  const bidRequest = useRef({});
 
   const isSeller = isAuthenticated && String(product.sellerId) === String(user?.id);
   const isBidder = user?.roleName?.toLowerCase() === 'bidder';
@@ -107,12 +108,24 @@ const ProductView = ({ product, bidders, user, isAuthenticated, refresh, setProd
     else navigate(loginPathFor(location), { state: location.state });
   };
 
-  const handleBid = async (amount) => {
-    await productApi.placeBid(product.id, amount);
-    setDialog(null);
-    enqueueSnackbar(t('Your maximum bid of {price} was placed', { price: formatPrice(amount) }), {
-      variant: 'success',
+  const handleBid = async (amount, confirmed) => {
+    // One id per amount, kept for retries: the server recognises a bid it already has
+    if (bidRequest.current.amount !== amount) {
+      bidRequest.current = { amount, id: crypto.randomUUID() };
+    }
+    const { isHighestBidder } = await productApi.placeBid(product.id, amount, {
+      requestId: bidRequest.current.id,
+      confirmed,
     });
+    bidRequest.current = {};
+    setDialog(null);
+    if (isHighestBidder) {
+      enqueueSnackbar(t('Your maximum bid of {price} was placed', { price: formatPrice(amount) }), {
+        variant: 'success',
+      });
+    } else {
+      enqueueSnackbar(t('Your bid was placed, but someone else has a higher maximum.'), { variant: 'warning' });
+    }
     await refresh();
   };
 
@@ -391,7 +404,14 @@ const ProductView = ({ product, bidders, user, isAuthenticated, refresh, setProd
         </Paper>
       )}
 
-      {dialog === 'bid' && <BidDialog product={product} onClose={() => setDialog(null)} onSubmit={handleBid} />}
+      {dialog === 'bid' && (
+        <BidDialog
+          product={product}
+          isLeading={bidStatus === 'leading'}
+          onClose={() => setDialog(null)}
+          onSubmit={handleBid}
+        />
+      )}
       {dialog === 'buy' && (
         <BuyNowDialog product={product} onClose={() => setDialog(null)} onSubmit={handleBuyNow} />
       )}

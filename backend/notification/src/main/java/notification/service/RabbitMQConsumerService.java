@@ -6,13 +6,16 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import com.auction.entities.msg.RabbitMessage;
+import com.auction.rabbitmq.config.RabbitTopology;
 import com.auction.rabbitmq.services.ReactiveRabbitConsumer;
 import com.auction.constants.ServiceConstants;
 
 import jakarta.annotation.PostConstruct;
+import notification.repository.ProcessedEventRepository;
 import reactor.core.publisher.Mono;
 import reactor.util.retry.Retry;
 
@@ -23,20 +26,25 @@ import reactor.util.retry.Retry;
 @Service
 public class RabbitMQConsumerService {
     private static final Logger log = LoggerFactory.getLogger(RabbitMQConsumerService.class);
+    /** Longer than the outbox keeps events, so a resend is always recognised. */
+    private static final int KEEP_DAYS = 30;
     private static final Duration RETRY_MIN_BACKOFF = Duration.ofSeconds(5);
     private static final Duration RETRY_MAX_BACKOFF = Duration.ofMinutes(1);
     private final ReactiveRabbitConsumer rabbitConsumer;
     private final EmailService emailService;
-    
-    @Value("${rabbitmq.notification.queue}")
-    private String queueName;
+    private final ProcessedEventRepository processedEvents;
+    private final String frontendUrl;
 
-    private RabbitMQConsumerService(
+    RabbitMQConsumerService(
             ReactiveRabbitConsumer rabbitConsumer,
-            EmailService emailService
+            EmailService emailService,
+            ProcessedEventRepository processedEvents,
+            @Value("${app.frontend-url}") String frontendUrl
     ) {
         this.rabbitConsumer = rabbitConsumer;
         this.emailService = emailService;
+        this.processedEvents = processedEvents;
+        this.frontendUrl = frontendUrl;
     }
 
     /**
@@ -44,12 +52,8 @@ public class RabbitMQConsumerService {
      */
     @PostConstruct
     public void startConsuming() {
-        log.info("=== Starting RabbitMQ Consumer ===");
-        log.info("Queue name: {}", queueName);
-        
-        rabbitConsumer.consumeMessages(queueName, RabbitMessage.class, this::handleRabbitMessage)
-            .doOnSubscribe(s -> log.info("Subscribed to RabbitMQ queue: {}", queueName))
-            .doOnNext(v -> log.debug("Message processed successfully"))
+        rabbitConsumer.consume(RabbitTopology.MAIL_QUEUE, RabbitMessage.class, this::handleOnce)
+            .doOnSubscribe(s -> log.info("Consuming RabbitMQ queue: {}", RabbitTopology.MAIL_QUEUE))
             .doOnError(e -> log.error("Error in RabbitMQ consumer: {}", e.getMessage(), e))
             .doOnComplete(() -> log.warn("RabbitMQ consumer completed (should not happen)"))
             // A bare retry() resubscribes immediately, so a missing queue or an
@@ -63,9 +67,29 @@ public class RabbitMQConsumerService {
                 error -> log.error("Fatal error in RabbitMQ consumer subscription: {}", error.getMessage(), error),
                 () -> log.warn("RabbitMQ consumer subscription completed")
             );
-        
-        log.info("=== RabbitMQ Consumer Started Successfully ===");
     }
+
+    /**
+     * Handle a message unless it was handled before. Remembered only after the
+     * email went out, so a crash in between can send it twice but never lose it.
+     */
+    Mono<Void> handleOnce(RabbitMessage message) {
+        return processedEvents.countByEventId(message.getEventId())
+            .flatMap(seen -> {
+                if (seen > 0) {
+                    log.info("Skipping event that was already handled: eventId={}", message.getEventId());
+                    return Mono.<Void>empty();
+                }
+                return handleRabbitMessage(message)
+                    .then(Mono.defer(() -> processedEvents.remember(message.getEventId())));
+            });
+    }
+
+    @Scheduled(fixedDelayString = "PT6H", initialDelayString = "PT1M")
+    void forgetOldEvents() {
+        processedEvents.deleteOlderThan(KEEP_DAYS).block(Duration.ofSeconds(30));
+    }
+
     /**
      * Handle RabbitMessage from queue - Routes by EventType
      */
@@ -120,11 +144,7 @@ public class RabbitMQConsumerService {
         })
         .doOnSuccess(v -> log.debug("RabbitMessage processed successfully: eventId={}", message.getEventId()))
         .doOnError(e -> log.error("Error processing RabbitMessage: eventId={}, eventType={}, error={}",
-            message.getEventId(), message.getEventType(), e.getMessage(), e))
-        .onErrorResume(e -> {
-            log.warn("Continuing despite error processing message: eventId={}", message.getEventId());
-            return Mono.empty();
-        });
+            message.getEventId(), message.getEventType(), e.getMessage()));
     }
 
     /**
@@ -263,12 +283,11 @@ public class RabbitMQConsumerService {
             String outbidTime = payload.get("outbidTime");
             String auctionEndTime = payload.get("auctionEndTime");
             String timeRemaining = payload.get("timeRemaining");
-            String auctionLink = payload.get("auctionLink");
 
             if (productName == null ||
                 productId == null || yourBidAmount == null || newHighestBid == null || 
                 bidDifference == null || outbidTime == null || auctionEndTime == null || 
-                timeRemaining == null || auctionLink == null) {
+                timeRemaining == null) {
                 log.error("Missing required fields in BidOutbid event: eventId={}", message.getEventId());
                 return Mono.error(new IllegalArgumentException("Missing required fields in bid outbid event"));
             }
@@ -280,7 +299,7 @@ public class RabbitMQConsumerService {
             
             return emailService.sendBidOutbidEmailWithNotification(
                     userId, productName, yourBidAmount, newHighestBid,
-                    bidDifference, outbidTime, auctionEndTime, timeRemaining, auctionLink
+                    bidDifference, outbidTime, auctionEndTime, timeRemaining, frontendUrl + "/product/" + productId
             )
             .doOnSuccess(v -> log.info("Bid outbid email sent: eventId={}, userId={}, productId={}", 
                 message.getEventId(), userId, productId));

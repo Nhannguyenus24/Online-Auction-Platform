@@ -77,6 +77,27 @@ message RemoveProductResponse {
   string previous_status = 3; // Status of product before removal
 }
 
+message SuspiciousBiddersRequest {
+  int32 days = 1;         // Look at auctions that ended in the last so many days
+  int32 min_auctions = 2; // Ignore pairs that met in fewer auctions
+}
+
+// A bidder who keeps bidding on one seller's auctions and hardly ever wins. A
+// reason to look closer, not a proof.
+message SuspiciousBidder {
+  int32 seller_id = 1;
+  string seller_name = 2;
+  int32 bidder_id = 3;
+  string bidder_name = 4;
+  int32 shared_auctions = 5; // Auctions of this seller the bidder took part in
+  int32 won_auctions = 6;    // How many of those the bidder won
+  int32 all_auctions = 7;    // Auctions of any seller the bidder took part in
+}
+
+message SuspiciousBiddersResponse {
+  repeated SuspiciousBidder bidders = 1;
+}
+
 // Admin Product Service
 service AdminProductService {
   // Category Management
@@ -86,4 +107,7 @@ service AdminProductService {
   
   // Product Management
   rpc RemoveProduct(RemoveProductRequest) returns (RemoveProductResponse);
+
+  // Fraud
+  rpc GetSuspiciousBidders(SuspiciousBiddersRequest) returns (SuspiciousBiddersResponse);
 }

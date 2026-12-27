@@ -1,5 +1,7 @@
 package com.auction.rabbitmq.config;
 
+import java.time.Duration;
+
 import org.springframework.amqp.rabbit.connection.CachingConnectionFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -89,7 +91,8 @@ public class RabbitMQConfig {
         connectionFactory.useNio();
         
         return Mono.fromCallable(() -> connectionFactory.newConnection("reactive-connection"))
-                .cache();
+                // Keep the connection, but not a failure to connect: the broker may just be starting
+                .cache(connection -> Duration.ofMillis(Long.MAX_VALUE), error -> Duration.ZERO, () -> Duration.ZERO);
     }
 
     /**

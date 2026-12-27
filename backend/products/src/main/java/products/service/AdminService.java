@@ -11,8 +11,11 @@ import com.auction.entities.database.ProductBan;
 import com.auction.utils.ServiceExceptionUtils;
 import com.auction.utils.TimeUtils;
 
+import products.repository.BidPatternRepository;
+import products.repository.BidPatternRepository.SuspiciousPair;
 import products.repository.CategoryRepository;
 import products.repository.ProductRepository;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 @Service
@@ -21,14 +24,23 @@ public class AdminService {
     
     private final CategoryRepository categoryRepository;
     private final ProductRepository productRepository;
-    private final AuctionService auctionService;
+    private final BidPatternRepository bidPatterns;
 
     public AdminService(CategoryRepository categoryRepository, 
                        ProductRepository productRepository,
-                       AuctionService auctionService) {
+                       BidPatternRepository bidPatterns) {
         this.categoryRepository = categoryRepository;
         this.productRepository = productRepository;
-        this.auctionService = auctionService;
+        this.bidPatterns = bidPatterns;
+    }
+
+    // ============================================================================
+    // FRAUD
+    // ============================================================================
+
+    /** Pairs that look like a seller pushing up prices with a second account. */
+    public Flux<SuspiciousPair> suspiciousBidders(int days, int minAuctions) {
+        return bidPatterns.findSuspiciousPairs(TimeUtils.now().minusDays(days), minAuctions);
     }
 
     // ============================================================================
@@ -151,11 +163,7 @@ public class AdminService {
             .flatMap(product -> {
                 String previousStatus = product.getStatus();
 
-                // Cancel scheduled auction end if exists
-                log.info("Cancelling scheduled auction for product {}", productId);
-                auctionService.cancel(Long.valueOf(productId));
-
-                // Update product status to banned
+                // Update product status to banned; only active auctions get closed, so this also cancels the auction
                 return productRepository.updateStatus(productId, ServiceConstants.PRODUCT_STATUS_BANNED)
                     .then(Mono.defer(() -> {
                         // Create ban record

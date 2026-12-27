@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { productApi } from '../services/productApi';
+import { normalizeTimestamp } from '../utils/formatTime';
 import { mapProductDetail, mapTopBidders } from '../utils/product';
-
-const POLL_MS = 5000;
+import useLivePrice from './useLivePrice';
 
 // With maximum bids the price can move while the leader stays the same, so watch every bidder.
 const biddersKey = (bidders) => bidders.map((bidder) => `${bidder.id}:${bidder.amount}`).join('|');
@@ -76,25 +76,52 @@ export const useAuction = ({ productId, isReady, isAuthenticated, preview }) => 
     };
   }, [productId, isReady, isAuthenticated, preview, attempt, refreshBidders]);
 
-  // Poll the bid list only. Loading the product counts as a view on the server,
-  // so it is fetched again only when the bids have actually changed.
-  const isLive = status === 'ready' && isAuthenticated && product?.status === 'active';
-  useEffect(() => {
-    if (!isLive) return undefined;
-    let busy = false;
-    const timer = setInterval(async () => {
-      if (busy || document.hidden) return;
-      busy = true;
-      try {
-        if (await refreshBidders()) await refreshProduct();
-      } catch {
-        // Keep showing the last known state; the next tick tries again.
-      } finally {
-        busy = false;
-      }
-    }, POLL_MS);
-    return () => clearInterval(timer);
-  }, [isLive, refreshBidders, refreshProduct]);
+  // The server sends new prices. Whether you lead is private and not part of that, so
+  // ask for the bids: at most one request at a time, and not every watcher at once.
+  // Loading the product counts as a view, so only do that when the bids have changed.
+  const refreshTimer = useRef(null);
+  const refreshStanding = useCallback(
+    (withProduct = false) => {
+      if (!isAuthenticated || refreshTimer.current) return;
+      refreshTimer.current = setTimeout(async () => {
+        refreshTimer.current = null;
+        try {
+          if ((await refreshBidders()) || withProduct) await refreshProduct();
+        } catch {
+          // Keep showing the last known state; the next change tries again.
+        }
+      }, Math.random() * 1000);
+    },
+    [isAuthenticated, refreshBidders, refreshProduct]
+  );
+  useEffect(
+    () => () => {
+      clearTimeout(refreshTimer.current);
+      refreshTimer.current = null;
+    },
+    [refreshStanding]
+  );
+
+  const isOver = status === 'ready' && product?.status !== 'active';
+  useLivePrice(isReady && !isOver ? productId : null, {
+    onChange: (change) => {
+      setProduct((prev) =>
+        prev && String(prev.id) === String(change.productId)
+          ? {
+              ...prev,
+              currentPrice: change.currentPrice,
+              nextMinBid: change.nextMinBid,
+              bidCount: change.bidsCount,
+              endTime: normalizeTimestamp(change.endsAt),
+              status: change.status.toLowerCase(),
+            }
+          : prev
+      );
+      // A change that arrives before the product itself would be lost
+      refreshStanding(status !== 'ready');
+    },
+    onReconnect: () => refreshStanding(),
+  });
 
   return {
     product,

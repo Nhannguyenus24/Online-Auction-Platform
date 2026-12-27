@@ -1,5 +1,6 @@
 package gateway.controller;
 
+import com.auction.constants.ServiceConstants;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -371,9 +372,9 @@ public class SellerController {
             }
 
             // Parse and validate startingPrice
-            float startingPrice;
+            double startingPrice;
             try {
-                startingPrice = Float.parseFloat(startingPriceStr);
+                startingPrice = parsePrice(startingPriceStr);
                 if (startingPrice <= 0) {
                     return badRequestResponse("Starting price must be greater than 0");
                 }
@@ -382,9 +383,9 @@ public class SellerController {
             }
 
             // Parse and validate stepPrice
-            float stepPrice;
+            double stepPrice;
             try {
-                stepPrice = Float.parseFloat(stepPriceStr);
+                stepPrice = parsePrice(stepPriceStr);
                 if (stepPrice <= 0) {
                     return badRequestResponse("Step price must be greater than 0");
                 }
@@ -409,10 +410,10 @@ public class SellerController {
             }
 
             // Parse and validate optional buyNowPrice
-            Float buyNowPrice = null;
+            Double buyNowPrice = null;
             if (buyNowPriceStr != null && !buyNowPriceStr.isEmpty()) {
                 try {
-                    buyNowPrice = Float.parseFloat(buyNowPriceStr);
+                    buyNowPrice = parsePrice(buyNowPriceStr);
                     if (buyNowPrice <= startingPrice) {
                         return badRequestResponse("Buy now price must be greater than starting price");
                     }
@@ -1189,5 +1190,14 @@ public class SellerController {
                contentType.equals("image/png") || 
                contentType.equals("image/gif") || 
                contentType.equals("image/webp");
+    }
+
+    /** Parse a price, refusing NaN, infinity and anything above the platform limit. */
+    private static double parsePrice(String value) {
+        double price = Double.parseDouble(value);
+        if (!Double.isFinite(price) || price > ServiceConstants.MAX_PRICE) {
+            throw new NumberFormatException("Price out of range");
+        }
+        return price;
     }
 }

@@ -137,6 +137,17 @@ export const adminApi = {
   },
 
   /**
+   * Bidders who often bid on one seller's auctions and rarely win
+   * Requires admin authentication
+   * @param {Object} params - { days, minAuctions }
+   * @returns {Promise<Array>}
+   */
+  getSuspiciousBidders: async (params) => {
+    const response = await axiosInstance.get('/api/admin/suspicious-bidders', { params });
+    return response.data.data; // a list stays in its envelope
+  },
+
+  /**
    * Create category
    * Requires admin authentication
    * @param {string} name - Category name

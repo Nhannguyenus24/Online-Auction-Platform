@@ -1,0 +1,245 @@
+# Tag and release the backend: all five services together, because they share
+# their gRPC contract and the database schema.
+#
+# Two ways in, one pipeline:
+#   - Run workflow (from main): works out the next version, builds, then tags.
+#   - git push origin backend-v1.2.3: validates and releases an existing tag.
+#
+# The images are built, scanned and pushed under the commit first. Only when all
+# of them are fine do they get the version, and the commit its tag, so there is
+# no half-finished release. See .github/CI.md.
+name: Backend release
+
+on:
+  push:
+    tags:
+      - 'backend-v*'
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump (auto reads the commits that touched backend/)
+        type: choice
+        options: [auto, patch, minor, major]
+        default: auto
+      release-candidate:
+        description: Tag a release candidate (-rc.N) instead of a stable version
+        type: boolean
+        default: false
+      dry-run:
+        description: Build and scan the images without publishing or tagging
+        type: boolean
+        default: false
+
+# One release at a time, never interrupted halfway.
+concurrency:
+  group: backend-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: 1 · Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+      sha: ${{ steps.version.outputs.sha }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Work out the version
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          REF_NAME: ${{ github.ref_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          BUMP: ${{ inputs.bump }}
+          RC: ${{ inputs.release-candidate }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = 'workflow_dispatch' ]; then
+            if [ "$REF" != "refs/heads/${DEFAULT_BRANCH}" ]; then
+              echo "::error title=Backend release::Run this workflow from ${DEFAULT_BRANCH}, not ${REF_NAME}"
+              exit 1
+            fi
+            args=("$BUMP")
+            if [ "$RC" = 'true' ]; then args+=(--rc); fi
+            tag=$(.github/scripts/release-version.sh backend next "${args[@]}")
+          else
+            tag=$REF_NAME
+            .github/scripts/release-version.sh backend check "$tag"
+            if ! git merge-base --is-ancestor HEAD "origin/${DEFAULT_BRANCH}"; then
+              echo "::error title=Backend release::${tag} is not on ${DEFAULT_BRANCH}; only merged code can be released"
+              exit 1
+            fi
+          fi
+          case $tag in *-rc.*) prerelease=true ;; *) prerelease=false ;; esac
+          {
+            echo "tag=${tag}"
+            echo "version=${tag#backend-v}"
+            echo "sha=$(git rev-parse HEAD)"
+            echo "prerelease=${prerelease}"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### ${tag}"
+            echo
+            .github/scripts/release-version.sh backend notes "$tag"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  test:
+    name: 2 · Full stack
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+
+      - name: Run an auction on the images
+        run: backend/deploy/smoke-test.sh
+
+  image:
+    name: 3 · Image (${{ matrix.service }})
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        service: [gateway, user, products, notification, chat]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: backend
+          build-args: SERVICE_NAME=${{ matrix.service }}
+          load: true
+          tags: scan:local
+
+      - name: Look for known vulnerabilities
+        run: |
+          set -euo pipefail
+          .github/scripts/install-tool.sh trivy
+          "${RUNNER_TEMP}/bin/trivy" image --severity HIGH,CRITICAL --ignore-unfixed scan:local
+          "${RUNNER_TEMP}/bin/trivy" image --severity CRITICAL --ignore-unfixed --exit-code 1 --quiet scan:local
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: ${{ !inputs.dry-run }}
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Name the image
+        id: name
+        env:
+          OWNER: ${{ github.repository_owner }}
+          SERVICE: ${{ matrix.service }}
+          SHA: ${{ needs.plan.outputs.sha }}
+        run: echo "ref=ghcr.io/${OWNER,,}/auction-${SERVICE}:sha-${SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Push it under the commit
+        if: ${{ !inputs.dry-run }}
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: backend
+          build-args: SERVICE_NAME=${{ matrix.service }}
+          push: true
+          tags: ${{ steps.name.outputs.ref }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ needs.plan.outputs.sha }}
+            org.opencontainers.image.version=${{ needs.plan.outputs.version }}
+          # What is inside, and which commit and workflow it came from
+          sbom: true
+          provenance: mode=max
+
+  release:
+    name: 4 · Tag and release
+    needs: [plan, test, image]
+    if: ${{ !inputs.dry-run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      packages: write
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      SHA: ${{ needs.plan.outputs.sha }}
+      PRERELEASE: ${{ needs.plan.outputs.prerelease }}
+      OWNER: ${{ github.repository_owner }}
+    steps:
+      # The token stays in the clone because this job pushes the tag
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.plan.outputs.sha }}
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Give the images their version
+        run: |
+          set -euo pipefail
+          for service in gateway user products notification chat; do
+            image="ghcr.io/${OWNER,,}/auction-${service}"
+            args=(--tag "${image}:${VERSION}")
+            if [ "$PRERELEASE" != 'true' ]; then args+=(--tag "${image}:latest"); fi
+            docker buildx imagetools create "${args[@]}" "${image}:sha-${SHA}"
+            digest=$(docker buildx imagetools inspect "${image}:${VERSION}" --format '{{.Manifest.Digest}}')
+            echo "- \`${image}:${VERSION}@${digest}\`" >> images.md
+          done
+
+      - name: Create the tag
+        # A tag pushed with GITHUB_TOKEN does not start another workflow run,
+        # which is why the release happens here and not in a second run.
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          set -euo pipefail
+          if existing=$(git rev-parse --quiet --verify "refs/tags/${TAG}^{commit}"); then
+            # Re-running a run that failed after this step is fine.
+            [ "$existing" = "$SHA" ] || { echo "::error::${TAG} already points at ${existing}"; exit 1; }
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git tag -a "$TAG" -m "Release ${TAG}" "$SHA"
+          git push origin "refs/tags/${TAG}"
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          {
+            .github/scripts/release-version.sh backend notes "$TAG" "$SHA"
+            printf '### Images\n\n'
+            cat images.md
+          } > notes.md
+          # The frontend has releases too; do not claim repo-wide "latest".
+          args=(--verify-tag --title "$TAG" --notes-file notes.md --latest=false)
+          if [ "$PRERELEASE" = 'true' ]; then args+=(--prerelease); fi
+          gh release create "$TAG" "${args[@]}"

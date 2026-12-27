@@ -15,6 +15,9 @@ DELETE FROM `product_bans`;
 DELETE FROM `upgrade_requests`;
 DELETE FROM `questions`;
 DELETE FROM `watchlists`;
+DELETE FROM `outbox_events`;
+DELETE FROM `processed_events`;
+DELETE FROM `proxy_bids`;
 DELETE FROM `bids`;
 DELETE FROM `product_images`;
 DELETE FROM `products`;
@@ -166,6 +169,16 @@ INSERT INTO `bids` (`id`, `product_id`, `bidder_id`, `amount`, `is_auto`) VALUES
 (19, 9, 4, 1000.00, 0),
 (20, 9, 6, 1050.00, 1);
 
+-- What the service keeps next to the bids: maximums, public prices and leaders
+INSERT INTO `proxy_bids` (`product_id`, `bidder_id`, `max_amount`, `placed_bid_id`)
+SELECT `product_id`, `bidder_id`, `amount`, `id` FROM `bids`;
+UPDATE `bids` b JOIN `products` p ON p.`id` = b.`product_id`
+SET b.`price_after` = LEAST(b.`amount`, p.`current_price`);
+UPDATE `products` p
+SET p.`highest_bidder_id` = (SELECT pb.`bidder_id` FROM `proxy_bids` pb
+                             WHERE pb.`product_id` = p.`id`
+                             ORDER BY pb.`max_amount` DESC, pb.`placed_bid_id` LIMIT 1);
+
 -- =====================
 -- INSERT WATCHLISTS
 -- =====================
@@ -220,6 +233,10 @@ INSERT INTO `orders` (`id`, `product_id`, `buyer_id`, `seller_id`, `amount`, `st
 (3, 5, 4, 7, 720.00, 'pending_payment', 'bank_transfer', '321 Buyer Lane, Da Nang, Vietnam', NULL, 'pending', NULL, NULL, NULL, NULL),
 (4, 8, 6, 7, 500.00, 'shipped', 'credit_card', '987 Shopper Court, Hai Phong, Vietnam', 'pi_abcdef1234567890', 'completed', NOW(), NOW(), NULL, NULL),
 (5, 10, 4, 3, 95.00, 'completed', 'wallet', '321 Buyer Lane, Da Nang, Vietnam', NULL, 'completed', NOW(), NOW(), NULL, NULL);
+
+-- Products with an order are sold
+UPDATE `products` SET `status` = 'ended', `ends_at` = LEAST(`ends_at`, NOW())
+WHERE `id` IN (SELECT `product_id` FROM `orders`);
 
 -- =====================
 -- INSERT NOTIFICATIONS

@@ -70,8 +70,9 @@ export const authApi = {
 
   /**
    * Login user
-   * @param {Object} data - { email, password }
-   * @returns {Promise} - { accessToken, user: { id, email, fullName, roles } }
+   * @param {Object} data - { email, password, mfaCode }
+   * @returns {Promise} - { accessToken, user: { id, email, fullName, roles } }, or
+   *   { mfaRequired: true }: call it again with the code of the user's app
    */
   login: (data) => {
     return axiosInstance.post('/api/auth/login', data).then((response) => {
@@ -181,6 +182,18 @@ export const authApi = {
    * @returns {Promise} - { success, message }
    */
   changePassword: (data) => axiosInstance.post('/api/auth/change-password', data),
+
+  /** Two-step login. @returns {Promise} - { enabled } */
+  getMfaStatus: () => axiosInstance.get('/api/auth/mfa'),
+
+  /** @returns {Promise} - { secret, uri }, for the authenticator app */
+  setUpMfa: (password) => axiosInstance.post('/api/auth/mfa/setup', { password }),
+
+  /** @returns {Promise} - { recoveryCodes }. Every session ends */
+  enableMfa: (code) => axiosInstance.post('/api/auth/mfa/enable', { code }),
+
+  /** Every session ends */
+  disableMfa: (code) => axiosInstance.post('/api/auth/mfa/disable', { code }),
 
   /**
    * Forgot password - Send OTP to email

@@ -22,6 +22,7 @@ export const mapProductDetail = (api) => ({
   buyNowPrice: api.buyNowPrice || null,
   startingPrice: api.startingPrice || 0,
   bidIncrement: api.stepPrice || 0,
+  nextMinBid: api.nextMinBid || null,
   sellerId: api.sellerId,
   seller: {
     name: api.sellerName || '',
@@ -66,7 +67,9 @@ export const mapQuestions = (list) =>
     answeredAt: toDate(q.answeredAt),
   }));
 
-export const getMinimumBid = (product) => (product.currentPrice || 0) + (product.bidIncrement || 0);
+/** The server decides the minimum. Listings do not carry it, so work it out for those. */
+export const getMinimumBid = (product) =>
+  product.nextMinBid || (product.currentPrice || 0) + (product.bidIncrement || 0);
 
 /** Returns a translatable error ({ text, params }) or null when the bid is acceptable. */
 export const validateBid = (amount, product) => {

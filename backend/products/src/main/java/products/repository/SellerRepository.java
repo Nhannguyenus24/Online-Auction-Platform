@@ -60,19 +60,6 @@ public interface SellerRepository extends R2dbcRepository<Product, Integer> {
     Mono<Product> findByIdAndSellerId(Integer productId, Integer sellerId);
 
     /**
-     * Get highest bid amount for a product
-     */
-    @Query("SELECT COALESCE(MAX(amount), 0) FROM bids WHERE product_id = :productId")
-    Mono<Double> getHighestBidAmount(Integer productId);
-
-    /**
-     * Get highest bidder id for a product
-     */
-    @Query("SELECT bidder_id FROM bids WHERE product_id = :productId " +
-           "ORDER BY amount DESC, created_at DESC LIMIT 1")
-    Mono<Integer> getHighestBidderId(Integer productId);
-
-    /**
      * Update product description
      */
     @Query("UPDATE products SET description = :description, updated_at = CURRENT_TIMESTAMP " +

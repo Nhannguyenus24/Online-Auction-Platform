@@ -78,7 +78,7 @@ message ProductListResponse {
 message ProductSummary {
   int32 id = 1;
   string title = 2;
-  float current_price = 3;
+  double current_price = 3;
   string status = 4;
   int32 views_count = 5;
   int32 bids_count = 6;
@@ -106,7 +106,7 @@ message Transaction {
   string product_title = 3;
   int32 buyer_id = 4;
   string buyer_name = 5;
-  float amount = 6;
+  double amount = 6;
   string status = 7;
   string created_at = 8;
   string updated_at = 9;
@@ -142,9 +142,9 @@ message CreateAuctionListingRequest {
   string title = 2;
   string description = 3;
   int32 category_id = 4;
-  float starting_price = 5;
-  float step_price = 6;
-  float buy_now_price = 7;
+  double starting_price = 5;
+  double step_price = 6;
+  double buy_now_price = 7;
   string starts_at = 8;
   string ends_at = 9;
   bool is_auto_extend = 10;
@@ -172,10 +172,10 @@ message ProductDetailsResponse {
   string title = 2;
   string description = 3;
   int32 category_id = 4;
-  float starting_price = 5;
-  float current_price = 6;
-  float step_price = 7;
-  float buy_now_price = 8;
+  double starting_price = 5;
+  double current_price = 6;
+  double step_price = 7;
+  double buy_now_price = 8;
   string starts_at = 9;
   string ends_at = 10;
   bool is_auto_extend = 11;
@@ -185,7 +185,7 @@ message ProductDetailsResponse {
   int32 bids_count = 15;
   repeated string image_urls = 16;
   int32 highest_bidder_id = 17;
-  float highest_bid_amount = 18;
+  double highest_bid_amount = 18;
   string created_at = 19;
   string updated_at = 20;
 }
@@ -260,7 +260,7 @@ message ListingDetail {
   int32 id = 1;
   string title = 2;
   string status = 3;
-  float current_price = 4;
+  double current_price = 4;
   int32 bids_count = 5;
   string ends_at = 6;
   bool is_auto_extend = 7;
@@ -292,7 +292,7 @@ message OrderDetail {
   string product_title = 3;
   int32 buyer_id = 4;
   string buyer_name = 5;
-  float amount = 6;
+  double amount = 6;
   string status = 7; // Order status: pending, processing, shipped, delivered, cancelled
   string payment_method = 8;
   string payment_status = 9; // Payment status: pending, completed, failed

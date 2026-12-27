@@ -37,6 +37,7 @@ export default function Router() {
         { path: "about-us", element: <AboutUs /> },
         { path: "maintenance", element: <Maintenance /> },
         { path: "product/:id", element: <ProductDetailPage /> },
+        { path: "security", element: <AuthGuard><SecurityPage /></AuthGuard> },
         { path: "user/:userId", element: <UserProfilePage /> },
         { path: "500", element: <Page500 /> },
         { path: "404", element: <Page404 /> },
@@ -82,6 +83,7 @@ export default function Router() {
         { path: "users", element: <UserManagementPage /> },
         { path: "categories", element: <CategoryManagementPage /> },
         { path: "products", element: <ProductManagementPage /> },
+        { path: "suspicious-bidders", element: <SuspiciousBiddersPage /> },
         { path: "", element: <Navigate to="/admin/dashboard" replace /> },
       ],
     },
@@ -141,6 +143,8 @@ const SellerLayout = Loadable(
   lazy(() => import("../layouts/SellerLayout.jsx"))
 );
 
+const SecurityPage = Loadable(lazy(() => import("../pages/SecurityPage.jsx")));
+
 //ADMIN
 const DashboardAdmin = Loadable(
   lazy(() => import("../pages/admin/DashBoardPage.jsx"))
@@ -153,6 +157,9 @@ const CategoryManagementPage = Loadable(
 );
 const ProductManagementPage = Loadable(
   lazy(() => import("../pages/admin/ProductManagementPage.jsx"))
+);
+const SuspiciousBiddersPage = Loadable(
+  lazy(() => import("../pages/admin/SuspiciousBiddersPage.jsx"))
 );
 
 //SELLER

@@ -1,0 +1,213 @@
+# The whole backend from its images, set up like production: every service in the
+# prod profile, with its own database account, and only the gateway and chat
+# reachable from outside. Use it for a staging server or to try a release:
+#
+#   cp deploy/.env.example deploy/.env      # then fill it in
+#   docker compose -f deploy/compose.yml up -d --wait
+#
+# To roll back one service, set its version in deploy/.env and run "up" again.
+name: auction
+
+x-service: &service
+  restart: unless-stopped
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  read_only: true
+  tmpfs: [/tmp, /app/logs]
+
+x-rabbitmq: &rabbitmq
+  RABBITMQ_HOST: rabbitmq
+  RABBITMQ_USER: auction
+  RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?}
+
+x-db-admin: &db-admin
+  image: mysql:8.0
+  volumes: [./db-accounts.sh:/db-accounts.sh:ro]
+  environment:
+    MYSQL_HOST: mysql
+    MYSQL_DATABASE: auction
+    MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?}
+    DB_MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD:?}
+    DB_PRODUCTS_PASSWORD: ${DB_PRODUCTS_PASSWORD:?}
+    DB_USER_PASSWORD: ${DB_USER_PASSWORD:?}
+    DB_NOTIFICATION_PASSWORD: ${DB_NOTIFICATION_PASSWORD:?}
+    DB_CHAT_PASSWORD: ${DB_CHAT_PASSWORD:?}
+
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?}
+      MYSQL_DATABASE: auction
+    volumes: [mysql:/var/lib/mysql]
+    healthcheck:
+      # Over TCP: while MySQL sets itself up it only listens on a socket
+      test: [CMD-SHELL, 'MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysql -h 127.0.0.1 -uroot -e "SELECT 1"']
+      interval: 5s
+      retries: 30
+
+  redis:
+    image: redis:7.2-alpine
+    restart: unless-stopped
+    command: [redis-server, --requirepass, "${REDIS_PASSWORD:?}"]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: auction
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?}
+    volumes:
+      - rabbitmq:/var/lib/rabbitmq
+      - ../../monitoring/rabbitmq.conf:/etc/rabbitmq/conf.d/20-metrics.conf:ro
+    healthcheck:
+      test: [CMD, rabbitmq-diagnostics, -q, check_port_connectivity]
+      interval: 10s
+      retries: 12
+
+  # Three jobs that run once, in this order, before the services start
+  db-migrator:
+    <<: *db-admin
+    command: [bash, /db-accounts.sh, migrator]
+    depends_on:
+      mysql: {condition: service_healthy}
+
+  migrate:
+    <<: *service
+    restart: "no"
+    image: ${REGISTRY:-ghcr.io/nhannguyenus24}/auction-products:${PRODUCTS_VERSION:-latest}
+    command: [migrate]
+    healthcheck: {disable: true}
+    environment:
+      MYSQL_JDBC_URL: jdbc:mysql://mysql:3306/auction
+      MYSQL_MIGRATION_USER: auction_migrator
+      MYSQL_MIGRATION_PASSWORD: ${DB_MIGRATOR_PASSWORD:?}
+    depends_on:
+      db-migrator: {condition: service_completed_successfully}
+
+  db-services:
+    <<: *db-admin
+    command: [bash, /db-accounts.sh, services]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+
+  products:
+    <<: *service
+    image: ${REGISTRY:-ghcr.io/nhannguyenus24}/auction-products:${PRODUCTS_VERSION:-latest}
+    build:
+      context: ..
+      args: {SERVICE_NAME: products}
+    environment:
+      <<: *rabbitmq
+      GRPC_INTERNAL_TOKEN: ${GRPC_INTERNAL_TOKEN:?}
+      MYSQL_URL: r2dbc:mysql://mysql:3306/auction
+      MYSQL_USER: auction_products
+      MYSQL_PASSWORD: ${DB_PRODUCTS_PASSWORD:?}
+      LOKI_URL: ${LOKI_URL:-http://loki:3100/loki/api/v1/push}
+    depends_on: &ready
+      db-services: {condition: service_completed_successfully}
+      rabbitmq: {condition: service_healthy}
+      redis: {condition: service_healthy}
+
+  user:
+    <<: *service
+    image: ${REGISTRY:-ghcr.io/nhannguyenus24}/auction-user:${USER_VERSION:-latest}
+    build:
+      context: ..
+      args: {SERVICE_NAME: user}
+    environment:
+      <<: *rabbitmq
+      GRPC_INTERNAL_TOKEN: ${GRPC_INTERNAL_TOKEN:?}
+      JWT_SECRET: ${JWT_SECRET:?}
+      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:?}
+      MYSQL_URL: r2dbc:mysql://mysql:3306/auction
+      MYSQL_USER: auction_user
+      MYSQL_PASSWORD: ${DB_USER_PASSWORD:?}
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+      LOKI_URL: ${LOKI_URL:-http://loki:3100/loki/api/v1/push}
+    depends_on: *ready
+
+  notification:
+    <<: *service
+    image: ${REGISTRY:-ghcr.io/nhannguyenus24}/auction-notification:${NOTIFICATION_VERSION:-latest}
+    build:
+      context: ..
+      args: {SERVICE_NAME: notification}
+    environment:
+      <<: *rabbitmq
+      MYSQL_URL: r2dbc:mysql://mysql:3306/auction
+      MYSQL_USER: auction_notification
+      MYSQL_PASSWORD: ${DB_NOTIFICATION_PASSWORD:?}
+      MAIL_HOST: ${MAIL_HOST:?}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:?}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:?}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:?}
+      FRONTEND_URL: ${FRONTEND_URL:?}
+      LOKI_URL: ${LOKI_URL:-http://loki:3100/loki/api/v1/push}
+    depends_on: *ready
+
+  chat:
+    <<: *service
+    image: ${REGISTRY:-ghcr.io/nhannguyenus24}/auction-chat:${CHAT_VERSION:-latest}
+    build:
+      context: ..
+      args: {SERVICE_NAME: chat}
+    ports: ["${CHAT_PORT:-8085}:8085"]
+    environment:
+      <<: *rabbitmq
+      JWT_SECRET: ${JWT_SECRET:?}
+      CHAT_DB_HOST: mysql
+      CHAT_DB_NAME: auction
+      CHAT_DB_USER: auction_chat
+      CHAT_DB_PASSWORD: ${DB_CHAT_PASSWORD:?}
+      CORS_ALLOWED_ORIGINS: ${FRONTEND_URL:?}
+      LOKI_URL: ${LOKI_URL:-http://loki:3100/loki/api/v1/push}
+    depends_on: *ready
+
+  gateway:
+    <<: *service
+    image: ${REGISTRY:-ghcr.io/nhannguyenus24}/auction-gateway:${GATEWAY_VERSION:-latest}
+    build:
+      context: ..
+      args: {SERVICE_NAME: gateway}
+    ports: ["${GATEWAY_PORT:-8080}:8080"]
+    environment:
+      <<: *rabbitmq
+      GRPC_INTERNAL_TOKEN: ${GRPC_INTERNAL_TOKEN:?}
+      JWT_SECRET: ${JWT_SECRET:?}
+      MFA_REQUIRED_ROLES: ${MFA_REQUIRED_ROLES-admin}
+      USER_SERVICE_HOST: user
+      PRODUCT_SERVICE_HOST: products
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+      GATEWAY_URL: ${GATEWAY_URL:?}
+      CORS_ALLOWED_ORIGINS: ${FRONTEND_URL:?}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:?}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:?}
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:?}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:?}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:?}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?}
+      LOKI_URL: ${LOKI_URL:-http://loki:3100/loki/api/v1/push}
+    depends_on:
+      user: {condition: service_healthy}
+      products: {condition: service_healthy}
+
+  prometheus:
+    image: prom/prometheus:v3.7.3
+    restart: unless-stopped
+    volumes:
+      - ../../monitoring/prometheus:/etc/prometheus:ro
+      - prometheus:/prometheus
+
+volumes:
+  mysql:
+  rabbitmq:
+  prometheus:

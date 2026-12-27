@@ -91,14 +91,6 @@ public class SecurityConfig {
         log.info("Initializing JwtUtils with access token expiration: {} ms, refresh token expiration: {} ms",
             accessTokenExpirationMs, refreshTokenExpirationMs);
 
-        if (jwtSecret == null || jwtSecret.trim().isEmpty()) {
-            throw new IllegalArgumentException("JWT secret must be configured");
-        }
-
-        if (jwtSecret.length() < 32) {
-            log.warn("JWT secret is less than 32 characters, which may not be secure enough for production");
-        }
-
         return new JwtUtils(jwtSecret, accessTokenExpirationMs, refreshTokenExpirationMs);
     }
 }

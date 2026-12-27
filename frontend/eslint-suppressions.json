@@ -1,0 +1,93 @@
+{
+  "src/components/LoadingScreen.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/contexts/JWTContext.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    },
+    "react-refresh/only-export-components": {
+      "count": 1
+    }
+  },
+  "src/hooks/useChatSocket.js": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/hooks/useConversationsSocket.js": {
+    "no-unused-vars": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/pages/HelpCenterPage.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/pages/HowToBidPage.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/pages/Page404.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/pages/Page500.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/pages/SellerGuidePage.jsx": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "src/pages/admin/DashBoardPage.jsx": {
+    "no-unused-vars": {
+      "count": 3
+    }
+  },
+  "src/pages/admin/UserManagementPage.jsx": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "src/pages/authentication/ForgotPassword.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/pages/authentication/ResetPassword.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/routes/index.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/services/notificationApi.js": {
+    "no-unused-vars": {
+      "count": 2
+    }
+  },
+  "src/utils/api.js": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  },
+  "src/utils/jwt.jsx": {
+    "no-unused-vars": {
+      "count": 1
+    }
+  }
+}

@@ -8,7 +8,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.grpc.server.service.GrpcService;
 
-import com.auction.utils.JsonUtils;
 import com.auctionplatform.seller.grpc.AnswerQuestionRequest;
 import com.auctionplatform.seller.grpc.AnswerQuestionResponse;
 import com.auctionplatform.seller.grpc.AppendProductDescriptionRequest;
@@ -65,7 +64,7 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
 
     @Override
     public Mono<SellerProfileResponse> getSellerProfile(Mono<GetSellerProfileRequest> request) {
-        return request.doOnNext(req -> log.info("Get seller profile request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("Get seller profile request"))
             .map(req -> {
                 // TODO: Implement profile fetching from user service
                 // For now, return empty response
@@ -75,7 +74,7 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
                     .setFullName("")
                     .build();
             })
-            .doOnNext(resp -> log.info("Get seller profile response: {}", JsonUtils.toJson(resp)))
+            .doOnNext(resp -> log.debug("Get seller profile response"))
             .onErrorResume(e -> {
                 log.error("Get seller profile error: {}", e.getMessage(), e);
                 return Mono.just(SellerProfileResponse.newBuilder().build());
@@ -84,7 +83,7 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
 
     @Override
     public Mono<ProductListResponse> getActiveListings(Mono<GetActiveListingsRequest> request) {
-        return request.doOnNext(req -> log.info("Get active listings request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("Get active listings request"))
             .flatMap(req ->
                 sellerService.getActiveListings(req.getSellerId(), req.getPage(), req.getPageSize())
                     .map(result -> ProductListResponse.newBuilder()
@@ -94,7 +93,7 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
                         .setPageSize(result.pageSize())
                         .build())
             )
-            .doOnNext(resp -> log.info("Get active listings response: {}", JsonUtils.toJson(resp)))
+            .doOnNext(resp -> log.debug("Get active listings response"))
             .onErrorResume(e -> {
                 log.error("Get active listings error: {}", e.getMessage(), e);
                 return Mono.just(ProductListResponse.newBuilder().build());
@@ -103,7 +102,7 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
 
     @Override
     public Mono<ProductListResponse> getWinnerItems(Mono<GetWinnerItemsRequest> request) {
-        return request.doOnNext(req -> log.info("Get winner items request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("Get winner items request"))
             .flatMap(req ->
                 sellerService.getWinnerItems(req.getSellerId(), req.getPage(), req.getPageSize())
                     .map(result -> ProductListResponse.newBuilder()
@@ -113,7 +112,7 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
                         .setPageSize(result.pageSize())
                         .build())
             )
-            .doOnNext(resp -> log.info("Get winner items response: {}", JsonUtils.toJson(resp)))
+            .doOnNext(resp -> log.debug("Get winner items response"))
             .onErrorResume(e -> {
                 log.error("Get winner items error: {}", e.getMessage(), e);
                 return Mono.just(ProductListResponse.newBuilder().build());
@@ -122,7 +121,7 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
 
     @Override
     public Mono<TransactionHistoryResponse> getTransactionHistory(Mono<GetTransactionHistoryRequest> request) {
-        return request.doOnNext(req -> log.info("Get transaction history request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("Get transaction history request"))
             .flatMap(req ->
                 sellerService.getOrders(
                     req.getSellerId(),
@@ -153,7 +152,7 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
 
     @Override
     public Mono<RatingsResponse> getSellerRatings(Mono<GetSellerRatingsRequest> request) {
-        return request.doOnNext(req -> log.info("Get seller ratings request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("Get seller ratings request"))
             .flatMap(req ->
                 sellerService.getSellerRatings(req.getSellerId(), req.getPage(), req.getPageSize())
                     .map(result -> RatingsResponse.newBuilder()
@@ -163,7 +162,7 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
                         .setTotalCount(result.totalCount())
                         .build())
             )
-            .doOnNext(resp -> log.info("Get seller ratings response: {}", JsonUtils.toJson(resp)))
+            .doOnNext(resp -> log.debug("Get seller ratings response"))
             .onErrorResume(e -> {
                 log.error("Get seller ratings error: {}", e.getMessage(), e);
                 return Mono.just(RatingsResponse.newBuilder().build());
@@ -176,7 +175,7 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
 
     @Override
     public Mono<CreateAuctionListingResponse> createAuctionListing(Mono<CreateAuctionListingRequest> request) {
-        return request.doOnNext(req -> log.info("Create auction listing request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("Create auction listing request"))
             .flatMap(req -> {
                 try {
                     LocalDateTime startsAt = parseTimestamp(req.getStartsAt());
@@ -211,7 +210,7 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
                         .build());
                 }
             })
-            .doOnNext(resp -> log.info("Create auction listing response: {}", JsonUtils.toJson(resp)))
+            .doOnNext(resp -> log.debug("Create auction listing response"))
             .onErrorResume(e -> {
                 log.error("Create auction listing error: {}", e.getMessage(), e);
                 return Mono.just(CreateAuctionListingResponse.newBuilder()
@@ -227,11 +226,11 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
 
     @Override
     public Mono<ProductDetailsResponse> getProductDetails(Mono<GetProductDetailsRequest> request) {
-        return request.doOnNext(req -> log.info("Get product details request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("Get product details request"))
             .flatMap(req ->
                 sellerService.getProductDetails(req.getProductId(), req.getSellerId())
             )
-            .doOnNext(resp -> log.info("Get product details response: {}", JsonUtils.toJson(resp)))
+            .doOnNext(resp -> log.debug("Get product details response"))
             .onErrorResume(e -> {
                 log.error("Get product details error: {}", e.getMessage(), e);
                 return Mono.just(ProductDetailsResponse.newBuilder().build());
@@ -240,7 +239,7 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
 
     @Override
     public Mono<AnswerQuestionResponse> answerQuestion(Mono<AnswerQuestionRequest> request) {
-        return request.doOnNext(req -> log.info("Answer question request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("Answer question request"))
             .flatMap(req ->
                 sellerService.answerQuestion(
                     req.getQuestionId(),
@@ -252,7 +251,7 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
                     .setMessage("Question answered successfully")
                     .build())
             )
-            .doOnNext(resp -> log.info("Answer question response: {}", JsonUtils.toJson(resp)))
+            .doOnNext(resp -> log.debug("Answer question response"))
             .onErrorResume(e -> {
                 log.error("Answer question error: {}", e.getMessage(), e);
                 return Mono.just(AnswerQuestionResponse.newBuilder()
@@ -264,7 +263,7 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
 
     @Override
     public Mono<RejectBidderResponse> rejectBidder(Mono<RejectBidderRequest> request) {
-        return request.doOnNext(req -> log.info("Reject bidder request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("Reject bidder request"))
             .flatMap(req ->
                 sellerService.rejectBidder(
                     req.getProductId(),
@@ -277,7 +276,7 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
                     .setMessage(result)
                     .build())
             )
-            .doOnNext(resp -> log.info("Reject bidder response: {}", JsonUtils.toJson(resp)))
+            .doOnNext(resp -> log.debug("Reject bidder response"))
             .onErrorResume(e -> {
                 log.error("Reject bidder error: {}", e.getMessage(), e);
                 return Mono.just(RejectBidderResponse.newBuilder()
@@ -289,7 +288,7 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
 
     @Override
     public Mono<AppendProductDescriptionResponse> appendProductDescription(Mono<AppendProductDescriptionRequest> request) {
-        return request.doOnNext(req -> log.info("Append product description request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("Append product description request"))
             .flatMap(req ->
                 sellerService.appendProductDescription(
                     req.getProductId(),
@@ -302,7 +301,7 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
                     .setMessage("Description updated successfully")
                     .build())
             )
-            .doOnNext(resp -> log.info("Append product description response: {}", JsonUtils.toJson(resp)))
+            .doOnNext(resp -> log.debug("Append product description response"))
             .onErrorResume(e -> {
                 log.error("Append product description error: {}", e.getMessage(), e);
                 return Mono.just(AppendProductDescriptionResponse.newBuilder()
@@ -314,7 +313,7 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
 
     @Override
     public Mono<RateBidderResponse> rateBidder(Mono<RateBidderRequest> request) {
-        return request.doOnNext(req -> log.info("Rate bidder request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("Rate bidder request"))
             .map(req -> {
                 // TODO: Implement rate bidder (insert into reviews table)
                 return RateBidderResponse.newBuilder()
@@ -322,7 +321,7 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
                     .setMessage("Bidder rated successfully")
                     .build();
             })
-            .doOnNext(resp -> log.info("Rate bidder response: {}", JsonUtils.toJson(resp)))
+            .doOnNext(resp -> log.debug("Rate bidder response"))
             .onErrorResume(e -> {
                 log.error("Rate bidder error: {}", e.getMessage(), e);
                 return Mono.just(RateBidderResponse.newBuilder()
@@ -338,7 +337,7 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
 
     @Override
     public Mono<ListingsResponse> getListings(Mono<GetListingsRequest> request) {
-        return request.doOnNext(req -> log.info("Get listings request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("Get listings request"))
             .flatMap(req ->
                 sellerService.getListings(
                     req.getSellerId(),
@@ -353,7 +352,7 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
                     .setPageSize(result.pageSize())
                     .build())
             )
-            .doOnNext(resp -> log.info("Get listings response: {}", JsonUtils.toJson(resp)))
+            .doOnNext(resp -> log.debug("Get listings response"))
             .onErrorResume(e -> {
                 log.error("Get listings error: {}", e.getMessage(), e);
                 return Mono.just(ListingsResponse.newBuilder().build());
@@ -366,7 +365,7 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
 
     @Override
     public Mono<OrdersResponse> getOrders(Mono<GetOrdersRequest> request) {
-        return request.doOnNext(req -> log.info("Get orders request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("Get orders request"))
             .flatMap(req ->
                 sellerService.getOrders(
                     req.getSellerId(),
@@ -396,7 +395,7 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
 
     @Override
     public Mono<ConfirmPaymentReceiptResponse> confirmPaymentReceipt(Mono<ConfirmPaymentReceiptRequest> request) {
-        return request.doOnNext(req -> log.info("Confirm payment receipt request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("Confirm payment receipt request"))
             .map(req -> {
                 // TODO: Implement confirm payment in orders/payments service
                 return ConfirmPaymentReceiptResponse.newBuilder()
@@ -404,7 +403,7 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
                     .setMessage("Payment confirmed successfully")
                     .build();
             })
-            .doOnNext(resp -> log.info("Confirm payment receipt response: {}", JsonUtils.toJson(resp)))
+            .doOnNext(resp -> log.debug("Confirm payment receipt response"))
             .onErrorResume(e -> {
                 log.error("Confirm payment receipt error: {}", e.getMessage(), e);
                 return Mono.just(ConfirmPaymentReceiptResponse.newBuilder()
@@ -416,7 +415,7 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
     
     @Override
     public Mono<UpdateOrderStatusResponse> updateOrderStatus(Mono<UpdateOrderStatusRequest> request) {
-        return request.doOnNext(req -> log.info("Update order status request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("Update order status request"))
             .flatMap(req ->
                 sellerService.updateOrderStatus(
                     req.getSellerId(),
@@ -428,7 +427,7 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
                     .setMessage("Order status updated successfully")
                     .setOrder(order)
                     .build())
-                .doOnNext(resp -> log.info("Update order status response: {}", JsonUtils.toJson(resp)))
+                .doOnNext(resp -> log.debug("Update order status response"))
                 .onErrorResume(e -> {
                     log.error("Update order status error: {}", e.getMessage(), e);
                     return Mono.just(UpdateOrderStatusResponse.newBuilder()

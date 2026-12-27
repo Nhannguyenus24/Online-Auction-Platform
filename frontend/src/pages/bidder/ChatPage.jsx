@@ -89,11 +89,10 @@ const BidderChatPage = () => {
       
       
       if (isFromOtherParty && !isCurrentConversation) {
-        const userId = user?.id?.toString();
-        if (!userId) return; // Don't refresh if user is not loaded
+        if (!user?.id) return; // Don't refresh if user is not loaded
         
         setTimeout(() => {
-          getConversations('BIDDER', userId)
+          getConversations('BIDDER')
             .then((data) => {
               const updatedConversations = (data || []).map(mapConversationToUI);
               setConversations(updatedConversations);
@@ -102,7 +101,7 @@ const BidderChatPage = () => {
               const targetConv = updatedConversations.find(c => c.orderId === payload.orderId);
               if (targetConv && targetConv.unreadCount === 0) {
                 setTimeout(() => {
-                  getConversations('BIDDER', userId)
+                  getConversations('BIDDER')
                     .then((retryData) => {
                       setConversations((retryData || []).map(mapConversationToUI));
                     })
@@ -180,9 +179,8 @@ const BidderChatPage = () => {
     
     let isMounted = true;
     setLoadingConversations(true);
-    const userId = user.id.toString();
 
-    getConversations('BIDDER', userId)
+    getConversations('BIDDER')
       .then((data) => {
         if (!isMounted) return;
         setConversations((data || []).map(mapConversationToUI));
@@ -205,8 +203,7 @@ const BidderChatPage = () => {
     if (!orderId || !user?.id) return; // Don't refresh if user is not available
     
     // We're on the conversation list page, refresh to get latest unread counts
-    const userId = user.id.toString();
-    getConversations('BIDDER', userId)
+    getConversations('BIDDER')
       .then((data) => {
         setConversations((data || []).map(mapConversationToUI));
       })
@@ -225,16 +222,15 @@ const BidderChatPage = () => {
     setMessages([]);
 
     // Mark conversation as read
-    const userId = user?.id?.toString();
-    if (!userId) {
+    if (!user?.id) {
       setLoading(false);
       return;
     }
     
-    markConversationAsRead(orderId, 'BIDDER')
+    markConversationAsRead(orderId)
       .then(() => {
         // Refresh conversations list to update unread status
-        return getConversations('BIDDER', userId);
+        return getConversations('BIDDER');
       })
       .then((data) => {
         if (!isMounted) return;
@@ -276,9 +272,6 @@ const BidderChatPage = () => {
     if (!message.trim() || !orderId || !user?.id) return;
     const payload = {
       orderId,
-      senderRole: 'BIDDER',
-      senderName: user.fullName || user.name || `User ${user.id}`,
-      senderEmail: user.email || `user${user.id}@example.com`,
       content: message.trim(),
     };
 

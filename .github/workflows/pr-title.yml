@@ -1,0 +1,33 @@
+# The title of a pull request becomes the commit message on main when it is
+# squashed, so it follows the same rules. Separate from ci.yml because editing
+# the title must not run the whole pipeline again.
+name: PR title
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+    branches:
+      - main
+
+concurrency:
+  group: pr-title-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  title:
+    name: PR title
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate the title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: .github/scripts/validate-commit-msg.sh --message "$TITLE"

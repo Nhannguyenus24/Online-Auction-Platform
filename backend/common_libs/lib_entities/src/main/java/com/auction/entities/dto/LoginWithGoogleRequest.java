@@ -23,4 +23,7 @@ public class LoginWithGoogleRequest {
     private String fullName;
 
     private String profilePicture;
+
+    /** Only for accounts with two-step login, after a first try answered mfaRequired. */
+    private String mfaCode;
 }

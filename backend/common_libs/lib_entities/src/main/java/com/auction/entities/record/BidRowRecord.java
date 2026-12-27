@@ -8,6 +8,7 @@ public record BidRowRecord(
     int bidderId,
     String bidderNameMasked,
     double amount,
+    double priceAfter,
     boolean isAuto,
     ZonedDateTime createdAt
 ) {

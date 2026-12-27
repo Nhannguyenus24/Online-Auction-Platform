@@ -6,7 +6,6 @@ import reactor.core.publisher.Mono;
 import user.service.RatingService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import com.auction.utils.JsonUtils;
 
 /**
  * gRPC implementation of RatingService
@@ -23,11 +22,11 @@ public class RatingGrpcService extends ReactorRatingServiceGrpc.RatingServiceImp
 
     @Override
     public Mono<AddUserRatingResponse> addUserRating(Mono<AddUserRatingRequest> request) {
-        return request.doOnNext(req -> log.info("Raw add user rating request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("add user rating request"))
                 .flatMap(req ->
             ratingService.addUserRating(req)
                 .map(result -> result)
-                .doOnNext(result -> log.info("Raw add user rating response: {}", JsonUtils.toJson(result)))
+                .doOnNext(result -> log.debug("add user rating response"))
                 .onErrorResume(e -> {
                     log.error("Add user rating error: {}", e.getMessage());
                     return Mono.just(AddUserRatingResponse.newBuilder()
@@ -40,11 +39,11 @@ public class RatingGrpcService extends ReactorRatingServiceGrpc.RatingServiceImp
 
     @Override
     public Mono<DeleteUserRatingResponse> deleteUserRating(Mono<DeleteUserRatingRequest> request) {
-        return request.doOnNext(req -> log.info("Raw delete user rating request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("delete user rating request"))
                 .flatMap(req ->
             ratingService.deleteUserRating(req)
                 .map(result -> result)
-                .doOnNext(result -> log.info("Raw delete user rating response: {}", JsonUtils.toJson(result)))
+                .doOnNext(result -> log.debug("delete user rating response"))
                 .onErrorResume(e -> {
                     log.error("Delete user rating error: {}", e.getMessage());
                     return Mono.just(DeleteUserRatingResponse.newBuilder()
@@ -57,11 +56,11 @@ public class RatingGrpcService extends ReactorRatingServiceGrpc.RatingServiceImp
 
     @Override
     public Mono<GetUserRatingsResponse> getUserRatings(Mono<GetUserRatingsRequest> request) {
-        return request.doOnNext(req -> log.info("Raw get user ratings request: {}", JsonUtils.toJson(req)))
+        return request.doOnNext(req -> log.debug("get user ratings request"))
                 .flatMap(req ->
             ratingService.getUserRatings(req)
                 .map(result -> result)
-                .doOnNext(result -> log.info("Raw get user rating response: {}", JsonUtils.toJson(result)))
+                .doOnNext(result -> log.debug("get user rating response"))
                 .onErrorResume(e -> {
                     log.error("Get user ratings error: {}", e.getMessage());
                     return Mono.just(GetUserRatingsResponse.newBuilder()
