@@ -38,7 +38,7 @@
     "react-hook-form": "^7.94.0",
     "react-router-dom": "^7.18.8",
     "sockjs-client": "^1.6.1",
-    "xlsx": "^0.18.5",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "yup": "^1.7.1"
   },
   "devDependencies": {
