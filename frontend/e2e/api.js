@@ -9,6 +9,9 @@ export const accessToken = (userId = 4) =>
     .setExpirationTime('15m')
     .sign(new TextEncoder().encode('not-a-secret-the-browser-does-not-verify-it'));
 
+/** Things the page wanted to do but csp.js does not allow. */
+export const violations = [];
+
 const cors = {
   'Access-Control-Allow-Origin': 'http://localhost:4173',
   'Access-Control-Allow-Credentials': 'true',
@@ -24,6 +27,9 @@ const cors = {
  * browser.
  */
 export async function mockApi(page, routes) {
+  page.on('console', (message) => {
+    if (/Content Security Policy/.test(message.text())) violations.push(message.text());
+  });
   await page.addInitScript(() => localStorage.setItem('language', 'en'));
   const requests = [];
   await page.route((url) => url.origin !== 'http://localhost:4173', async (route) => {

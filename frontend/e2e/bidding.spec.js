@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-import { logIn, mockApi, profile } from './api';
+import { logIn, mockApi, profile, violations } from './api';
+
+test.afterEach(() => expect(violations.splice(0)).toEqual([]));
 
 const BIDS = 'POST /api/bidder/products/1/bids';
 

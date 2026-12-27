@@ -94,7 +94,11 @@ axiosInstance.interceptors.response.use(
     try {
       await refreshAccessToken();
     } catch (refreshError) {
-      // Refresh failed - clear auth and redirect to login
+      // Only 401 means that the session is over. Do not log people out because the
+      // server restarts or their connection drops.
+      if (refreshError.response?.status !== 401) {
+        return Promise.reject(refreshError);
+      }
       localStorage.removeItem("accessToken");
       if (!window.location.pathname.includes("/auth/login")) {
         window.location.href = loginPathFor(window.location);

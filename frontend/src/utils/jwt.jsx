@@ -1,38 +1,16 @@
 import axiosInstance from './axios';
-import { jwtVerify, importSPKI } from 'jose';
+import { decodeJwt } from 'jose';
 
 // ----------------------------------------------------------------------
-const PUBLIC_KEY_PEM = import.meta.env.VITE_PUBLIC_KEY;
 
-
-const isValidToken = async (accessToken) => {
-  if (!accessToken) {
-    return false;
-  }
-
+/**
+ * What the token says about the user, to show while the profile cannot be loaded.
+ * Only the server can check the signature, and it does so for every request.
+ */
+const getPayload = (accessToken) => {
   try {
-    const publicKey = await importSPKI(PUBLIC_KEY_PEM, 'RS256');
-
-    const { payload } = await jwtVerify(accessToken, publicKey);
-
-    const currentTime = Date.now() / 1000;
-    return payload.exp > currentTime;
-
-  } catch (error) {
-    return false;
-  }
-};
-
-const getPayload = async (accessToken) => {
-  try {
-    if (!PUBLIC_KEY_PEM) {
-      return null;
-    }
-    const publicKey = await importSPKI(PUBLIC_KEY_PEM, 'RS256');
-    const { payload } = await jwtVerify(accessToken, publicKey);
-    return payload;
-  } catch (error) {
-    console.error('Failed to get payload from token:', error);
+    return decodeJwt(accessToken);
+  } catch {
     return null;
   }
 };
@@ -47,4 +25,4 @@ const setSession = (accessToken) => {
   }
 };
 
-export { isValidToken, setSession, getPayload };
+export { setSession, getPayload };

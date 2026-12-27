@@ -182,6 +182,7 @@ const Login = () => {
             onClick={() => {
               setStatus(null);
               setLoginWithCode(null);
+              handleRecaptchaExpired(); // it was used for the first step
             }}
           >
             {t('Back')}

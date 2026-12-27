@@ -138,13 +138,6 @@ export const authApi = {
   },
 
   /**
-   * Validate token
-   * @param {string} token - Access token to validate
-   * @returns {Promise} - { valid, userId, roles, error }
-   */
-  validateToken: (token) => axiosInstance.get(`/api/auth/validate?token=${token}`),
-
-  /**
    * Get user profile
    * @returns {Promise} - { profile: { userId, email, fullName, phoneNumber, address, roles, isVerified, createdAt }, message }
    */
