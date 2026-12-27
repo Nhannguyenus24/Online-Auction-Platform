@@ -209,7 +209,7 @@ public class AuthGrpcService extends ReactorAuthServiceGrpc.AuthServiceImplBase 
                 log.error("Change password error: {}", e.getMessage());
                 return Mono.just(ChangePasswordResponse.newBuilder()
                     .setSuccess(false)
-                    .setMessage(e.getMessage())
+                    .setMessage(GrpcErrorHandler.publicMessage(e))
                     .build());
             })
         );
@@ -232,7 +232,7 @@ public class AuthGrpcService extends ReactorAuthServiceGrpc.AuthServiceImplBase 
                 log.error("Verify OTP error: {}", e.getMessage());
                 return Mono.just(VerifyOTPResponse.newBuilder()
                     .setSuccess(false)
-                    .setMessage(e.getMessage())
+                    .setMessage(GrpcErrorHandler.publicMessage(e))
                     .build());
             })
         );
@@ -247,7 +247,7 @@ public class AuthGrpcService extends ReactorAuthServiceGrpc.AuthServiceImplBase 
                 .doOnNext(result -> log.debug("reproduce OTP response"))
                 .onErrorResume(e -> {
                     log.error("Reproduce OTP error: {}", e.getMessage());
-                    return Mono.just(ReproduceOTPResponse.newBuilder().setSuccess(false).setMessage(e.getMessage()).build());
+                    return Mono.just(ReproduceOTPResponse.newBuilder().setSuccess(false).setMessage(GrpcErrorHandler.publicMessage(e)).build());
                 });
     }
 
@@ -282,7 +282,7 @@ public class AuthGrpcService extends ReactorAuthServiceGrpc.AuthServiceImplBase 
                 .onErrorResume(e -> {
                     log.error("Get profile error: {}", e.getMessage());
                     return Mono.just(GetProfileResponse.newBuilder()
-                            .setMessage("Get profile failed: " + e.getMessage())
+                            .setMessage("Get profile failed: " + GrpcErrorHandler.publicMessage(e))
                             .build());
                 });
     }
@@ -328,7 +328,7 @@ public class AuthGrpcService extends ReactorAuthServiceGrpc.AuthServiceImplBase 
                     log.error("Update profile error: {}", e.getMessage());
                     return Mono.just(UpdateProfileResponse.newBuilder()
                             .setSuccess(false)
-                            .setMessage("Update profile failed: " + e.getMessage())
+                            .setMessage("Update profile failed: " + GrpcErrorHandler.publicMessage(e))
                             .build());
                 });
     }
@@ -406,7 +406,7 @@ public class AuthGrpcService extends ReactorAuthServiceGrpc.AuthServiceImplBase 
                             log.error("Forgot password error: {}", e.getMessage());
                             return Mono.just(ForgotPasswordResponse.newBuilder()
                                 .setSuccess(false)
-                                .setMessage(e.getMessage())
+                                .setMessage(GrpcErrorHandler.publicMessage(e))
                                 .build());
                         })
                 );

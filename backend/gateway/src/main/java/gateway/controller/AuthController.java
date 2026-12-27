@@ -9,7 +9,8 @@ import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -22,8 +23,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
 
 import com.auction.proto.auth.*;
 import com.auction.proto.rating.*;
@@ -35,8 +34,10 @@ import com.auction.validator.RequestValidator;
 
 import gateway.dto.AuthResponseDto;
 import gateway.dto.AuthResponseDto.UserInfoDto;
+import gateway.exception.ClientMessage;
 import gateway.grpc.UserGrpcClient;
 import gateway.grpc.RatingGrpcClient;
+import gateway.service.CaptchaVerifier;
 import gateway.service.GoogleOAuthService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -51,14 +52,20 @@ import reactor.core.publisher.Mono;
 @Tag(name = "Authentication", description = "Authentication endpoints - calls user service via gRPC")
 public class AuthController {
     private static final Logger log = LoggerFactory.getLogger(AuthController.class);
+    /** The frontend translates this text */
+    private static final String CAPTCHA_REQUIRED = "Please complete the reCAPTCHA verification.";
+
     private final UserGrpcClient userGrpcClient;
     private final RatingGrpcClient ratingGrpcClient;
     private final GoogleOAuthService googleOAuthService;
+    private final CaptchaVerifier captcha;
 
-    public AuthController(UserGrpcClient userGrpcClient, RatingGrpcClient ratingGrpcClient, GoogleOAuthService googleOAuthService) {
+    public AuthController(UserGrpcClient userGrpcClient, RatingGrpcClient ratingGrpcClient,
+                          GoogleOAuthService googleOAuthService, CaptchaVerifier captcha) {
         this.userGrpcClient = userGrpcClient;
         this.ratingGrpcClient = ratingGrpcClient;
         this.googleOAuthService = googleOAuthService;
+        this.captcha = captcha;
     }
 
     @PostMapping("/register")
@@ -93,6 +100,10 @@ public class AuthController {
                 return ResponseBuilder.<AuthResponseDto>monoBadRequest(ValidationConstants.ERROR_INVALID_PHONE);
             }
 
+            if (!captcha.passes(request.getRecaptchaToken(), request.getEmail(), false)) {
+                return ResponseBuilder.<AuthResponseDto>monoBadRequest(CAPTCHA_REQUIRED);
+            }
+
             RegisterRequest grpcRequest = RegisterRequest.newBuilder()
                     .setEmail(request.getEmail())
                     .setPassword(request.getPassword())
@@ -119,7 +130,7 @@ public class AuthController {
                     .onErrorResume(e -> {
                         log.error("Register error for email: {}", request.getEmail(), e);
                         return ResponseBuilder.<AuthResponseDto>monoInternalServerError(
-                            "Registration failed: " + e.getMessage());
+                            "Registration failed: " + ClientMessage.of(e));
                     });
         } catch (Exception e) {
             log.error("Unexpected error during register: {}", e.getMessage(), e);
@@ -148,6 +159,11 @@ public class AuthController {
                 return ResponseBuilder.<AuthResponseDto>monoBadRequest(ValidationConstants.ERROR_FIELD_REQUIRED);
             }
 
+            boolean secondStep = RequestValidator.isNotBlank(request.getMfaCode());
+            if (!captcha.passes(request.getRecaptchaToken(), request.getEmail(), secondStep)) {
+                return ResponseBuilder.<AuthResponseDto>monoBadRequest(CAPTCHA_REQUIRED);
+            }
+
             LoginRequest grpcRequest = LoginRequest.newBuilder()
                     .setEmail(request.getEmail())
                     .setPassword(request.getPassword())
@@ -165,7 +181,7 @@ public class AuthController {
                     })
                     .onErrorResume(e -> {
                         log.error("Login error for email: {}", request.getEmail(), e);
-                        return ResponseBuilder.<AuthResponseDto>monoUnauthorized("Login failed: " + e.getMessage());
+                        return refused("Login failed", e);
                     });
         } catch (Exception e) {
             log.error("Unexpected error during login: {}", e.getMessage(), e);
@@ -189,6 +205,13 @@ public class AuthController {
             login.getUserInfo().getFullName(),
             login.getUserInfo().getRole()));
         return ResponseBuilder.<AuthResponseDto>ok(message, result);
+    }
+
+    /** 401 ends the session in the browser, so it must not be the answer when a service is down. */
+    private static Mono<ResponseEntity<ApiResponse<AuthResponseDto>>> refused(String what, Throwable e) {
+        String message = what + ": " + ClientMessage.of(e);
+        return Mono.just(ClientMessage.isRefusal(e) ? ResponseBuilder.<AuthResponseDto>unauthorized(message)
+            : ResponseBuilder.<AuthResponseDto>serviceUnavailable(message));
     }
 
     @PostMapping("/refresh")
@@ -225,7 +248,7 @@ public class AuthController {
                     })
                     .onErrorResume(e -> {
                         log.error("Refresh token error: {}", e.getMessage(), e);
-                        return ResponseBuilder.<AuthResponseDto>monoUnauthorized("Token refresh failed: " + e.getMessage());
+                        return refused("Token refresh failed", e);
                     });
         } catch (Exception e) {
             log.error("Unexpected error during token refresh: {}", e.getMessage(), e);
@@ -289,7 +312,7 @@ public class AuthController {
                     })
                     .onErrorResume(e -> {
                         log.error("OTP reproduce error for email: {}", request.getEmail(), e);
-                        return ResponseBuilder.<Void>monoBadRequest("OTP reproduce failed: " + e.getMessage());
+                        return ResponseBuilder.<Void>monoBadRequest("OTP reproduce failed: " + ClientMessage.of(e));
                     });
         } catch (Exception e) {
             log.error("Unexpected error during OTP reproduce: {}", e.getMessage(), e);
@@ -335,7 +358,7 @@ public class AuthController {
                     })
                     .onErrorResume(e -> {
                         log.error("OTP verification error for email: {}", request.getEmail(), e);
-                        return ResponseBuilder.<Void>monoBadRequest("OTP verification failed: " + e.getMessage());
+                        return ResponseBuilder.<Void>monoBadRequest("OTP verification failed: " + ClientMessage.of(e));
                     });
         } catch (Exception e) {
             log.error("Unexpected error during OTP verification: {}", e.getMessage(), e);
@@ -391,55 +414,11 @@ public class AuthController {
                     })
                     .onErrorResume(e -> {
                         log.error("Change password error for user: {}", userId, e);
-                        return ResponseBuilder.<Void>monoBadRequest("Password change failed: " + e.getMessage());
+                        return ResponseBuilder.<Void>monoBadRequest("Password change failed: " + ClientMessage.of(e));
                     });
         } catch (Exception e) {
             log.error("Unexpected error during password change: {}", e.getMessage(), e);
             return ResponseBuilder.<Void>monoInternalServerError("An unexpected error occurred during password change");
-        }
-    }
-
-    @GetMapping("/validate")
-    @Operation(summary = "Validate token", description = "Validate JWT access token. For internal use by Gateway.")
-    public Mono<ResponseEntity<ApiResponse<Map<String, Object>>>> validateToken(
-            @Parameter(description = "Access token to validate") @RequestParam String token) {
-
-        try {
-            // Validate token
-            if (!RequestValidator.isValidToken(token)) {
-                log.warn("Token validation request with missing or empty token");
-                return ResponseBuilder.<Map<String, Object>>monoBadRequest(ValidationConstants.ERROR_FIELD_REQUIRED);
-            }
-
-            ValidateTokenRequest grpcRequest = ValidateTokenRequest.newBuilder()
-                    .setAccessToken(token)
-                    .build();
-
-            return userGrpcClient.validateToken(grpcRequest)
-                    .map(validateResponse -> {
-                        Map<String, Object> result = new HashMap<>();
-                        result.put("valid", validateResponse.getIsValid());
-
-                        if (validateResponse.getIsValid()) {
-                            result.put("userId", validateResponse.getUserId());
-                            result.put("role", validateResponse.getRole());
-                        } else {
-                            result.put("error", validateResponse.getErrorMessage());
-                        }
-
-                        log.info("Token validation completed, valid: {}", validateResponse.getIsValid());
-                        return ResponseBuilder.<Map<String, Object>>ok(result);
-                    })
-                    .onErrorResume(e -> {
-                        log.error("Token validation error: {}", e.getMessage(), e);
-                        Map<String, Object> error = new HashMap<>();
-                        error.put("valid", false);
-                        error.put("error", e.getMessage());
-                        return Mono.just(ResponseBuilder.<Map<String, Object>>ok(error));
-                    });
-        } catch (Exception e) {
-            log.error("Unexpected error during token validation: {}", e.getMessage(), e);
-            return ResponseBuilder.<Map<String, Object>>monoInternalServerError("An unexpected error occurred during token validation");
         }
     }
 
@@ -473,7 +452,7 @@ public class AuthController {
                     })
                     .onErrorResume(e -> {
                         log.error("Get profile error for user: {}", userId, e);
-                        return ResponseBuilder.<AuthResponseDto>monoInternalServerError("Get profile failed: " + e.getMessage());
+                        return ResponseBuilder.<AuthResponseDto>monoInternalServerError("Get profile failed: " + ClientMessage.of(e));
                     });
         } catch (Exception e) {
             log.error("Unexpected error getting profile: {}", e.getMessage(), e);
@@ -522,7 +501,7 @@ public class AuthController {
                     })
                     .onErrorResume(e -> {
                         log.error("Get public profile error for user ID: {}", userId, e);
-                        return ResponseBuilder.<AuthResponseDto>monoInternalServerError("Get profile failed: " + e.getMessage());
+                        return ResponseBuilder.<AuthResponseDto>monoInternalServerError("Get profile failed: " + ClientMessage.of(e));
                     });
         } catch (Exception e) {
             log.error("Unexpected error getting public profile for user ID: {}", userId, e);
@@ -595,7 +574,7 @@ public class AuthController {
                     })
                     .onErrorResume(e -> {
                         log.error("Get public user ratings error for user ID: {}", userId, e);
-                        return ResponseBuilder.<Map<String, Object>>monoInternalServerError("Get ratings failed: " + e.getMessage());
+                        return ResponseBuilder.<Map<String, Object>>monoInternalServerError("Get ratings failed: " + ClientMessage.of(e));
                     });
         } catch (Exception e) {
             log.error("Unexpected error getting user ratings for user ID: {}", userId, e);
@@ -656,7 +635,7 @@ public class AuthController {
                     })
                     .onErrorResume(e -> {
                         log.error("Update profile error for user: {}", userId, e);
-                        return ResponseBuilder.<AuthResponseDto>monoInternalServerError("Update profile failed: " + e.getMessage());
+                        return ResponseBuilder.<AuthResponseDto>monoInternalServerError("Update profile failed: " + ClientMessage.of(e));
                     });
         } catch (Exception e) {
             log.error("Unexpected error updating profile: {}", e.getMessage(), e);
@@ -697,12 +676,12 @@ public class AuthController {
                                 .map(loginResponse -> loggedIn(response, loginResponse, "Google login successful"))
                                 .onErrorResume(e -> {
                                     log.error("gRPC login error for Google auth: {}", e.getMessage(), e);
-                                    return ResponseBuilder.<AuthResponseDto>monoUnauthorized("Login failed: " + e.getMessage());
+                                    return refused("Login failed", e);
                                 });
                     })
                     .onErrorResume(e -> {
                         log.error("Google OAuth verification failed: {}", e.getMessage(), e);
-                        return ResponseBuilder.<AuthResponseDto>monoUnauthorized("Google authentication failed: " + e.getMessage());
+                        return refused("Google authentication failed", e);
                     });
         } catch (Exception e) {
             log.error("Unexpected error during Google login: {}", e.getMessage(), e);
@@ -741,7 +720,7 @@ public class AuthController {
                     })
                     .onErrorResume(e -> {
                         log.error("Forgot password error for email: {}", request.getEmail(), e);
-                        return ResponseBuilder.<Void>monoBadRequest("Forgot password failed: " + e.getMessage());
+                        return ResponseBuilder.<Void>monoBadRequest("Forgot password failed: " + ClientMessage.of(e));
                     });
         } catch (Exception e) {
             log.error("Unexpected error during forgot password: {}", e.getMessage(), e);
@@ -796,7 +775,7 @@ public class AuthController {
                     })
                     .onErrorResume(e -> {
                         log.error("Reset password error for email: {}", request.getEmail(), e);
-                        return ResponseBuilder.<Void>monoBadRequest("Reset password failed: " + e.getMessage());
+                        return ResponseBuilder.<Void>monoBadRequest("Reset password failed: " + ClientMessage.of(e));
                     });
         } catch (Exception e) {
             log.error("Unexpected error during password reset: {}", e.getMessage(), e);
@@ -826,12 +805,7 @@ public class AuthController {
      * @param refreshToken Refresh token value
      */
     private void setRefreshTokenCookie(HttpServletResponse response, String refreshToken) {
-        Cookie refreshTokenCookie = new Cookie(AppConstants.COOKIE_REFRESH_NAME, refreshToken);
-        refreshTokenCookie.setHttpOnly(AppConstants.COOKIE_HTTP_ONLY);
-        refreshTokenCookie.setSecure(AppConstants.COOKIE_SECURE);
-        refreshTokenCookie.setPath(AppConstants.COOKIE_PATH);
-        refreshTokenCookie.setMaxAge((int) AppConstants.COOKIE_REFRESH_MAX_AGE);
-        response.addCookie(refreshTokenCookie);
+        response.addHeader(HttpHeaders.SET_COOKIE, refreshCookie(refreshToken, AppConstants.COOKIE_REFRESH_MAX_AGE));
     }
 
     /**
@@ -839,11 +813,18 @@ public class AuthController {
      * @param response HTTP response
      */
     private void clearRefreshTokenCookie(HttpServletResponse response) {
-        Cookie clearCookie = new Cookie(AppConstants.COOKIE_REFRESH_NAME, null);
-        clearCookie.setHttpOnly(AppConstants.COOKIE_HTTP_ONLY);
-        clearCookie.setPath(AppConstants.COOKIE_PATH);
-        clearCookie.setMaxAge(0);
-        response.addCookie(clearCookie);
+        response.addHeader(HttpHeaders.SET_COOKIE, refreshCookie("", 0));
+    }
+
+    /** SameSite keeps other sites from sending requests with the cookie. The frontend must be on the same site. */
+    private static String refreshCookie(String value, long maxAgeSeconds) {
+        return ResponseCookie.from(AppConstants.COOKIE_REFRESH_NAME, value)
+            .httpOnly(AppConstants.COOKIE_HTTP_ONLY)
+            .secure(AppConstants.COOKIE_SECURE)
+            .sameSite(AppConstants.COOKIE_SAME_SITE)
+            .path(AppConstants.COOKIE_PATH)
+            .maxAge(maxAgeSeconds)
+            .build().toString();
     }
 
     /**

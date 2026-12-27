@@ -13,4 +13,6 @@ public class LoginRequest {
 
     /** Only for accounts with two-step login, after a first try answered mfaRequired. */
     private String mfaCode;
+
+    private String recaptchaToken;
 }

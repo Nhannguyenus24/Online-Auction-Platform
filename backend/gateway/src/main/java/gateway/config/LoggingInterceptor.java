@@ -9,6 +9,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 @Component
 public class LoggingInterceptor implements HandlerInterceptor {
@@ -16,12 +17,14 @@ public class LoggingInterceptor implements HandlerInterceptor {
     private static final Logger log = LoggerFactory.getLogger(LoggingInterceptor.class);
     private static final String REQUEST_ID_HEADER = "X-Request-ID";
     private static final String REQUEST_ID_MDC_KEY = "requestId";
+    /** The id comes from the client and ends up in every log line */
+    private static final Pattern SAFE_REQUEST_ID = Pattern.compile("[A-Za-z0-9._-]{1,64}");
     private static final String START_TIME_ATTR = "startTime";
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
         String requestId = request.getHeader(REQUEST_ID_HEADER);
-        if (requestId == null || requestId.isEmpty()) {
+        if (requestId == null || !SAFE_REQUEST_ID.matcher(requestId).matches()) {
             requestId = UUID.randomUUID().toString();
         }
 
@@ -35,7 +38,7 @@ public class LoggingInterceptor implements HandlerInterceptor {
         log.info("REQUEST_START method={} path={} clientIp={} requestId={}",
                 request.getMethod(),
                 request.getRequestURI(),
-                getClientIp(request),
+                ClientAddress.of(request),
                 requestId);
 
         return true;
@@ -63,17 +66,5 @@ public class LoggingInterceptor implements HandlerInterceptor {
 
         // Clean up MDC
         MDC.remove(REQUEST_ID_MDC_KEY);
-    }
-
-    private String getClientIp(HttpServletRequest request) {
-        String xForwardedFor = request.getHeader("X-Forwarded-For");
-        if (xForwardedFor != null && !xForwardedFor.isEmpty()) {
-            return xForwardedFor.split(",")[0].trim();
-        }
-        String xRealIp = request.getHeader("X-Real-IP");
-        if (xRealIp != null && !xRealIp.isEmpty()) {
-            return xRealIp;
-        }
-        return request.getRemoteAddr();
     }
 }

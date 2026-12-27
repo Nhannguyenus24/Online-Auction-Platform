@@ -5,7 +5,7 @@ import re
 import urllib.request
 import uuid
 
-from stack import (API, CHAT, ENV, MAIL, PASSWORD, PROMETHEUS, Client, app_code, check, eventually, fetch,
+from stack import (API, CHAT, ENV, MAIL, PASSWORD, PROMETHEUS, Client, access_token, app_code, check, eventually, fetch,
                    load_sample_data, mails, refresh, sql, value)
 
 load_sample_data()
@@ -109,6 +109,31 @@ eventually("the auction closes with an order and a conversation", lambda: value(
 winner = value(f"SELECT u.email FROM users u JOIN products p ON p.highest_bidder_id = u.id WHERE p.id = {product}")
 eventually("the winner gets a mail", lambda: any("Won" in subject for subject in mails(winner)))
 eventually("the seller gets a mail", lambda: any("Sold" in subject for subject in mails(seller)))
+
+# --- After the sale: rating and the steps of an order --------------------------
+order, buyer_id, seller_id = value(
+    f"SELECT id, buyer_id, seller_id FROM orders WHERE product_id = {product} ORDER BY id DESC LIMIT 1").split("\t")
+buyer, owner, stranger = Client(), Client(), Client()
+buyer.token = access_token(buyer_id, winner)
+owner.token = access_token(seller_id, seller, "seller")
+stranger.token = access_token(value(f"SELECT id FROM users WHERE id NOT IN ({buyer_id}, {seller_id}) AND role = 'bidder' LIMIT 1"), "x@example.com")
+rating = {"productId": int(product), "like": False, "comment": ""}
+status, answer = stranger.call("POST", f"/api/bidder/sellers/{seller_id}/rate", rating)
+check("a stranger cannot rate the seller", status == 400, answer)
+status, answer = buyer.call("POST", f"/api/bidder/sellers/{seller_id}/rate", rating)
+check("the buyer can", status == 200, answer)
+
+
+def step(name):
+    return owner.call("PATCH", f"/api/seller/orders/{order}/status", {"status": name})
+
+
+check("start on the order", step("processing")[0] == 200)
+status, answer = step("shipped")
+check("an unpaid order is not shipped", status == 400 and "not paid" in answer["message"], answer)
+check("cancel the order", step("cancelled")[0] == 200)
+status, answer = buyer.call("POST", "/api/create-payment-intent", {"orderId": int(order)})
+check("a cancelled order cannot be paid", status == 409, answer)
 
 # --- What must not work -------------------------------------------------------
 status, answer = bob.call("GET", "/api/chat/conversations?userRole=BIDDER", base=CHAT)

@@ -8,7 +8,15 @@
 # To roll back one service, set its version in deploy/.env and run "up" again.
 name: auction
 
+# Without a limit Docker keeps every line, until the disk of the database is full
+x-logging: &logging
+  driver: json-file
+  options: {max-size: 20m, max-file: '5'}
+
 x-service: &service
+  logging: *logging
+  # Each JVM takes 75 % of what it sees. Without a limit that is the whole server, five times
+  mem_limit: ${SERVICE_MEMORY:-768m}
   restart: unless-stopped
   security_opt: [no-new-privileges:true]
   cap_drop: [ALL]
@@ -35,6 +43,7 @@ x-db-admin: &db-admin
 
 services:
   mysql:
+    logging: *logging
     image: mysql:8.0
     restart: unless-stopped
     environment:
@@ -48,6 +57,7 @@ services:
       retries: 30
 
   redis:
+    logging: *logging
     image: redis:7.2-alpine
     restart: unless-stopped
     command: [redis-server, --requirepass, "${REDIS_PASSWORD:?}"]
@@ -57,6 +67,7 @@ services:
       retries: 10
 
   rabbitmq:
+    logging: *logging
     image: rabbitmq:3.13-management-alpine
     restart: unless-stopped
     environment:
@@ -195,12 +206,14 @@ services:
       CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:?}
       CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:?}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?}
+      RECAPTCHA_SECRET_KEY: ${RECAPTCHA_SECRET_KEY?}
       LOKI_URL: ${LOKI_URL:-http://loki:3100/loki/api/v1/push}
     depends_on:
       user: {condition: service_healthy}
       products: {condition: service_healthy}
 
   prometheus:
+    logging: *logging
     image: prom/prometheus:v3.7.3
     restart: unless-stopped
     volumes:

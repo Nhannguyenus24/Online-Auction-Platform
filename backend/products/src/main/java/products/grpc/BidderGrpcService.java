@@ -6,6 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.grpc.server.service.GrpcService;
 
+import com.auction.grpc.GrpcErrorHandler;
 import com.auction.proto.user.*;
 
 import products.service.AuctionMetrics;
@@ -52,7 +53,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                                 req.getProductId(), req.getUserId(), e.getMessage(), e);
                             return Mono.just(GetProductDetailsResponse.newBuilder()
                                 .setSuccess(false)
-                                .setMessage("Failed to get product details: " + e.getMessage())
+                                .setMessage("Failed to get product details: " + GrpcErrorHandler.publicMessage(e))
                                 .build());
                         })
                 )
@@ -61,7 +62,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                     log.error("Final fallback error handler: {}", e.getMessage(), e);
                     return Mono.just(GetProductDetailsResponse.newBuilder()
                         .setSuccess(false)
-                        .setMessage("Internal server error: " + e.getMessage())
+                        .setMessage("Internal server error: " + GrpcErrorHandler.publicMessage(e))
                         .build());
                 });
     }
@@ -82,7 +83,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             log.error("Get related products error: {}", e.getMessage());
                             return Mono.just(GetRelatedProductsResponse.newBuilder()
                                 .setSuccess(false)
-                                .setMessage("Failed to get related products: " + e.getMessage())
+                                .setMessage("Failed to get related products: " + GrpcErrorHandler.publicMessage(e))
                                 .build());
                         })
                 );
@@ -103,7 +104,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             log.error("Add to watchlist error: {}", e.getMessage());
                             return Mono.just(AddToWatchlistResponse.newBuilder()
                                 .setSuccess(false)
-                                .setMessage("Failed to add to watchlist: " + e.getMessage())
+                                .setMessage("Failed to add to watchlist: " + GrpcErrorHandler.publicMessage(e))
                                 .build());
                         })
                 );
@@ -123,7 +124,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             log.error("Remove from watchlist error: {}", e.getMessage());
                             return Mono.just(RemoveFromWatchlistResponse.newBuilder()
                                 .setSuccess(false)
-                                .setMessage("Failed to remove from watchlist: " + e.getMessage())
+                                .setMessage("Failed to remove from watchlist: " + GrpcErrorHandler.publicMessage(e))
                                 .build());
                         })
                 );
@@ -145,7 +146,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             log.error("Get watchlist error: {}", e.getMessage());
                             return Mono.just(GetWatchlistResponse.newBuilder()
                                 .setSuccess(false)
-                                .setMessage("Failed to get watchlist: " + e.getMessage())
+                                .setMessage("Failed to get watchlist: " + GrpcErrorHandler.publicMessage(e))
                                 .build());
                         })
                 );
@@ -167,7 +168,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             log.error("Ask question error: {}", e.getMessage());
                             return Mono.just(AskQuestionResponse.newBuilder()
                                 .setSuccess(false)
-                                .setMessage("Failed to submit question: " + e.getMessage())
+                                .setMessage("Failed to submit question: " + GrpcErrorHandler.publicMessage(e))
                                 .build());
                         })
                 );
@@ -189,7 +190,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             log.error("Get product questions error: {}", e.getMessage());
                             return Mono.just(GetProductQuestionsResponse.newBuilder()
                                 .setSuccess(false)
-                                .setMessage("Failed to get product questions: " + e.getMessage())
+                                .setMessage("Failed to get product questions: " + GrpcErrorHandler.publicMessage(e))
                                 .build());
                         })
                 );
@@ -211,7 +212,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             log.error("Get product bids error: {}", e.getMessage());
                             return Mono.just(GetProductBidsResponse.newBuilder()
                                 .setSuccess(false)
-                                .setMessage("Failed to get product bids: " + e.getMessage())
+                                .setMessage("Failed to get product bids: " + GrpcErrorHandler.publicMessage(e))
                                 .build());
                         })
                 );
@@ -237,7 +238,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             log.error("Place bid error: {}", e.getMessage());
                             return Mono.just(PlaceBidResponse.newBuilder()
                                 .setSuccess(false)
-                                .setMessage("Failed to place bid: " + e.getMessage())
+                                .setMessage("Failed to place bid: " + GrpcErrorHandler.publicMessage(e))
                                 .setConfirmationRequired(e instanceof AuctionService.ConfirmationRequiredException)
                                 .build());
                         })
@@ -260,7 +261,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             log.error("Get my bids error: {}", e.getMessage());
                             return Mono.just(GetMyBidsResponse.newBuilder()
                                 .setSuccess(false)
-                                .setMessage("Failed to get bid history: " + e.getMessage())
+                                .setMessage("Failed to get bid history: " + GrpcErrorHandler.publicMessage(e))
                                 .build());
                         })
                 );
@@ -282,7 +283,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             log.error("Get user notifications error: {}", e.getMessage());
                             return Mono.just(GetUserNotificationsResponse.newBuilder()
                                 .setSuccess(false)
-                                .setMessage("Failed to get notifications: " + e.getMessage())
+                                .setMessage("Failed to get notifications: " + GrpcErrorHandler.publicMessage(e))
                                 .build());
                         })
                 );
@@ -302,7 +303,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             log.error("Mark notification as read error: {}", e.getMessage());
                             return Mono.just(MarkNotificationAsReadResponse.newBuilder()
                                 .setSuccess(false)
-                                .setMessage("Failed to mark notification as read: " + e.getMessage())
+                                .setMessage("Failed to mark notification as read: " + GrpcErrorHandler.publicMessage(e))
                                 .build());
                         })
                 );
@@ -358,7 +359,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                         log.error("Buy now product error: {}", e.getMessage(), e);
                         return Mono.just(BuyNowProductResponse.newBuilder()
                             .setSuccess(false)
-                            .setMessage("Failed to buy now: " + e.getMessage())
+                            .setMessage("Failed to buy now: " + GrpcErrorHandler.publicMessage(e))
                             .build());
                     })
             );
@@ -392,7 +393,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             log.error("Error getting top bidders: {}", e.getMessage(), e);
                             return Mono.just(GetTopBiddersResponse.newBuilder()
                                 .setSuccess(false)
-                                .setMessage("Error: " + e.getMessage())
+                                .setMessage("Error: " + GrpcErrorHandler.publicMessage(e))
                                 .build());
                         })
                 );
@@ -413,7 +414,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             log.error("Error requesting role upgrade: {}", e.getMessage(), e);
                             return Mono.just(RequestRoleUpgradeResponse.newBuilder()
                                 .setSuccess(false)
-                                .setMessage("Error: " + e.getMessage())
+                                .setMessage("Error: " + GrpcErrorHandler.publicMessage(e))
                                 .setRequestId(0)
                                 .build());
                         })
@@ -437,7 +438,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             log.error("Error getting role upgrade request status: {}", e.getMessage(), e);
                             return Mono.just(GetRoleUpgradeRequestStatusResponse.newBuilder()
                                 .setSuccess(false)
-                                .setMessage("Error: " + e.getMessage())
+                                .setMessage("Error: " + GrpcErrorHandler.publicMessage(e))
                                 .setHasRequest(false)
                                 .setStatus("error")
                                 .build());
@@ -461,7 +462,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             log.error("Error getting bidder list order: {}", e.getMessage(), e);
                             return Mono.just(GetBidderListOrderResponse.newBuilder()
                                 .setSuccess(false)
-                                .setMessage("Error: " + e.getMessage())
+                                .setMessage("Error: " + GrpcErrorHandler.publicMessage(e))
                                 .build());
                         })
                 );
@@ -483,7 +484,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             log.error("Error getting banned products: {}", e.getMessage(), e);
                             return Mono.just(GetBannedProductsResponse.newBuilder()
                                 .setSuccess(false)
-                                .setMessage("Error: " + e.getMessage())
+                                .setMessage("Error: " + GrpcErrorHandler.publicMessage(e))
                                 .build());
                         })
                 );
@@ -504,7 +505,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             log.error("Error getting order by ID: {}", e.getMessage(), e);
                             return Mono.just(GetOrderByIdResponse.newBuilder()
                                 .setSuccess(false)
-                                .setMessage("Error: " + e.getMessage())
+                                .setMessage("Error: " + GrpcErrorHandler.publicMessage(e))
                                 .build());
                         })
                 );
@@ -531,7 +532,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             log.error("Error updating order payment intent: {}", e.getMessage(), e);
                             return Mono.just(UpdateOrderPaymentIntentResponse.newBuilder()
                                 .setSuccess(false)
-                                .setMessage("Error: " + e.getMessage())
+                                .setMessage("Error: " + GrpcErrorHandler.publicMessage(e))
                                 .build());
                         })
                 );
@@ -556,7 +557,7 @@ public class BidderGrpcService extends ReactorUserServiceGrpc.UserServiceImplBas
                             log.error("Error confirming payment: {}", e.getMessage(), e);
                             return Mono.just(ConfirmPaymentResponse.newBuilder()
                                 .setSuccess(false)
-                                .setMessage("Error: " + e.getMessage())
+                                .setMessage("Error: " + GrpcErrorHandler.publicMessage(e))
                                 .build());
                         })
                 );

@@ -1,10 +1,13 @@
 package gateway.service;
 
+import java.time.Duration;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -24,6 +27,8 @@ public class GoogleOAuthService {
     private static final String GOOGLE_TOKEN_INFO_URL = "https://oauth2.googleapis.com/tokeninfo";
     private static final String GOOGLE_USERINFO_URL = "https://www.googleapis.com/oauth2/v2/userinfo";
     
+    private static final Duration TIMEOUT = Duration.ofSeconds(10);
+
     private final WebClient webClient;
     private final ObjectMapper objectMapper;
     
@@ -50,6 +55,7 @@ public class GoogleOAuthService {
                         .build())
                 .retrieve()
                 .bodyToMono(String.class)
+                .timeout(TIMEOUT)
                 .flatMap(response -> {
                     try {
                         JsonNode jsonNode = objectMapper.readTree(response);
@@ -87,6 +93,9 @@ public class GoogleOAuthService {
                     }
                 })
                 .onErrorMap(e -> {
+                    if (e instanceof WebClientResponseException.BadRequest) {
+                        return new IllegalArgumentException("Google did not accept this login");
+                    }
                     if (e instanceof IllegalArgumentException || e instanceof RuntimeException) {
                         return e;
                     }

@@ -1,5 +1,6 @@
 package user.grpc;
 
+import com.auction.grpc.GrpcErrorHandler;
 import com.auction.proto.rating.*;
 import org.springframework.grpc.server.service.GrpcService;
 import reactor.core.publisher.Mono;
@@ -31,7 +32,7 @@ public class RatingGrpcService extends ReactorRatingServiceGrpc.RatingServiceImp
                     log.error("Add user rating error: {}", e.getMessage());
                     return Mono.just(AddUserRatingResponse.newBuilder()
                         .setSuccess(false)
-                        .setMessage("Failed to add rating: " + e.getMessage())
+                        .setMessage("Failed to add rating: " + GrpcErrorHandler.publicMessage(e))
                         .build());
                 })
         );
@@ -48,7 +49,7 @@ public class RatingGrpcService extends ReactorRatingServiceGrpc.RatingServiceImp
                     log.error("Delete user rating error: {}", e.getMessage());
                     return Mono.just(DeleteUserRatingResponse.newBuilder()
                         .setSuccess(false)
-                        .setMessage("Failed to delete rating: " + e.getMessage())
+                        .setMessage("Failed to delete rating: " + GrpcErrorHandler.publicMessage(e))
                         .build());
                 })
         );
@@ -64,7 +65,7 @@ public class RatingGrpcService extends ReactorRatingServiceGrpc.RatingServiceImp
                 .onErrorResume(e -> {
                     log.error("Get user ratings error: {}", e.getMessage());
                     return Mono.just(GetUserRatingsResponse.newBuilder()
-                        .setMessage("Failed to fetch ratings: " + e.getMessage())
+                        .setMessage("Failed to fetch ratings: " + GrpcErrorHandler.publicMessage(e))
                         .build());
                 })
         );

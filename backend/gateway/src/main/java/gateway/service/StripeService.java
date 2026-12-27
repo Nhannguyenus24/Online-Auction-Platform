@@ -15,6 +15,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.stripe.exception.SignatureVerificationException;
 import com.stripe.exception.StripeException;
 import com.stripe.model.PaymentIntent;
+import com.stripe.net.RequestOptions;
 import com.stripe.net.Webhook;
 import com.stripe.param.PaymentIntentCreateParams;
 
@@ -42,11 +43,15 @@ public class StripeService {
     @PostConstruct
     public void init() {
         Stripe.apiKey = stripeSecretKey;
+        // By default a call may take 80 seconds, with the buyer and a thread waiting
+        Stripe.setConnectTimeout(5_000);
+        Stripe.setReadTimeout(20_000);
+        Stripe.setMaxNetworkRetries(2);
         log.info("Stripe service initialized with API key (length: {})", 
             stripeSecretKey != null ? stripeSecretKey.length() : 0);
     }
     
-    static long toStripeAmount(double amount) {
+    public static long toStripeAmount(double amount) {
         return Math.round(amount);
     }
 
@@ -58,7 +63,7 @@ public class StripeService {
      * @return the created PaymentIntent
      * @throws StripeException if Stripe API call fails
      */
-    public PaymentIntent createPaymentIntent(double amount, int orderId, int userId) throws StripeException {
+    public PaymentIntent createPaymentIntent(double amount, int orderId, int userId, String idempotencyKey) throws StripeException {
         PaymentIntentCreateParams params = PaymentIntentCreateParams.builder()
             .setAmount(toStripeAmount(amount))
             .setCurrency(CURRENCY)
@@ -70,7 +75,8 @@ public class StripeService {
             .putMetadata("orderId", String.valueOf(orderId))
             .build();
 
-        PaymentIntent paymentIntent = PaymentIntent.create(params);
+        PaymentIntent paymentIntent = PaymentIntent.create(params,
+            RequestOptions.builder().setIdempotencyKey(idempotencyKey).build());
 
         log.info("Stripe payment intent created - paymentIntentId: {}, orderId: {}, userId: {}, amount: {} {}",
             paymentIntent.getId(), orderId, userId, amount, CURRENCY);
@@ -119,5 +125,11 @@ public class StripeService {
         } catch (JsonProcessingException e) {
             throw new IllegalArgumentException("Stripe sent invalid JSON", e);
         }
+    }
+
+    /** Make sure nobody can pay any more. Fails if the payment went through already. */
+    public void cancelPaymentIntent(String paymentIntentId) throws StripeException {
+        PaymentIntent.retrieve(paymentIntentId).cancel();
+        log.info("Stripe payment intent cancelled - paymentIntentId: {}", paymentIntentId);
     }
 }

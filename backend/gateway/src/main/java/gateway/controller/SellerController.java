@@ -50,11 +50,14 @@ import com.auctionplatform.seller.grpc.Transaction;
 import com.auctionplatform.seller.grpc.UpdateOrderStatusRequest;
 
 import com.auction.dto.ApiResponse;
-import com.auction.utils.ValidationUtils;
+import com.auction.utils.TimeUtils;
+import gateway.exception.ClientMessage;
+import gateway.grpc.BidderGrpcClient;
 import gateway.grpc.SellerGrpcClient;
 import gateway.grpc.RatingGrpcClient;
 import com.auction.proto.rating.*;
 import gateway.service.CloudinaryService;
+import gateway.service.StripeService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -76,16 +79,22 @@ public class SellerController {
     private static final String TITLE_REQUIRED = "Title is required";
     private static final String DESCRIPTION_REQUIRED = "Description is required";
     private static final String ANSWER_REQUIRED = "Answer is required";
+    private static final int MAX_AUTO_EXTEND_SECONDS = 86_400;
     private static final String REASON_REQUIRED = "Reason is required";
 
     private final SellerGrpcClient sellerGrpcClient;
     private final RatingGrpcClient ratingGrpcClient;
     private final CloudinaryService cloudinaryService;
+    private final BidderGrpcClient bidderGrpcClient;
+    private final StripeService stripeService;
 
-    public SellerController(SellerGrpcClient sellerGrpcClient, RatingGrpcClient ratingGrpcClient, CloudinaryService cloudinaryService) {
+    public SellerController(SellerGrpcClient sellerGrpcClient, RatingGrpcClient ratingGrpcClient, CloudinaryService cloudinaryService,
+                            BidderGrpcClient bidderGrpcClient, StripeService stripeService) {
         this.sellerGrpcClient = sellerGrpcClient;
         this.ratingGrpcClient = ratingGrpcClient;
         this.cloudinaryService = cloudinaryService;
+        this.bidderGrpcClient = bidderGrpcClient;
+        this.stripeService = stripeService;
     }
 
     private int getUserId() {
@@ -128,7 +137,7 @@ public class SellerController {
         } catch (Exception e) {
             log.error("Get seller profile error [sellerId={}]: {}", sellerId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to fetch profile: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to fetch profile: " + ClientMessage.of(e)));
         }
     }
 
@@ -168,7 +177,7 @@ public class SellerController {
         } catch (Exception e) {
             log.error("Get active listings error [sellerId={}]: {}", sellerId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to fetch listings: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to fetch listings: " + ClientMessage.of(e)));
         }
     }
 
@@ -208,7 +217,7 @@ public class SellerController {
         } catch (Exception e) {
             log.error("Get winner items error [sellerId={}]: {}", sellerId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to fetch winner items: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to fetch winner items: " + ClientMessage.of(e)));
         }
     }
 
@@ -258,7 +267,7 @@ public class SellerController {
         } catch (Exception e) {
             log.error("Get transaction history error [sellerId={}]: {}", sellerId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to fetch transactions: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to fetch transactions: " + ClientMessage.of(e)));
         }
     }
 
@@ -298,7 +307,7 @@ public class SellerController {
         } catch (Exception e) {
             log.error("Get seller ratings error [sellerId={}]: {}", sellerId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to fetch ratings: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to fetch ratings: " + ClientMessage.of(e)));
         }
     }
 
@@ -408,6 +417,9 @@ public class SellerController {
             if (endsAt.isBefore(startsAt) || endsAt.isEqual(startsAt)) {
                 return badRequestResponse("End date must be after start date");
             }
+            if (!endsAt.isAfter(TimeUtils.now())) {
+                return badRequestResponse("End date must be in the future");
+            }
 
             // Parse and validate optional buyNowPrice
             Double buyNowPrice = null;
@@ -427,8 +439,9 @@ public class SellerController {
             if (autoExtendSecondsStr != null && !autoExtendSecondsStr.isEmpty()) {
                 try {
                     autoExtendSeconds = Integer.parseInt(autoExtendSecondsStr);
-                    if (autoExtendSeconds < 0) {
-                        return badRequestResponse("Auto extend seconds must be >= 0");
+                    // Every late bid extends by this much, so without a limit an auction might never end
+                    if (autoExtendSeconds < 0 || autoExtendSeconds > MAX_AUTO_EXTEND_SECONDS) {
+                        return badRequestResponse("Auto extend seconds must be between 0 and " + MAX_AUTO_EXTEND_SECONDS);
                     }
                 } catch (NumberFormatException e) {
                     return badRequestResponse("Invalid auto extend seconds format");
@@ -531,7 +544,7 @@ public class SellerController {
         } catch (NumberFormatException e) {
             log.error("Invalid number format in parameters [sellerId={}]: {}", sellerId, e.getMessage());
             return ResponseEntity.badRequest()
-                .body(ApiResponse.badRequest("Invalid number format: " + e.getMessage()));
+                .body(ApiResponse.badRequest("Invalid number format: " + ClientMessage.of(e)));
         } catch (java.time.format.DateTimeParseException e) {
             log.error("Invalid date format [sellerId={}]: {}", sellerId, e.getMessage());
             return ResponseEntity.badRequest()
@@ -539,7 +552,7 @@ public class SellerController {
         } catch (Exception e) {
             log.error("Create auction listing error [sellerId={}]: {}", sellerId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to create listing: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to create listing: " + ClientMessage.of(e)));
         }
     }
 
@@ -577,7 +590,7 @@ public class SellerController {
         } catch (Exception e) {
             log.error("Get product details error [sellerId={}, productId={}]: {}", sellerId, productId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to fetch product: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to fetch product: " + ClientMessage.of(e)));
         }
     }
 
@@ -632,7 +645,7 @@ public class SellerController {
         } catch (Exception e) {
             log.error("Answer question error [sellerId={}, questionId={}]: {}", sellerId, questionId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to answer question: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to answer question: " + ClientMessage.of(e)));
         }
     }
 
@@ -693,7 +706,7 @@ public class SellerController {
         } catch (Exception e) {
             log.error("Reject bidder error [sellerId={}, bidderId={}]: {}", sellerId, bidderId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to reject bidder: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to reject bidder: " + ClientMessage.of(e)));
         }
     }
 
@@ -747,7 +760,7 @@ public class SellerController {
         } catch (Exception e) {
             log.error("Append product description error [sellerId={}, productId={}]: {}", sellerId, productId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to append description: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to append description: " + ClientMessage.of(e)));
         }
     }
 
@@ -814,7 +827,7 @@ public class SellerController {
         } catch (Exception e) {
             log.error("Rate bidder error [sellerId={}, bidderId={}]: {}", sellerId, bidderId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to rate bidder: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to rate bidder: " + ClientMessage.of(e)));
         }
     }
 
@@ -869,7 +882,7 @@ public class SellerController {
         } catch (Exception e) {
             log.error("Get listings error [sellerId={}]: {}", sellerId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to fetch listings: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to fetch listings: " + ClientMessage.of(e)));
         }
     }
 
@@ -924,7 +937,7 @@ public class SellerController {
         } catch (Exception e) {
             log.error("Get orders error [sellerId={}]: {}", sellerId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to fetch orders: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to fetch orders: " + ClientMessage.of(e)));
         }
     }
 
@@ -981,7 +994,7 @@ public class SellerController {
         } catch (Exception e) {
             log.error("Confirm payment receipt error [sellerId={}, orderId={}]: {}", sellerId, orderId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to confirm payment: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to confirm payment: " + ClientMessage.of(e)));
         }
     }
     
@@ -1034,6 +1047,9 @@ public class SellerController {
             }
 
             if (response.getSuccess()) {
+                if (ServiceConstants.ORDER_STATUS_CANCELLED.equals(normalizedStatus)) {
+                    stopPayment(orderId, sellerId);
+                }
                 log.info("Update order status successful [sellerId={}, orderId={}, status={}]", sellerId, orderId, normalizedStatus);
                 return ResponseEntity.ok(ApiResponse.ok(result));
             } else {
@@ -1043,7 +1059,7 @@ public class SellerController {
         } catch (Exception e) {
             log.error("Update order status error [sellerId={}, orderId={}]: {}", sellerId, orderId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to update order status: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to update order status: " + ClientMessage.of(e)));
         }
     }
 
@@ -1190,6 +1206,19 @@ public class SellerController {
                contentType.equals("image/png") || 
                contentType.equals("image/gif") || 
                contentType.equals("image/webp");
+    }
+
+    /** The buyer may still have the payment page open. The order stays cancelled if this fails. */
+    private void stopPayment(int orderId, int sellerId) {
+        try {
+            var response = bidderGrpcClient.getOrderById(com.auction.proto.user.GetOrderByIdRequest.newBuilder()
+                .setOrderId(orderId).setUserId(sellerId).build()).block();
+            if (response != null && !response.getOrder().getStripePaymentIntentId().isBlank()) {
+                stripeService.cancelPaymentIntent(response.getOrder().getStripePaymentIntentId());
+            }
+        } catch (Exception e) {
+            log.error("Cancelled order can still be paid, check it in Stripe [orderId={}]: {}", orderId, e.getMessage());
+        }
     }
 
     /** Parse a price, refusing NaN, infinity and anything above the platform limit. */

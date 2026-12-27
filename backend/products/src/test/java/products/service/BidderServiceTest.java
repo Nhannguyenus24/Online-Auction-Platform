@@ -49,7 +49,7 @@ class BidderServiceTest {
         order.setId(9);
         order.setBuyerId(BIDDER);
         order.setPaymentStatus("completed");
-        when(orders.findById(9)).thenReturn(Mono.just(order));
+        when(orders.findByIdForUpdate(9)).thenReturn(Mono.just(order));
 
         StepVerifier.create(service.updateOrderPaymentIntent(9, BIDDER, "pi_new", "pending", null))
             .expectErrorMessage(ServiceConstants.ERROR_ORDER_ALREADY_PAID).verify();

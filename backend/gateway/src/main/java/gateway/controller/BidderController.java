@@ -28,8 +28,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.auction.proto.user.*;
 import com.auction.dto.ApiResponse;
-import com.auction.utils.ValidationUtils;
 
+import gateway.exception.ClientMessage;
 import gateway.grpc.BidderGrpcClient;
 import gateway.grpc.RatingGrpcClient;
 import com.auction.proto.rating.*;
@@ -45,6 +45,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 public class BidderController {
     private static final BigDecimal MAX_BID = BigDecimal.valueOf(ServiceConstants.MAX_PRICE);
     private static final Logger log = LoggerFactory.getLogger(BidderController.class);
+    private static final int MAX_QUESTION_LENGTH = 2000;
+    private static final int MAX_COMMENT_LENGTH = 1000;
     private static final String INVALID_PRODUCT_ID = "Invalid productId";
     private static final String INVALID_PAGINATION = "Invalid page or limit";
     private static final String INVALID_BID_AMOUNT = "Invalid bid amount";
@@ -102,7 +104,7 @@ public class BidderController {
         } catch (Exception e) {
             log.error("Get product details error [userId={}, productId={}]: {}", userId, productId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to fetch product: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to fetch product: " + ClientMessage.of(e)));
         }
     }
 
@@ -148,7 +150,7 @@ public class BidderController {
         } catch (Exception e) {
             log.error("Get related products error [userId={}, productId={}]: {}", userId, productId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to fetch related products: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to fetch related products: " + ClientMessage.of(e)));
         }
     }
 
@@ -193,7 +195,7 @@ public class BidderController {
         } catch (Exception e) {
             log.error("Add to watchlist error [userId={}, productId={}]: {}", userId, productId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to add to watchlist: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to add to watchlist: " + ClientMessage.of(e)));
         }
     }
 
@@ -235,7 +237,7 @@ public class BidderController {
         } catch (Exception e) {
             log.error("Remove from watchlist error [userId={}, productId={}]: {}", userId, productId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to remove from watchlist: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to remove from watchlist: " + ClientMessage.of(e)));
         }
     }
 
@@ -288,7 +290,7 @@ public class BidderController {
         } catch (Exception e) {
             log.error("Get watchlist error [userId={}]: {}", userId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to fetch watchlist: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to fetch watchlist: " + ClientMessage.of(e)));
         }
     }
 
@@ -309,6 +311,9 @@ public class BidderController {
         }
 
         String question = requestBody.question();
+        if (question.length() > MAX_QUESTION_LENGTH) {
+            return ResponseEntity.badRequest().body(ApiResponse.badRequest("Question must not exceed " + MAX_QUESTION_LENGTH + " characters"));
+        }
 
         try {
             AskQuestionRequest grpcRequest = AskQuestionRequest.newBuilder()
@@ -337,7 +342,7 @@ public class BidderController {
         } catch (Exception e) {
             log.error("Ask question error [userId={}, productId={}]: {}", userId, productId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to ask question: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to ask question: " + ClientMessage.of(e)));
         }
     }
 
@@ -399,7 +404,7 @@ public class BidderController {
         } catch (Exception e) {
             log.error("Get product questions error [userId={}, productId={}]: {}", userId, productId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to fetch questions: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to fetch questions: " + ClientMessage.of(e)));
         }
     }
 
@@ -460,7 +465,7 @@ public class BidderController {
         } catch (Exception e) {
             log.error("Get product bids error [userId={}, productId={}]: {}", userId, productId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to fetch bids: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to fetch bids: " + ClientMessage.of(e)));
         }
     }
 
@@ -520,7 +525,7 @@ public class BidderController {
         } catch (Exception e) {
             log.error("Place bid error [userId={}, productId={}]: {}", userId, productId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to place bid: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to place bid: " + ClientMessage.of(e)));
         }
     }
 
@@ -584,7 +589,7 @@ public class BidderController {
         } catch (Exception e) {
             log.error("Get my bids error [userId={}]: {}", userId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to fetch bids: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to fetch bids: " + ClientMessage.of(e)));
         }
     }
 
@@ -708,7 +713,7 @@ public class BidderController {
         } catch (Exception e) {
             log.error("Get user notifications error [userId={}]: {}", userId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to fetch notifications: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to fetch notifications: " + ClientMessage.of(e)));
         }
     }
 
@@ -743,7 +748,7 @@ public class BidderController {
         } catch (Exception e) {
             log.error("Mark notification as read error [userId={}, notificationId={}]: {}", userId, notificationId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to mark notification as read: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to mark notification as read: " + ClientMessage.of(e)));
         }
     }
 
@@ -789,7 +794,7 @@ public class BidderController {
         } catch (Exception e) {
             log.error("Get bidder ratings error [userId={}]: {}", bidderId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to fetch ratings: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to fetch ratings: " + ClientMessage.of(e)));
         }
     }
     
@@ -835,7 +840,7 @@ public class BidderController {
         } catch (Exception e) {
             log.error("Buy now product error [userId={}, productId={}]: {}", userId, productId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to complete buy now: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to complete buy now: " + ClientMessage.of(e)));
         }
     }
 
@@ -895,7 +900,7 @@ public class BidderController {
         } catch (Exception e) {
             log.error("Get top bidders error [userId={}, productId={}]: {}", userId, productId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to fetch top bidders: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to fetch top bidders: " + ClientMessage.of(e)));
         }
     }
 
@@ -943,7 +948,7 @@ public class BidderController {
         } catch (Exception e) {
             log.error("Request role upgrade error: {}", e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to submit upgrade request: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to submit upgrade request: " + ClientMessage.of(e)));
         }
     }
     
@@ -977,7 +982,7 @@ public class BidderController {
         } catch (Exception e) {
             log.error("Get role upgrade status error: {}", e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to fetch upgrade request status: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to fetch upgrade request status: " + ClientMessage.of(e)));
         }
     }
 
@@ -1042,7 +1047,7 @@ public class BidderController {
         } catch (Exception e) {
             log.error("Get bidder orders error: {}", e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to fetch orders: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to fetch orders: " + ClientMessage.of(e)));
         }
     }
 
@@ -1103,7 +1108,7 @@ public class BidderController {
         } catch (Exception e) {
             log.error("Get banned products error: {}", e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to fetch banned products: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to fetch banned products: " + ClientMessage.of(e)));
         }
     }
 
@@ -1132,6 +1137,9 @@ public class BidderController {
         int productId = requestBody.getProductId();
         boolean like = requestBody.getLike();
         String comment = requestBody.getComment() != null ? requestBody.getComment() : "";
+        if (comment.length() > MAX_COMMENT_LENGTH) {
+            return ResponseEntity.badRequest().body(ApiResponse.badRequest("Comment must not exceed " + MAX_COMMENT_LENGTH + " characters"));
+        }
 
         try {
             AddUserRatingRequest grpcRequest = AddUserRatingRequest.newBuilder()
@@ -1161,7 +1169,7 @@ public class BidderController {
         } catch (Exception e) {
             log.error("Rate seller error [userId={}, sellerId={}]: {}", bidderId, sellerId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to rate seller: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to rate seller: " + ClientMessage.of(e)));
         }
     }
 }

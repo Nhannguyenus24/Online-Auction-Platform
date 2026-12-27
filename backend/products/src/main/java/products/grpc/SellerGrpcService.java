@@ -1,5 +1,7 @@
 package products.grpc;
 
+import com.auction.grpc.GrpcErrorHandler;
+
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -206,7 +208,7 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
                     log.error("Error parsing listing request: {}", e.getMessage(), e);
                     return Mono.just(CreateAuctionListingResponse.newBuilder()
                         .setSuccess(false)
-                        .setMessage("Invalid request: " + e.getMessage())
+                        .setMessage("Invalid request: " + GrpcErrorHandler.publicMessage(e))
                         .build());
                 }
             })
@@ -215,7 +217,7 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
                 log.error("Create auction listing error: {}", e.getMessage(), e);
                 return Mono.just(CreateAuctionListingResponse.newBuilder()
                     .setSuccess(false)
-                    .setMessage("Failed to create listing: " + e.getMessage())
+                    .setMessage("Failed to create listing: " + GrpcErrorHandler.publicMessage(e))
                     .build());
             });
     }
@@ -256,7 +258,7 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
                 log.error("Answer question error: {}", e.getMessage(), e);
                 return Mono.just(AnswerQuestionResponse.newBuilder()
                     .setSuccess(false)
-                    .setMessage("Failed to answer question: " + e.getMessage())
+                    .setMessage("Failed to answer question: " + GrpcErrorHandler.publicMessage(e))
                     .build());
             });
     }
@@ -281,7 +283,7 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
                 log.error("Reject bidder error: {}", e.getMessage(), e);
                 return Mono.just(RejectBidderResponse.newBuilder()
                     .setSuccess(false)
-                    .setMessage("Failed to reject bidder: " + e.getMessage())
+                    .setMessage("Failed to reject bidder: " + GrpcErrorHandler.publicMessage(e))
                     .build());
             });
     }
@@ -306,7 +308,7 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
                 log.error("Append product description error: {}", e.getMessage(), e);
                 return Mono.just(AppendProductDescriptionResponse.newBuilder()
                     .setSuccess(false)
-                    .setMessage("Failed to update description: " + e.getMessage())
+                    .setMessage("Failed to update description: " + GrpcErrorHandler.publicMessage(e))
                     .build());
             });
     }
@@ -326,7 +328,7 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
                 log.error("Rate bidder error: {}", e.getMessage(), e);
                 return Mono.just(RateBidderResponse.newBuilder()
                     .setSuccess(false)
-                    .setMessage("Failed to rate bidder: " + e.getMessage())
+                    .setMessage("Failed to rate bidder: " + GrpcErrorHandler.publicMessage(e))
                     .build());
             });
     }
@@ -408,7 +410,7 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
                 log.error("Confirm payment receipt error: {}", e.getMessage(), e);
                 return Mono.just(ConfirmPaymentReceiptResponse.newBuilder()
                     .setSuccess(false)
-                    .setMessage("Failed to confirm payment: " + e.getMessage())
+                    .setMessage("Failed to confirm payment: " + GrpcErrorHandler.publicMessage(e))
                     .build());
             });
     }
@@ -432,7 +434,7 @@ public class SellerGrpcService extends ReactorSellerServiceGrpc.SellerServiceImp
                     log.error("Update order status error: {}", e.getMessage(), e);
                     return Mono.just(UpdateOrderStatusResponse.newBuilder()
                         .setSuccess(false)
-                        .setMessage("Error: " + e.getMessage())
+                        .setMessage("Error: " + GrpcErrorHandler.publicMessage(e))
                         .build());
                 })
             );

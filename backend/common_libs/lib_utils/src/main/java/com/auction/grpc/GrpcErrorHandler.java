@@ -19,6 +19,9 @@ import org.slf4j.LoggerFactory;
 public class GrpcErrorHandler {
     private static final Logger log = LoggerFactory.getLogger(GrpcErrorHandler.class);
 
+    /** What a caller learns about a failure that is our fault. The details are in the log. */
+    public static final String INTERNAL_MESSAGE = "Internal server error";
+
     private GrpcErrorHandler() {
         // Utility class
     }
@@ -46,6 +49,13 @@ public class GrpcErrorHandler {
             return handleServiceException(serviceException, context);
         } else if (exception instanceof GrpcException grpcException) {
             return handleGrpcException(grpcException, context);
+        } else if (exception instanceof IllegalArgumentException) {
+            // How ServiceExceptionUtils reports a request that breaks a rule
+            log.warn("Request refused in {}: {}", context, exception.getMessage());
+            return Status.INVALID_ARGUMENT.withDescription(exception.getMessage()).asRuntimeException();
+        } else if (exception instanceof IllegalStateException) {
+            log.warn("Request refused in {}: {}", context, exception.getMessage());
+            return Status.FAILED_PRECONDITION.withDescription(exception.getMessage()).asRuntimeException();
         } else {
             return handleUnexpectedException(exception, context);
         }
@@ -133,7 +143,7 @@ public class GrpcErrorHandler {
         log.error("Unexpected error in {}: {}", context, exception.getMessage(), exception);
 
         return Status.INTERNAL
-            .withDescription("Internal server error: " + exception.getMessage())
+            .withDescription(INTERNAL_MESSAGE)
             .withCause(exception)
             .asRuntimeException();
     }
@@ -181,5 +191,15 @@ public class GrpcErrorHandler {
         } else {
             return Status.UNKNOWN;
         }
+    }
+
+    /**
+     * The message of an error we raised on purpose. Any other message, for example
+     * of a failed query, could tell a caller about tables and hosts.
+     */
+    public static String publicMessage(Throwable exception) {
+        return exception instanceof GrpcException || exception instanceof IllegalArgumentException
+                || exception instanceof IllegalStateException
+            ? exception.getMessage() : INTERNAL_MESSAGE;
     }
 }

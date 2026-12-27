@@ -30,8 +30,8 @@ import com.auction.proto.admin.user.ProfitStatisticsRequest;
 import com.auction.proto.admin.user.RegistrationStatisticsRequest;
 import com.auction.proto.admin.user.UserStatisticsRequest;
 import com.auction.dto.ApiResponse;
-import com.auction.utils.ValidationUtils;
 
+import gateway.exception.ClientMessage;
 import gateway.grpc.AdminProductGrpcClient;
 import gateway.grpc.AdminUserGrpcClient;
 import io.swagger.v3.oas.annotations.Operation;
@@ -118,7 +118,7 @@ public class AdminController {
         } catch (Exception e) {
             log.error("Get user statistics error [adminId={}]: {}", adminId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to fetch statistics: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to fetch statistics: " + ClientMessage.of(e)));
         }
     }
 
@@ -171,7 +171,7 @@ public class AdminController {
         } catch (Exception e) {
             log.error("Get registration statistics error [adminId={}]: {}", adminId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to fetch statistics: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to fetch statistics: " + ClientMessage.of(e)));
         }
     }
 
@@ -230,7 +230,7 @@ public class AdminController {
         } catch (Exception e) {
             log.error("Get profit statistics error [adminId={}]: {}", adminId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to fetch statistics: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to fetch statistics: " + ClientMessage.of(e)));
         }
     }
 
@@ -303,7 +303,7 @@ public class AdminController {
         } catch (Exception e) {
             log.error("Get all users error [adminId={}]: {}", adminId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to fetch users: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to fetch users: " + ClientMessage.of(e)));
         }
     }
 
@@ -367,7 +367,7 @@ public class AdminController {
         } catch (Exception e) {
             log.error("Get upgrade requests error [adminId={}]: {}", adminId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to fetch upgrade requests: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to fetch upgrade requests: " + ClientMessage.of(e)));
         }
     }
 
@@ -417,7 +417,7 @@ public class AdminController {
         } catch (Exception e) {
             log.error("Process upgrade request error [adminId={}, requestId={}]: {}", adminId, requestId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to process upgrade request: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to process upgrade request: " + ClientMessage.of(e)));
         }
     }
 
@@ -469,7 +469,7 @@ public class AdminController {
         } catch (Exception e) {
             log.error("Create category error [adminId={}]: {}", adminId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to create category: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to create category: " + ClientMessage.of(e)));
         }
     }
 
@@ -510,7 +510,7 @@ public class AdminController {
         } catch (Exception e) {
             log.error("Update category error [adminId={}, categoryId={}]: {}", adminId, categoryId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to update category: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to update category: " + ClientMessage.of(e)));
         }
     }
 
@@ -551,7 +551,7 @@ public class AdminController {
         } catch (Exception e) {
             log.error("Delete category error [adminId={}, categoryId={}]: {}", adminId, categoryId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to delete category: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to delete category: " + ClientMessage.of(e)));
         }
     }
 
@@ -601,7 +601,7 @@ public class AdminController {
         } catch (Exception e) {
             log.error("Remove product error [adminId={}, productId={}]: {}", adminId, productId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to remove product: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to remove product: " + ClientMessage.of(e)));
         }
     }
 

@@ -867,7 +867,7 @@ public class BidderService {
         log.info("Updating order payment intent - orderId: {}, userId: {}, paymentIntentId: {}, status: {}, shippingAddress: {}",
             orderId, userId, stripePaymentIntentId, paymentStatus, shippingAddress != null ? "provided" : "not provided");
 
-        return orderRepository.findById(orderId)
+        return orderRepository.findByIdForUpdate(orderId)
             .switchIfEmpty(ServiceExceptionUtils.orderNotFound(orderId))
             .flatMap(order -> {
                 // Authorization check: user must be buyer
@@ -879,6 +879,9 @@ public class BidderService {
                 // A paid order must not go back to pending
                 if (ServiceConstants.PAYMENT_STATUS_COMPLETED.equals(order.getPaymentStatus())) {
                     return ServiceExceptionUtils.customStateError(ServiceConstants.ERROR_ORDER_ALREADY_PAID);
+                }
+                if (ServiceConstants.ORDER_STATUS_CANCELLED.equals(order.getStatus())) {
+                    return ServiceExceptionUtils.customStateError("This order was cancelled");
                 }
 
                 Mono<Void> updateMono;
@@ -916,7 +919,7 @@ public class BidderService {
     public Mono<OrderDetail> confirmPayment(int orderId, int userId, String paymentIntentId) {
         log.info("Confirming payment - orderId: {}, userId: {}, paymentIntentId: {}", orderId, userId, paymentIntentId);
 
-        return orderRepository.findById(orderId)
+        return orderRepository.findByIdForUpdate(orderId)
             .switchIfEmpty(ServiceExceptionUtils.orderNotFound(orderId))
             .flatMap(order -> {
                 // Authorization check: user must be buyer
@@ -932,6 +935,11 @@ public class BidderService {
                     return ServiceExceptionUtils.paymentIntentMismatch();
                 }
                 
+                if (ServiceConstants.ORDER_STATUS_CANCELLED.equals(order.getStatus())) {
+                    log.error("A cancelled order was paid, refund the buyer - orderId: {}, paymentIntentId: {}",
+                        orderId, paymentIntentId);
+                }
+
                 return orderRepository.confirmPayment(orderId, paymentIntentId)
                     .then(orderRepository.findById(orderId))
                     .map(updatedOrder -> OrderDetail.newBuilder()

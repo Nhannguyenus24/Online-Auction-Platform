@@ -1,5 +1,6 @@
 package products.grpc;
 
+import com.auction.grpc.GrpcErrorHandler;
 import com.auction.proto.guest.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -77,7 +78,7 @@ public class GuestGrpcService extends ReactorGuestServiceGrpc.GuestServiceImplBa
                                     return Mono.just(
                                             GetCategoriesResponse.newBuilder()
                                                     .setSuccess(false)
-                                                    .setMessage("Failed to get categories: " + e.getMessage())
+                                                    .setMessage("Failed to get categories: " + GrpcErrorHandler.publicMessage(e))
                                                     .build()
                                     );
                                 })
@@ -100,7 +101,7 @@ public class GuestGrpcService extends ReactorGuestServiceGrpc.GuestServiceImplBa
                             log.error("Get top ending products error: {}", e.getMessage());
                             return Mono.just(GetTopProductsResponse.newBuilder()
                                 .setSuccess(false)
-                                .setMessage("Failed to get top ending products: " + e.getMessage())
+                                .setMessage("Failed to get top ending products: " + GrpcErrorHandler.publicMessage(e))
                                 .build());
                         })
                 );
@@ -122,7 +123,7 @@ public class GuestGrpcService extends ReactorGuestServiceGrpc.GuestServiceImplBa
                             log.error("Get top bid count products error: {}", e.getMessage());
                             return Mono.just(GetTopProductsResponse.newBuilder()
                                 .setSuccess(false)
-                                .setMessage("Failed to get top bid count products: " + e.getMessage())
+                                .setMessage("Failed to get top bid count products: " + GrpcErrorHandler.publicMessage(e))
                                 .build());
                         })
                 );
@@ -144,7 +145,7 @@ public class GuestGrpcService extends ReactorGuestServiceGrpc.GuestServiceImplBa
                             log.error("Get top price products error: {}", e.getMessage());
                             return Mono.just(GetTopProductsResponse.newBuilder()
                                 .setSuccess(false)
-                                .setMessage("Failed to get top price products: " + e.getMessage())
+                                .setMessage("Failed to get top price products: " + GrpcErrorHandler.publicMessage(e))
                                 .build());
                         })
                 );
@@ -176,7 +177,7 @@ public class GuestGrpcService extends ReactorGuestServiceGrpc.GuestServiceImplBa
                             log.error("List products by category error: {}", e.getMessage());
                             return Mono.just(ListProductsByCategoryResponse.newBuilder()
                                 .setSuccess(false)
-                                .setMessage("Failed to list products: " + e.getMessage())
+                                .setMessage("Failed to list products: " + GrpcErrorHandler.publicMessage(e))
                                 .build());
                         })
                 );
@@ -208,7 +209,7 @@ public class GuestGrpcService extends ReactorGuestServiceGrpc.GuestServiceImplBa
                                     log.error("List products by name error: {}", e.getMessage());
                                     return Mono.just(ListProductsByCategoryResponse.newBuilder()
                                         .setSuccess(false)
-                                        .setMessage("Failed to list products: " + e.getMessage())
+                                        .setMessage("Failed to list products: " + GrpcErrorHandler.publicMessage(e))
                                         .build());
                                 });
                         }
