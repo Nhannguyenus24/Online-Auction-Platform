@@ -32,7 +32,7 @@
 		<java.version>21</java.version>
 		<spring-cloud.version>2025.0.3</spring-cloud.version>
 		<springdoc.version>2.7.0</springdoc.version>
-		<grpc.version>1.76.0</grpc.version>
+		<grpc.version>1.86.0</grpc.version>
 		<!-- 1.21.4 is the first 1.x that works with Docker 29 -->
 		<testcontainers.version>1.21.4</testcontainers.version>
 	</properties>
@@ -119,7 +119,7 @@
 		<dependency>
 			<groupId>com.nimbusds</groupId>
 			<artifactId>nimbus-jose-jwt</artifactId>
-			<version>10.5</version>
+			<version>10.11.1</version>
 		</dependency>
         <!-- https://mvnrepository.com/artifact/com.cloudinary/cloudinary-http44 -->
         <dependency>
@@ -139,7 +139,7 @@
 		<dependency>
 			<groupId>com.github.loki4j</groupId>
 			<artifactId>loki-logback-appender</artifactId>
-			<version>2.0.2</version>
+			<version>2.1.1</version>
 		</dependency>
 
 		<!-- Live prices -->
