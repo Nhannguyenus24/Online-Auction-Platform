@@ -227,9 +227,10 @@ const Header = () => {
             <Typography
               variant="h5"
               component="span"
-              fontWeight="bold"
-              sx={{ display: { xs: 'none', sm: 'block' } }}
-            >
+              sx={{
+                fontWeight: "bold",
+                display: { xs: 'none', sm: 'block' }
+              }}>
               AuctionHub
             </Typography>
           </Link>
@@ -296,10 +297,13 @@ const Header = () => {
                   </Avatar>
                   <Typography
                     variant="body2"
-                    fontWeight={600}
                     noWrap
-                    sx={{ ml: 1, maxWidth: 140, display: { xs: 'none', lg: 'block' } }}
-                  >
+                    sx={{
+                      fontWeight: 600,
+                      ml: 1,
+                      maxWidth: 140,
+                      display: { xs: 'none', lg: 'block' }
+                    }}>
                     {userName}
                   </Typography>
                 </Button>
@@ -337,8 +341,16 @@ const Header = () => {
 
       {/* Phone and tablet menu */}
       <Drawer open={mobileMenuOpen} onClose={closeMobileMenu} slotProps={{ paper: { sx: { width: 290 } } }}>
-        <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ p: 2 }}>
-          <Typography variant="h6" component="p" fontWeight="bold">
+        <Stack
+          direction="row"
+          sx={{
+            justifyContent: "space-between",
+            alignItems: "center",
+            p: 2
+          }}>
+          <Typography variant="h6" component="p" sx={{
+            fontWeight: "bold"
+          }}>
             AuctionHub
           </Typography>
           <LanguageSwitch />

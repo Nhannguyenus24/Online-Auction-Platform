@@ -99,9 +99,11 @@ const Banner = () => {
         <Typography
           variant="h2"
           component="h1"
-          fontWeight="bold"
-          sx={{ fontSize: { xs: "1.75rem", md: "3rem" }, mb: 1 }}
-        >
+          sx={{
+            fontWeight: "bold",
+            fontSize: { xs: "1.75rem", md: "3rem" },
+            mb: 1
+          }}>
           {t(banner.title)}
         </Typography>
         <Typography sx={{ fontSize: { xs: "1rem", md: "1.35rem" }, mb: 3 }}>
@@ -170,7 +172,13 @@ const CategorySection = () => {
 
   return (
     <Container maxWidth="xl" component="section" sx={{ pt: { xs: 4, md: 6 } }}>
-      <Typography variant="h5" component="h2" fontWeight="bold" sx={{ mb: 2 }}>
+      <Typography
+        variant="h5"
+        component="h2"
+        sx={{
+          fontWeight: "bold",
+          mb: 2
+        }}>
         {t("Browse Categories")}
       </Typography>
       <Box
@@ -202,7 +210,12 @@ const CategorySection = () => {
                 <Box component="span" sx={{ fontSize: "2rem" }} aria-hidden>
                   {categoryIcons[category.name] || "📦"}
                 </Box>
-                <Typography component="span" fontWeight="bold" textAlign="center">
+                <Typography
+                  component="span"
+                  sx={{
+                    fontWeight: "bold",
+                    textAlign: "center"
+                  }}>
                   {category.name}
                 </Typography>
               </ButtonBase>
@@ -252,14 +265,27 @@ const ProductSection = ({ icon, title, subtitle, sort, load }) => {
 
   return (
     <Container maxWidth="xl" component="section" sx={{ py: { xs: 3, md: 4 } }}>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={2} sx={{ mb: 2 }}>
-        <Stack direction="row" spacing={1.5} alignItems="center">
+      <Stack
+        direction="row"
+        spacing={2}
+        sx={{
+          justifyContent: "space-between",
+          alignItems: "center",
+          mb: 2
+        }}>
+        <Stack direction="row" spacing={1.5} sx={{
+          alignItems: "center"
+        }}>
           {icon}
           <Box>
-            <Typography variant="h5" component="h2" fontWeight="bold">
+            <Typography variant="h5" component="h2" sx={{
+              fontWeight: "bold"
+            }}>
               {t(title)}
             </Typography>
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>
               {t(subtitle)}
             </Typography>
           </Box>

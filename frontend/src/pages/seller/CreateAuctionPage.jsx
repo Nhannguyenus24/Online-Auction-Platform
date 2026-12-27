@@ -60,16 +60,32 @@ const Review = ({ values }) => {
         <ImageGallery images={values.images.map((image) => image.preview)} title={values.title} />
       </Grid>
       <Grid size={{ xs: 12, md: 6 }}>
-        <Typography variant="h5" component="h2" fontWeight="bold" gutterBottom sx={{ overflowWrap: 'anywhere' }}>
+        <Typography
+          variant="h5"
+          component="h2"
+          gutterBottom
+          sx={{
+            fontWeight: "bold",
+            overflowWrap: 'anywhere'
+          }}>
           {values.title}
         </Typography>
         <Stack component="dl" spacing={1} sx={{ my: 2 }}>
           {rows.map(([label, value]) => (
-            <Stack key={label} direction="row" justifyContent="space-between" spacing={2}>
-              <Typography component="dt" color="text.secondary">
+            <Stack key={label} direction="row" spacing={2} sx={{
+              justifyContent: "space-between"
+            }}>
+              <Typography component="dt" sx={{
+                color: "text.secondary"
+              }}>
                 {t(label)}
               </Typography>
-              <Typography component="dd" fontWeight={600} sx={{ m: 0 }}>
+              <Typography
+                component="dd"
+                sx={{
+                  fontWeight: 600,
+                  m: 0
+                }}>
                 {value}
               </Typography>
             </Stack>
@@ -194,7 +210,13 @@ const SellerCreateAuctionPage = () => {
   return (
     <Page title={t('Create Auction')}>
       <Container maxWidth="md" sx={{ py: { xs: 2, md: 4 } }}>
-        <Typography variant="h4" component="h1" fontWeight={700} sx={{ mb: 3 }}>
+        <Typography
+          variant="h4"
+          component="h1"
+          sx={{
+            fontWeight: 700,
+            mb: 3
+          }}>
           {t('Create New Auction')}
         </Typography>
 
@@ -252,7 +274,9 @@ const SellerCreateAuctionPage = () => {
                   error={errors.parentCategory?.message || errors.childCategory?.message}
                 />
                 <Box>
-                  <Typography variant="subtitle1" component="h2" fontWeight={600} gutterBottom>
+                  <Typography variant="subtitle1" component="h2" gutterBottom sx={{
+                    fontWeight: 600
+                  }}>
                     {t('Product Description')}
                   </Typography>
                   <Controller
@@ -332,8 +356,12 @@ const SellerCreateAuctionPage = () => {
                         control={<Switch checked={field.value} onChange={field.onChange} />}
                         label={
                           <Box>
-                            <Typography fontWeight={500}>{t('Auto-Extend Auction')}</Typography>
-                            <Typography variant="body2" color="text.secondary">
+                            <Typography sx={{
+                              fontWeight: 500
+                            }}>{t('Auto-Extend Auction')}</Typography>
+                            <Typography variant="body2" sx={{
+                              color: "text.secondary"
+                            }}>
                               {t('A bid in the last 10 minutes resets the time left to 10 minutes, so nobody wins at the last second.')}
                             </Typography>
                           </Box>
@@ -347,7 +375,12 @@ const SellerCreateAuctionPage = () => {
 
             {isLast && <Review values={values} />}
 
-            <Stack direction="row" justifyContent="space-between" sx={{ mt: 4 }}>
+            <Stack
+              direction="row"
+              sx={{
+                justifyContent: "space-between",
+                mt: 4
+              }}>
               <Button
                 type="button"
                 onClick={() => (step === 0 ? navigate('/seller/home') : goTo(step - 1))}

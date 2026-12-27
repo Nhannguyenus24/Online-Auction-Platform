@@ -17,7 +17,9 @@ export default function Page403() {
           title={t("You don't have permission to view this page")}
           description={t('Your account type cannot open this page. Sign in with a different account if you need it.')}
           action={
-            <Stack direction="row" spacing={2} justifyContent="center">
+            <Stack direction="row" spacing={2} sx={{
+              justifyContent: "center"
+            }}>
               <Button variant="contained" component={RouterLink} to="/">
                 {t('Go to Home')}
               </Button>

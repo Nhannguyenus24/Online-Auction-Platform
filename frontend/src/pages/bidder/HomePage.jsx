@@ -153,10 +153,14 @@ const BidderHomePage = () => {
       <Container maxWidth="lg" sx={{ py: 4 }}>
         {/* Header */}
         <Box sx={{ mb: 4 }}>
-          <Typography variant="h4" component="h1" fontWeight="bold">
+          <Typography variant="h4" component="h1" sx={{
+            fontWeight: "bold"
+          }}>
             {t('Bidder Dashboard')}
           </Typography>
-          <Typography variant="body1" color="text.secondary">
+          <Typography variant="body1" sx={{
+            color: "text.secondary"
+          }}>
             {t('Overview of your bidding activity and won items')}
           </Typography>
         </Box>
@@ -228,21 +232,23 @@ const BidderHomePage = () => {
                 placeholder={t(tabValue === 0 ? 'Search active bids...' : 'Search won items...')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <Search />
-                    </InputAdornment>
-                  ),
-                  endAdornment: searchQuery && (
-                    <InputAdornment position="end">
-                      <IconButton size="small" onClick={() => setSearchQuery('')}>
-                        <Clear />
-                      </IconButton>
-                    </InputAdornment>
-                  ),
-                }}
                 sx={{ maxWidth: 400 }}
+                slotProps={{
+                  input: {
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <Search />
+                      </InputAdornment>
+                    ),
+                    endAdornment: searchQuery && (
+                      <InputAdornment position="end">
+                        <IconButton size="small" onClick={() => setSearchQuery('')}>
+                          <Clear />
+                        </IconButton>
+                      </InputAdornment>
+                    ),
+                  }
+                }}
               />
             </Box>
 
@@ -256,10 +262,14 @@ const BidderHomePage = () => {
                 ) : filteredActiveBids.length === 0 ? (
                   <Box sx={{ textAlign: 'center', py: 8 }}>
                     <Gavel sx={{ fontSize: 64, color: 'grey.300', mb: 2 }} />
-                    <Typography variant="h6" color="text.secondary" gutterBottom>
+                    <Typography variant="h6" gutterBottom sx={{
+                      color: "text.secondary"
+                    }}>
                       {searchQuery ? t('No bids found') : t('No Active Bids')}
                     </Typography>
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="body2" sx={{
+                      color: "text.secondary"
+                    }}>
                       {searchQuery
                         ? t('Try adjusting your search query')
                         : t('Start bidding on products to see them here')}
@@ -287,10 +297,14 @@ const BidderHomePage = () => {
                 ) : filteredWonItems.length === 0 ? (
                   <Box sx={{ textAlign: 'center', py: 8 }}>
                     <EmojiEvents sx={{ fontSize: 64, color: 'grey.300', mb: 2 }} />
-                    <Typography variant="h6" color="text.secondary" gutterBottom>
+                    <Typography variant="h6" gutterBottom sx={{
+                      color: "text.secondary"
+                    }}>
                       {searchQuery ? t('No items found') : t('No Won Items Yet')}
                     </Typography>
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="body2" sx={{
+                      color: "text.secondary"
+                    }}>
                       {searchQuery
                         ? t('Try adjusting your search query')
                         : t('Keep bidding to win your first item!')}

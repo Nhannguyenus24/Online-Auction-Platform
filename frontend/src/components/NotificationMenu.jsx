@@ -44,24 +44,28 @@ const NotificationMenu = ({ anchorEl, open, onClose, notifications, loading, onM
       onClose={onClose}
       transformOrigin={{ horizontal: 'right', vertical: 'top' }}
       anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
-      PaperProps={{
-        sx: {
-          mt: 1.5,
-          width: 360,
-          maxWidth: 'calc(100vw - 32px)',
-          maxHeight: 400,
-          borderRadius: 2,
-          boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
+      slotProps={{
+        paper: {
+          sx: {
+            mt: 1.5,
+            width: 360,
+            maxWidth: 'calc(100vw - 32px)',
+            maxHeight: 400,
+            borderRadius: 2,
+            boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
+          },
         },
       }}
     >
       <Box sx={{ px: 2, py: 1.5, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Typography variant="h6" fontWeight="bold">
+        <Typography variant="h6" sx={{
+          fontWeight: "bold"
+        }}>
           {t('Notifications')}
         </Typography>
       </Box>
       <Divider />
-      
+
       {loading ? (
         <Box sx={{ px: 2, py: 1.5 }}>
           {[...Array(3)].map((_, index) => (
@@ -74,7 +78,9 @@ const NotificationMenu = ({ anchorEl, open, onClose, notifications, loading, onM
         </Box>
       ) : notifications.length === 0 ? (
         <Box sx={{ py: 4, textAlign: 'center' }}>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>
             {t('No notifications yet')}
           </Typography>
         </Box>
@@ -93,13 +99,22 @@ const NotificationMenu = ({ anchorEl, open, onClose, notifications, loading, onM
           >
             <Box sx={{ width: '100%', display: 'flex', alignItems: 'flex-start', gap: 1 }}>
               <Box sx={{ flexGrow: 1 }}>
-                <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
+                <Typography variant="subtitle2" gutterBottom sx={{
+                  fontWeight: "bold"
+                }}>
                   {t(title(notif))}
                 </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }}>
+                <Typography
+                  variant="body2"
+                  sx={{
+                    color: "text.secondary",
+                    mb: 0.5
+                  }}>
                   {t(notif.message)}
                 </Typography>
-                <Typography variant="caption" color="text.secondary">
+                <Typography variant="caption" sx={{
+                  color: "text.secondary"
+                }}>
                   {fVNDateTime(notif.createdAt)}
                 </Typography>
               </Box>

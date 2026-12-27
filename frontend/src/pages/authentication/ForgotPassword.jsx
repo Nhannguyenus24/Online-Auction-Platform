@@ -147,7 +147,9 @@ const ForgotPassword = () => {
           }}
         >
           <Email color="primary" />
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>
             {t('Check spam folders if you do not see the message. Links only work once for security reasons.')}
           </Typography>
         </Box>

@@ -80,7 +80,12 @@ const CategorySelector = ({ parentCategory, childCategory, onChange, error, help
   if (loading) {
     return (
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            mb: 2
+          }}>
           {t('Select a category and subcategory for your product.')}
         </Typography>
         <Box sx={{ display: 'flex', gap: 2, flexDirection: { xs: 'column', sm: 'row' } }}>
@@ -95,13 +100,20 @@ const CategorySelector = ({ parentCategory, childCategory, onChange, error, help
   if (errorMessage) {
     return (
       <Box>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            mb: 2
+          }}>
           {t('Select a category and subcategory for your product.')}
         </Typography>
         <Alert severity="error" sx={{ mb: 2 }}>
           {t(errorMessage)}
         </Alert>
-        <Typography variant="caption" color="text.secondary">
+        <Typography variant="caption" sx={{
+          color: "text.secondary"
+        }}>
           {t('Please refresh the page or contact support if the problem persists.')}
         </Typography>
       </Box>
@@ -112,7 +124,12 @@ const CategorySelector = ({ parentCategory, childCategory, onChange, error, help
   if (!loading && !errorMessage && categories.length === 0) {
     return (
       <Box>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            mb: 2
+          }}>
           {t('Select a category and subcategory for your product.')}
         </Typography>
         <Alert severity="warning" sx={{ mb: 2 }}>
@@ -124,7 +141,12 @@ const CategorySelector = ({ parentCategory, childCategory, onChange, error, help
 
   return (
     <Box>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+      <Typography
+        variant="body2"
+        sx={{
+          color: "text.secondary",
+          mb: 2
+        }}>
         {t('Select a category and subcategory for your product.')}
       </Typography>
       <Box sx={{ display: 'flex', gap: 2, flexDirection: { xs: 'column', sm: 'row' } }}>

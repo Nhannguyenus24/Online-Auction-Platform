@@ -67,9 +67,9 @@ const ProductCard = ({
           component={RouterLink}
           to={`/product/${product.productId || product.id}`}
           state={product.images ? { product } : undefined}
-          color="text.primary"
           underline="none"
           sx={{
+            color: "text.primary",
             fontWeight: 600,
             lineHeight: 1.4,
             minHeight: '2.8em',
@@ -78,29 +78,36 @@ const ProductCard = ({
             display: '-webkit-box',
             WebkitLineClamp: 2,
             WebkitBoxOrient: 'vertical',
-            '&::after': { content: '""', position: 'absolute', inset: 0, zIndex: 1 },
-          }}
-        >
+            '&::after': { content: '""', position: 'absolute', inset: 0, zIndex: 1 }
+          }}>
           {product.title}
         </Link>
 
         <Box sx={{ mt: 'auto' }}>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>
             {isWonItem ? t('Winning Price') : t('Current Bid')}
           </Typography>
-          <Typography variant="h6" component="p" color="primary" fontWeight="bold">
+          <Typography variant="h6" component="p" color="primary" sx={{
+            fontWeight: "bold"
+          }}>
             {formatPrice(isWonItem ? product.winningPrice : product.currentPrice || product.winningPrice || 0)}
           </Typography>
 
           {bidCount > 0 && product.highestBidderMasked && (
-            <Typography variant="caption" color="text.secondary">
+            <Typography variant="caption" sx={{
+              color: "text.secondary"
+            }}>
               {t('Highest Bidder')}: <strong>{product.highestBidderMasked}</strong>
             </Typography>
           )}
 
           {!isWonItem && product.myBid && (
             <Box sx={{ mt: 0.5, display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-              <Typography variant="caption" color="text.secondary">
+              <Typography variant="caption" sx={{
+                color: "text.secondary"
+              }}>
                 {t('Your bid')}: {formatPrice(product.myBid)}
               </Typography>
               <Chip
@@ -136,7 +143,13 @@ const ProductCard = ({
           )}
 
           {showWinner && product.winnerName && (
-            <Typography variant="caption" color="success.main" sx={{ mt: 1, display: 'block' }}>
+            <Typography
+              variant="caption"
+              sx={{
+                color: "success.main",
+                mt: 1,
+                display: 'block'
+              }}>
               {t('Winner')}: {product.winnerName}
             </Typography>
           )}

@@ -201,8 +201,16 @@ const DashBoardPage = () => {
   }, [profitStats, revenuePeriod]);
 
   const SectionHeader = ({ title, icon: Icon, period, setPeriod }) => (
-    <Stack direction="row" justifyContent="space-between" alignItems="center" mb={3}>
-      <Stack direction="row" spacing={2} alignItems="center">
+    <Stack
+      direction="row"
+      sx={{
+        justifyContent: "space-between",
+        alignItems: "center",
+        mb: 3
+      }}>
+      <Stack direction="row" spacing={2} sx={{
+        alignItems: "center"
+      }}>
         <Avatar
           sx={{
             bgcolor: alpha(theme.palette.primary.main, 0.1),
@@ -211,7 +219,9 @@ const DashBoardPage = () => {
         >
           <Icon />
         </Avatar>
-        <Typography variant="h5" fontWeight={700}>
+        <Typography variant="h5" sx={{
+          fontWeight: 700
+        }}>
           {title}
         </Typography>
       </Stack>
@@ -279,17 +289,31 @@ const DashBoardPage = () => {
     >
       <Container maxWidth="xl">
         {/* Header */}
-        <Box mb={5}>
-          <Stack direction="row" justifyContent="space-between" alignItems="flex-start" mb={2}>
+        <Box sx={{
+          mb: 5
+        }}>
+          <Stack
+            direction="row"
+            sx={{
+              justifyContent: "space-between",
+              alignItems: "flex-start",
+              mb: 2
+            }}>
             <Box>
-              <Typography variant="h3" fontWeight={700} gutterBottom>
+              <Typography variant="h3" gutterBottom sx={{
+                fontWeight: 700
+              }}>
                 {t('Dashboard Overview')}
               </Typography>
-              <Typography variant="body1" color="text.secondary">
+              <Typography variant="body1" sx={{
+                color: "text.secondary"
+              }}>
                 {t('Welcome back! Here\'s what\'s happening with your auction platform.')}
               </Typography>
             </Box>
-            <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap>
+            <Stack direction="row" spacing={2} useFlexGap sx={{
+              flexWrap: "wrap"
+            }}>
               <TextField
                 label={t('Select Month')}
                 type="month"
@@ -297,11 +321,13 @@ const DashBoardPage = () => {
                 onChange={(e) => setSelectedMonth(e.target.value)}
                 size="small"
                 sx={{ minWidth: 180 }}
-                InputLabelProps={{ shrink: true }}
-                inputProps={{
-                  max: `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`
-                }}
-              />
+                slotProps={{
+                  htmlInput: {
+                    max: `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`
+                  },
+
+                  inputLabel: { shrink: true }
+                }} />
               <TextField
                 label={t('Select Year')}
                 type="number"
@@ -309,13 +335,15 @@ const DashBoardPage = () => {
                 onChange={(e) => setSelectedYear(e.target.value)}
                 size="small"
                 sx={{ minWidth: 150 }}
-                InputLabelProps={{ shrink: true }}
-                inputProps={{
-                  min: 2020,
-                  max: new Date().getFullYear(),
-                  step: 1
-                }}
-              />
+                slotProps={{
+                  htmlInput: {
+                    min: 2020,
+                    max: new Date().getFullYear(),
+                    step: 1
+                  },
+
+                  inputLabel: { shrink: true }
+                }} />
             </Stack>
           </Stack>
         </Box>
@@ -337,7 +365,9 @@ const DashBoardPage = () => {
               setPeriod={setBidderPeriod}
             />
             
-            <Grid container spacing={3} mb={4}>
+            <Grid container spacing={3} sx={{
+              mb: 4
+            }}>
               <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
                 <StatCard
                   title={t('Total Users')}
@@ -430,10 +460,17 @@ const DashBoardPage = () => {
             <Grid container spacing={3}>
               <Grid size={12}>
                 <Paper sx={{ p: 3 }}>
-                  <Typography variant="h6" fontWeight={600} gutterBottom>
+                  <Typography variant="h6" gutterBottom sx={{
+                    fontWeight: 600
+                  }}>
                     {t('User Registration Trends')}
                   </Typography>
-                  <Typography variant="body2" color="text.secondary" mb={3}>
+                  <Typography
+                    variant="body2"
+                    sx={{
+                      color: "text.secondary",
+                      mb: 3
+                    }}>
                     {t('Monitor user registration over time')}
                   </Typography>
                   <Box sx={{ width: '100%', height: { xs: 300, sm: 350, md: 400, lg: 450 } }}>
@@ -467,7 +504,9 @@ const DashBoardPage = () => {
               setPeriod={setRevenuePeriod}
             />
             
-            <Grid container spacing={3} mb={4}>
+            <Grid container spacing={3} sx={{
+              mb: 4
+            }}>
               <Grid size={{ xs: 12, sm: 6, lg: 3 }}>
                 <StatCard
                   title={t('Total Revenue')}
@@ -529,10 +568,17 @@ const DashBoardPage = () => {
               <Grid container spacing={3}>
                 <Grid size={12}>
                   <Paper sx={{ p: 3 }}>
-                    <Typography variant="h6" fontWeight={600} gutterBottom>
+                    <Typography variant="h6" gutterBottom sx={{
+                      fontWeight: 600
+                    }}>
                       {t('Revenue Trend Analysis')}
                     </Typography>
-                    <Typography variant="body2" color="text.secondary" mb={3}>
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        color: "text.secondary",
+                        mb: 3
+                      }}>
                       {t('Track your revenue performance over time')}
                     </Typography>
                     <Box sx={{ width: '100%', height: { xs: 300, sm: 350, md: 400, lg: 450 } }}>
@@ -562,8 +608,16 @@ const DashBoardPage = () => {
         {/* SECTION 4: UPGRADE REQUESTS */}
         {upgradeRequests && upgradeRequests.upgradeRequests && upgradeRequests.upgradeRequests.length > 0 && (
           <Paper sx={{ p: 4, mb: 4, bgcolor: alpha(theme.palette.warning.main, 0.02) }}>
-            <Stack direction="row" justifyContent="space-between" alignItems="center" mb={3}>
-              <Stack direction="row" spacing={2} alignItems="center">
+            <Stack
+              direction="row"
+              sx={{
+                justifyContent: "space-between",
+                alignItems: "center",
+                mb: 3
+              }}>
+              <Stack direction="row" spacing={2} sx={{
+                alignItems: "center"
+              }}>
                 <Avatar
                   sx={{
                     bgcolor: alpha(theme.palette.warning.main, 0.1),
@@ -572,7 +626,9 @@ const DashBoardPage = () => {
                 >
                   <Assignment />
                 </Avatar>
-                <Typography variant="h5" fontWeight={700}>
+                <Typography variant="h5" sx={{
+                  fontWeight: 700
+                }}>
                   {t('Pending Upgrade Requests')}
                 </Typography>
               </Stack>
@@ -603,10 +659,14 @@ const DashBoardPage = () => {
                       }}
                     >
                       <TableCell data-label={t('User')}>
-                        <Typography fontWeight={500}>{request.userFullName}</Typography>
+                        <Typography sx={{
+                          fontWeight: 500
+                        }}>{request.userFullName}</Typography>
                       </TableCell>
                       <TableCell data-label={t('Email')}>
-                        <Typography color="text.secondary">{request.userEmail}</Typography>
+                        <Typography sx={{
+                          color: "text.secondary"
+                        }}>{request.userEmail}</Typography>
                       </TableCell>
                       <TableCell data-label={t('Requested Role')}>
                         <Chip
@@ -624,7 +684,9 @@ const DashBoardPage = () => {
                         />
                       </TableCell>
                       <TableCell data-label={t('Created At')}>
-                        <Typography variant="caption" color="text.secondary">
+                        <Typography variant="caption" sx={{
+                          color: "text.secondary"
+                        }}>
                           {normalizeTimestamp(request.createdAt).toLocaleString()}
                         </Typography>
                       </TableCell>

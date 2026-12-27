@@ -110,9 +110,13 @@ export default function Maintenance() {
 
               <Typography
                 variant="h6"
-                color="text.secondary"
-                sx={{ mb: 2, maxWidth: 600, mx: "auto", lineHeight: 1.8 }}
-              >
+                sx={{
+                  color: "text.secondary",
+                  mb: 2,
+                  maxWidth: 600,
+                  mx: "auto",
+                  lineHeight: 1.8
+                }}>
                 We're currently performing scheduled maintenance to improve your
                 experience. We'll be back online shortly!
               </Typography>
@@ -120,16 +124,18 @@ export default function Maintenance() {
               <Stack
                 direction="row"
                 spacing={1}
-                justifyContent="center"
-                alignItems="center"
-                sx={{ mb: 4 }}
-              >
+                sx={{
+                  justifyContent: "center",
+                  alignItems: "center",
+                  mb: 4
+                }}>
                 <AccessTimeIcon sx={{ color: "primary.main" }} />
                 <Typography
                   variant="body1"
-                  color="text.secondary"
-                  sx={{ fontWeight: 500 }}
-                >
+                  sx={{
+                    color: "text.secondary",
+                    fontWeight: 500
+                  }}>
                   Estimated downtime: 2-4 hours
                 </Typography>
               </Stack>
@@ -172,7 +178,9 @@ export default function Maintenance() {
                       >
                         {update.title}
                       </Typography>
-                      <Typography variant="body2" color="text.secondary">
+                      <Typography variant="body2" sx={{
+                        color: "text.secondary"
+                      }}>
                         {update.description}
                       </Typography>
                     </Box>
@@ -210,7 +218,9 @@ export default function Maintenance() {
                 <Stack
                   direction={{ xs: "column", sm: "row" }}
                   spacing={2}
-                  justifyContent="center"
+                  sx={{
+                    justifyContent: "center"
+                  }}
                 >
                   <Box>
                     <Typography variant="body2" sx={{ fontWeight: 600 }}>
@@ -233,9 +243,11 @@ export default function Maintenance() {
             {/* Footer Note */}
             <Typography
               variant="body2"
-              color="text.secondary"
-              sx={{ mt: 4, fontStyle: "italic" }}
-            >
+              sx={{
+                color: "text.secondary",
+                mt: 4,
+                fontStyle: "italic"
+              }}>
               Thank you for your patience and understanding. We apologize for
               any inconvenience.
             </Typography>

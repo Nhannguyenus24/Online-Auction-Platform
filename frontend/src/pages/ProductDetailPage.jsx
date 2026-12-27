@@ -63,10 +63,14 @@ const LoadingView = () => (
 
 const Stat = ({ label, value }) => (
   <Box>
-    <Typography variant="body2" color="text.secondary">
+    <Typography variant="body2" sx={{
+      color: "text.secondary"
+    }}>
       {label}
     </Typography>
-    <Typography fontWeight="bold">{value}</Typography>
+    <Typography sx={{
+      fontWeight: "bold"
+    }}>{value}</Typography>
   </Box>
 );
 
@@ -192,7 +196,12 @@ const ProductView = ({ product, bidders, user, isAuthenticated, refresh, setProd
             {product.category.name}
           </Link>
         )}
-        <Typography color="text.primary" noWrap sx={{ maxWidth: { xs: 180, md: 480 } }}>
+        <Typography
+          noWrap
+          sx={{
+            color: "text.primary",
+            maxWidth: { xs: 180, md: 480 }
+          }}>
           {product.title}
         </Typography>
       </Breadcrumbs>
@@ -210,9 +219,22 @@ const ProductView = ({ product, bidders, user, isAuthenticated, refresh, setProd
         <Card variant="outlined">
           <CardContent sx={{ p: { xs: 2, md: 3 } }}>
             <Stack spacing={2.5}>
-              <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
+              <Stack
+                direction="row"
+                spacing={1}
+                sx={{
+                  justifyContent: "space-between",
+                  alignItems: "flex-start"
+                }}>
                 <Box sx={{ minWidth: 0 }}>
-                  <Typography variant="h5" component="h1" fontWeight="bold" gutterBottom sx={{ overflowWrap: 'anywhere' }}>
+                  <Typography
+                    variant="h5"
+                    component="h1"
+                    gutterBottom
+                    sx={{
+                      fontWeight: "bold",
+                      overflowWrap: 'anywhere'
+                    }}>
                     {product.title}
                   </Typography>
                   <StatusChip status={countdown.isEnded && product.status === 'active' ? 'ended' : product.status} />
@@ -235,13 +257,19 @@ const ProductView = ({ product, bidders, user, isAuthenticated, refresh, setProd
               </Stack>
 
               <Box>
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2" sx={{
+                  color: "text.secondary"
+                }}>
                   {t(isEnded ? 'Final Price' : 'Current Bid')}
                 </Typography>
-                <Typography variant="h4" component="p" color="primary" fontWeight="bold">
+                <Typography variant="h4" component="p" color="primary" sx={{
+                  fontWeight: "bold"
+                }}>
                   {formatPrice(product.currentPrice)}
                 </Typography>
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2" sx={{
+                  color: "text.secondary"
+                }}>
                   {t('Starting price')}: {formatPrice(product.startingPrice)}
                 </Typography>
               </Box>
@@ -254,17 +282,28 @@ const ProductView = ({ product, bidders, user, isAuthenticated, refresh, setProd
                 }}
               >
                 {notStarted ? (
-                  <Typography fontWeight="bold">
+                  <Typography sx={{
+                    fontWeight: "bold"
+                  }}>
                     {t('Starts at {time}', { time: fVNDateTime(product.startTime) })} ({startsIn})
                   </Typography>
                 ) : (
-                  <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+                  <Stack
+                    direction="row"
+                    spacing={1}
+                    useFlexGap
+                    sx={{
+                      alignItems: "center",
+                      flexWrap: "wrap"
+                    }}>
                     <Typography variant="body2">{t('Time Left')}:</Typography>
                     <Countdown endTime={product.endTime} variant="body1" />
                   </Stack>
                 )}
                 {product.endTime && (
-                  <Typography variant="caption" color="text.secondary">
+                  <Typography variant="caption" sx={{
+                    color: "text.secondary"
+                  }}>
                     {t('Ends at {time}', { time: fVNDateTime(product.endTime) })}
                     {product.isAutoExtend && !isEnded && ` · ${t('Late bids extend the auction')}`}
                   </Typography>
@@ -274,7 +313,9 @@ const ProductView = ({ product, bidders, user, isAuthenticated, refresh, setProd
               {!isSeller && <BidStatus status={bidStatus} isEnded={isEnded} />}
               {orderCreated && <Alert severity="success">{t('Purchase confirmed. Your order was created.')}</Alert>}
 
-              <Stack direction="row" spacing={3} flexWrap="wrap" useFlexGap>
+              <Stack direction="row" spacing={3} useFlexGap sx={{
+                flexWrap: "wrap"
+              }}>
                 <Stat label={t('Bids')} value={formatNumber(product.bidCount)} />
                 <Stat label={t('Views')} value={formatNumber(product.viewCount)} />
                 <Stat label={t('Bid Increment')} value={formatPrice(product.bidIncrement)} />
@@ -304,21 +345,36 @@ const ProductView = ({ product, bidders, user, isAuthenticated, refresh, setProd
               )}
 
               <Divider />
-              <Stack direction="row" spacing={2} alignItems="center">
+              <Stack direction="row" spacing={2} sx={{
+                alignItems: "center"
+              }}>
                 <Avatar src={product.seller.avatar} alt="" />
                 <Box>
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>
                     {t('Seller')}
                   </Typography>
-                  <Link component={RouterLink} to={`/user/${product.sellerId}`} color="text.primary" underline="hover" fontWeight={600}>
+                  <Link
+                    component={RouterLink}
+                    to={`/user/${product.sellerId}`}
+                    underline="hover"
+                    sx={{
+                      color: "text.primary",
+                      fontWeight: 600
+                    }}>
                     {product.seller.name || t('Unknown Seller')}
                   </Link>
                   <Stack direction="row" spacing={2} sx={{ mt: 0.5 }}>
-                    <Stack direction="row" spacing={0.5} alignItems="center" aria-label={t('{n} positive reviews', { n: product.seller.positiveReviews })}>
+                    <Stack direction="row" spacing={0.5} aria-label={t('{n} positive reviews', { n: product.seller.positiveReviews })} sx={{
+                      alignItems: "center"
+                    }}>
                       <ThumbUp fontSize="small" color="success" />
                       <Typography variant="body2">{product.seller.positiveReviews}</Typography>
                     </Stack>
-                    <Stack direction="row" spacing={0.5} alignItems="center" aria-label={t('{n} negative reviews', { n: product.seller.negativeReviews })}>
+                    <Stack direction="row" spacing={0.5} aria-label={t('{n} negative reviews', { n: product.seller.negativeReviews })} sx={{
+                      alignItems: "center"
+                    }}>
                       <ThumbDown fontSize="small" color="error" />
                       <Typography variant="body2">{product.seller.negativeReviews}</Typography>
                     </Stack>
@@ -395,7 +451,9 @@ const ProductView = ({ product, bidders, user, isAuthenticated, refresh, setProd
           }}
         >
           <Box sx={{ minWidth: 0 }}>
-            <Typography fontWeight="bold" color="primary" noWrap>
+            <Typography color="primary" noWrap sx={{
+              fontWeight: "bold"
+            }}>
               {formatPrice(product.currentPrice)}
             </Typography>
             <Countdown endTime={product.endTime} />
@@ -441,7 +499,9 @@ function ProductDetailPage() {
         title={t('Sign in to view this product')}
         description={t('You will come straight back to this page.')}
         action={
-          <Stack direction="row" spacing={2} justifyContent="center">
+          <Stack direction="row" spacing={2} sx={{
+            justifyContent: "center"
+          }}>
             <Button variant="contained" component={RouterLink} to={loginPathFor(location)}>
               {t('Login')}
             </Button>

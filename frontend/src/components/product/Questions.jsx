@@ -101,16 +101,29 @@ const Questions = ({ productId, isSeller }) => {
             <Stack direction="row" spacing={2}>
               <Avatar src={item.bidder.avatar} alt="" />
               <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Stack direction="row" justifyContent="space-between" flexWrap="wrap" useFlexGap spacing={1}>
-                  <Typography fontWeight={600}>{item.bidder.name}</Typography>
-                  <Typography variant="caption" color="text.secondary">
+                <Stack
+                  direction="row"
+                  useFlexGap
+                  spacing={1}
+                  sx={{
+                    justifyContent: "space-between",
+                    flexWrap: "wrap"
+                  }}>
+                  <Typography sx={{
+                    fontWeight: 600
+                  }}>{item.bidder.name}</Typography>
+                  <Typography variant="caption" sx={{
+                    color: "text.secondary"
+                  }}>
                     {item.askedAt ? fVNDateTime(item.askedAt) : ''}
                   </Typography>
                 </Stack>
                 <Typography sx={{ mt: 0.5, overflowWrap: 'anywhere' }}>{item.question}</Typography>
                 {item.answer ? (
                   <Box sx={{ mt: 1.5, p: 1.5, bgcolor: 'primary.lighter', borderRadius: 1 }}>
-                    <Typography variant="body2" fontWeight={600}>
+                    <Typography variant="body2" sx={{
+                      fontWeight: 600
+                    }}>
                       {t("Seller's answer")}
                       {item.answeredAt ? ` · ${fVNDateTime(item.answeredAt)}` : ''}
                     </Typography>
@@ -128,7 +141,12 @@ const Questions = ({ productId, isSeller }) => {
                     />
                   </Box>
                 ) : (
-                  <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                  <Typography
+                    variant="body2"
+                    sx={{
+                      color: "text.secondary",
+                      mt: 1
+                    }}>
                     {t('Waiting for the seller to answer')}
                   </Typography>
                 )}

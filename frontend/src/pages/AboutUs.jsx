@@ -97,9 +97,12 @@ export default function AboutUs() {
             </Typography>
             <Typography
               variant="h6"
-              color="text.secondary"
-              sx={{ maxWidth: 800, mx: "auto", lineHeight: 1.8 }}
-            >
+              sx={{
+                color: "text.secondary",
+                maxWidth: 800,
+                mx: "auto",
+                lineHeight: 1.8
+              }}>
               Welcome to the future of online auctions. We've created a platform
               that brings buyers and sellers together in a secure, transparent,
               and exciting marketplace.
@@ -174,7 +177,9 @@ export default function AboutUs() {
                     <Typography variant="h6" sx={{ fontWeight: 600, mb: 2 }}>
                       {feature.title}
                     </Typography>
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="body2" sx={{
+                      color: "text.secondary"
+                    }}>
                       {feature.description}
                     </Typography>
                   </MotionCard>
@@ -198,9 +203,10 @@ export default function AboutUs() {
               </Typography>
               <Typography
                 variant="body1"
-                color="text.secondary"
-                sx={{ fontSize: "1.1rem" }}
-              >
+                sx={{
+                  color: "text.secondary",
+                  fontSize: "1.1rem"
+                }}>
                 The talented developers maintaining and improving this platform
               </Typography>
             </MotionBox>
@@ -254,9 +260,11 @@ export default function AboutUs() {
 
                       <Typography
                         variant="body1"
-                        color="text.secondary"
-                        sx={{ mb: 3, lineHeight: 1.7 }}
-                      >
+                        sx={{
+                          color: "text.secondary",
+                          mb: 3,
+                          lineHeight: 1.7
+                        }}>
                         {dev.bio}
                       </Typography>
 
@@ -274,8 +282,10 @@ export default function AboutUs() {
                         <Stack
                           direction="row"
                           spacing={1}
-                          flexWrap="wrap"
                           useFlexGap
+                          sx={{
+                            flexWrap: "wrap"
+                          }}
                         >
                           {dev.skills.map((skill, idx) => (
                             <Chip

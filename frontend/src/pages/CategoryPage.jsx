@@ -144,22 +144,29 @@ const CategoryPage = () => {
                 {parent.name}
               </Link>
             )}
-            <Typography color="text.primary">{name}</Typography>
+            <Typography sx={{
+              color: "text.primary"
+            }}>{name}</Typography>
           </Breadcrumbs>
 
           <Stack
             direction={{ xs: 'column', sm: 'row' }}
             spacing={2}
-            justifyContent="space-between"
-            alignItems={{ sm: 'center' }}
-            sx={{ mb: 2 }}
-          >
+            sx={{
+              justifyContent: "space-between",
+              alignItems: { sm: 'center' },
+              mb: 2
+            }}>
             <Box>
-              <Typography variant="h4" component="h1" fontWeight="bold">
+              <Typography variant="h4" component="h1" sx={{
+                fontWeight: "bold"
+              }}>
                 {categories.loaded ? name : <Skeleton width={220} />}
               </Typography>
               {categoryId && !loading && !result.error && (
-                <Typography color="text.secondary" role="status">
+                <Typography role="status" sx={{
+                  color: "text.secondary"
+                }}>
                   {t('{n} products found', { n: result.total })}
                 </Typography>
               )}

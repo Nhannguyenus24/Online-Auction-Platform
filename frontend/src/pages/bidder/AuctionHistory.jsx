@@ -249,10 +249,14 @@ const BidderAuctionHistoryPage = () => {
     <Page title={t('Auction History - Bidder Dashboard')}>
       <Container maxWidth="lg" sx={{ py: 4 }}>
         <Box sx={{ mb: 4 }}>
-          <Typography variant="h4" component="h1" gutterBottom fontWeight={700}>
+          <Typography variant="h4" component="h1" gutterBottom sx={{
+            fontWeight: 700
+          }}>
             {t('Auction History')}
           </Typography>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>
             {t('View your complete bidding history and track your auction activity')}
           </Typography>
         </Box>
@@ -266,7 +270,14 @@ const BidderAuctionHistoryPage = () => {
               borderRadius: '12px 12px 0 0',
             }}
           >
-            <Typography variant="h5" fontWeight="bold" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Typography
+              variant="h5"
+              sx={{
+                fontWeight: "bold",
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1
+              }}>
               <History /> {t('Bidding History')}
             </Typography>
           </Box>
@@ -332,10 +343,17 @@ const BidderAuctionHistoryPage = () => {
             ) : filteredBids.length === 0 ? (
               <Box sx={{ textAlign: 'center', py: 8, px: 3 }}>
                 <History sx={{ fontSize: 64, color: 'grey.300', mb: 2 }} />
-                <Typography variant="h6" color="text.secondary" gutterBottom>
+                <Typography variant="h6" gutterBottom sx={{
+                  color: "text.secondary"
+                }}>
                   {t('No Bidding History')}
                 </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                <Typography
+                  variant="body2"
+                  sx={{
+                    color: "text.secondary",
+                    mb: 2
+                  }}>
                   {tabValue === 1
                     ? t('You have no active bids at the moment.')
                     : tabValue === 2
@@ -402,14 +420,21 @@ const BidderAuctionHistoryPage = () => {
                                 }}
                               />
                               <Box>
-                                <Typography variant="body2" fontWeight={600} sx={{ mb: 0.5 }}>
+                                <Typography
+                                  variant="body2"
+                                  sx={{
+                                    fontWeight: 600,
+                                    mb: 0.5
+                                  }}>
                                   {bid.title}
                                 </Typography>
                               </Box>
                             </Box>
                           </TableCell>
                           <TableCell data-label={t('Your Bid')} align="center">
-                            <Typography variant="body2" fontWeight={600} color="primary">
+                            <Typography variant="body2" color="primary" sx={{
+                              fontWeight: 600
+                            }}>
                               {formatPrice(bid.myBid)}
                             </Typography>
                           </TableCell>
@@ -417,7 +442,9 @@ const BidderAuctionHistoryPage = () => {
                             <Chip label={t(status.label)} color={status.color} size="small" />
                           </TableCell>
                           <TableCell data-label={t('Bid Date')} align="center">
-                            <Typography variant="caption" color="text.secondary">
+                            <Typography variant="caption" sx={{
+                              color: "text.secondary"
+                            }}>
                               {fVNDate(bid.bidDate)}
                             </Typography>
                           </TableCell>
@@ -456,7 +483,9 @@ const BidderAuctionHistoryPage = () => {
                 }}
               >
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>
                     {t('Showing')} {pagination.currentSize} {t('of')} {pagination.totalItems} {t('items')}
                   </Typography>
                   <FormControl size="small" sx={{ minWidth: 120 }}>
@@ -475,7 +504,9 @@ const BidderAuctionHistoryPage = () => {
                 </Box>
 
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>
                     {t('Page')} {pagination.currentPage} {t('of')} {pagination.totalPages}
                   </Typography>
                   <Pagination

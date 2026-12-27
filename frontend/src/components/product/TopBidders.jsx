@@ -81,7 +81,9 @@ const TopBidders = ({ productId, bidders, userId, isSeller, onChanged }) => {
                   sx={{ bgcolor: index === 0 ? 'success.lighter' : undefined, opacity: rejected ? 0.6 : 1 }}
                 >
                   <TableCell data-label={t('Rank')}>
-                    <Stack direction="row" spacing={1} alignItems="center">
+                    <Stack direction="row" spacing={1} sx={{
+                      alignItems: "center"
+                    }}>
                       <strong>#{index + 1}</strong>
                       {index === 0 && <Chip label={t('Leading')} color="success" size="small" />}
                     </Stack>

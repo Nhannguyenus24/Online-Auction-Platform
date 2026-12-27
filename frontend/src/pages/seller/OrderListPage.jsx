@@ -9,7 +9,9 @@ const SellerOrderListPage = () => {
         <Typography variant="h4" component="h1" gutterBottom>
           {t('Order Management')}
         </Typography>
-        <Typography variant="body1" color="text.secondary">
+        <Typography variant="body1" sx={{
+          color: "text.secondary"
+        }}>
           {t('Order list page is under development.')}
         </Typography>
       </Box>

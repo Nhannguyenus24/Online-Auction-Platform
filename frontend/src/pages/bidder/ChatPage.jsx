@@ -322,17 +322,23 @@ const BidderChatPage = () => {
       <Page title={t('Chat - Bidder')}>
         <Container maxWidth="lg" sx={{ py: 2 }}>
           <Box sx={{ mb: 3 }}>
-            <Typography variant="h4" component="h1" gutterBottom fontWeight={700}>
+            <Typography variant="h4" component="h1" gutterBottom sx={{
+              fontWeight: 700
+            }}>
               {t('Chat with Sellers')}
             </Typography>
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>
               {t('Communicate with sellers about your orders')}
             </Typography>
           </Box>
 
           <Card elevation={0} sx={{ borderRadius: 3, overflow: 'hidden', border: '1px solid', borderColor: 'divider' }}>
             <Box sx={{ p: 2, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'white' }}>
-              <Typography variant="h6" fontWeight={600}>
+              <Typography variant="h6" sx={{
+                fontWeight: 600
+              }}>
                 {t('Conversations')}
               </Typography>
               </Box>
@@ -352,7 +358,9 @@ const BidderChatPage = () => {
                   </Box>
                 ) : conversations.length === 0 ? (
                   <Box sx={{ textAlign: 'center', py: 4 }}>
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="body2" sx={{
+                      color: "text.secondary"
+                    }}>
                       {t('There is no conversation yet')}
                     </Typography>
                   </Box>
@@ -371,7 +379,9 @@ const BidderChatPage = () => {
                   >
                     <ListItemText
                       primary={
-                        <Typography variant="subtitle2" fontWeight={conversation.unreadCount > 0 ? 600 : 400}>
+                        <Typography variant="subtitle2" sx={{
+                          fontWeight: conversation.unreadCount > 0 ? 600 : 400
+                        }}>
                           {conversation.seller.name}
                         </Typography>
                       }
@@ -392,13 +402,17 @@ const BidderChatPage = () => {
                             {conversation.lastMessage.text}
                           </Typography>
                           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                            <Typography component="span" variant="caption" color="text.secondary">
+                            <Typography component="span" variant="caption" sx={{
+                              color: "text.secondary"
+                            }}>
                               {getTimeDisplay(conversation.lastMessage.time)}
                             </Typography>
                           </Box>
                         </Box>
                       }
-                      secondaryTypographyProps={{ component: 'div' }}
+                      slotProps={{
+                        secondary: { component: 'div' }
+                      }}
                     />
                     </ListItemButton>
                   </ListItem>
@@ -447,10 +461,14 @@ const BidderChatPage = () => {
               <ArrowBack />
             </IconButton>
             <Box sx={{ flex: 1 }}>
-              <Typography variant="subtitle1" fontWeight={600}>
+              <Typography variant="subtitle1" sx={{
+                fontWeight: 600
+              }}>
                 {selectedConversation.seller.name}
               </Typography>
-              <Typography variant="caption" color="text.secondary">
+              <Typography variant="caption" sx={{
+                color: "text.secondary"
+              }}>
                 {t('Order:')} {selectedConversation.orderId} • {formatPrice(selectedConversation.amount)}
               </Typography>
             </Box>
@@ -487,7 +505,9 @@ const BidderChatPage = () => {
               </Box>
             ) : messages.length === 0 ? (
               <Box sx={{ textAlign: 'center', py: 8 }}>
-                <Typography variant="body1" color="text.secondary">
+                <Typography variant="body1" sx={{
+                  color: "text.secondary"
+                }}>
                   {t('No messages yet. Start the conversation!')}
                 </Typography>
               </Box>
@@ -533,7 +553,12 @@ const BidderChatPage = () => {
                         </Paper>
                         {showTime && (
                           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.5, px: 1 }}>
-                            <Typography variant="caption" color="text.secondary" fontSize="0.7rem">
+                            <Typography
+                              variant="caption"
+                              sx={{
+                                color: "text.secondary",
+                                fontSize: "0.7rem"
+                              }}>
                               {getTimeDisplay(msg.time)}
                             </Typography>
                             {self && (
@@ -565,7 +590,9 @@ const BidderChatPage = () => {
               bgcolor: 'white',
             }}
           >
-            <Stack direction="row" spacing={1.5} alignItems="center">
+            <Stack direction="row" spacing={1.5} sx={{
+              alignItems: "center"
+            }}>
               <TextField
                 fullWidth
                 multiline

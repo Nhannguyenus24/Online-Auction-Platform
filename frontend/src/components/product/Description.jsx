@@ -48,7 +48,12 @@ const Description = ({ productId, html, isSeller, onUpdated }) => {
         {isSeller &&
           (editing ? (
             <Box sx={{ mt: 3 }}>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+              <Typography
+                variant="body2"
+                sx={{
+                  color: "text.secondary",
+                  mb: 1
+                }}>
                 {t('New text is added below the existing description.')}
               </Typography>
               <RichTextEditor

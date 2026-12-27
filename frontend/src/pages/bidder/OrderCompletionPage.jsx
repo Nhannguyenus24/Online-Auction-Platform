@@ -365,10 +365,14 @@ const BidderOrderCompletionPage = () => {
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
             <EmojiEvents sx={{ fontSize: 40, color: 'primary.main' }} />
             <Box>
-              <Typography variant="h4" fontWeight="bold" gutterBottom>
+              <Typography variant="h4" gutterBottom sx={{
+                fontWeight: "bold"
+              }}>
                 {t('Complete Your Order')}
               </Typography>
-              <Typography variant="body2" component="div" color="text.secondary">
+              <Typography variant="body2" component="div" sx={{
+                color: "text.secondary"
+              }}>
                 {t('Order ID:')} {order.id} • <StatusChip type="order" status={order.status} />
               </Typography>
             </Box>
@@ -389,16 +393,22 @@ const BidderOrderCompletionPage = () => {
                   {/* Step 0: Payment */}
                   <Step>
                     <StepLabel
-                      StepIconComponent={() => (
-                        <Avatar sx={{ bgcolor: activeStep >= 0 ? 'primary.main' : 'grey.300' }}>
-                          <Payment />
-                        </Avatar>
-                      )}
+                      slots={{
+                        stepIcon: () => (
+                          <Avatar sx={{ bgcolor: activeStep >= 0 ? 'primary.main' : 'grey.300' }}>
+                            <Payment />
+                          </Avatar>
+                        )
+                      }}
                     >
-                      <Typography variant="h6" fontWeight="bold">
+                      <Typography variant="h6" sx={{
+                        fontWeight: "bold"
+                      }}>
                         {t('Step 1: Payment')}
                       </Typography>
-                      <Typography variant="body2" color="text.secondary">
+                      <Typography variant="body2" sx={{
+                        color: "text.secondary"
+                      }}>
                         {t('Complete payment for your won item')}
                       </Typography>
                     </StepLabel>
@@ -463,7 +473,13 @@ const BidderOrderCompletionPage = () => {
 
                           {paymentMethod === 'stripe' ? (
                             <Box>
-                              <Typography variant="subtitle2" color="text.secondary" gutterBottom sx={{ mb: 2 }}>
+                              <Typography
+                                variant="subtitle2"
+                                gutterBottom
+                                sx={{
+                                  color: "text.secondary",
+                                  mb: 2
+                                }}>
                                 {t('Enter your card details securely')}
                               </Typography>
                               <Elements stripe={stripePromise}>
@@ -491,7 +507,9 @@ const BidderOrderCompletionPage = () => {
                         <Box sx={{ mt: 2, p: 2, bgcolor: 'success.lighter', borderRadius: 2 }}>
                           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                             <CheckCircle color="success" />
-                            <Typography variant="body2" fontWeight="bold">
+                            <Typography variant="body2" sx={{
+                              fontWeight: "bold"
+                            }}>
                               {t('Payment completed via')} {order.paymentMethod}
                             </Typography>
                           </Box>
@@ -503,16 +521,22 @@ const BidderOrderCompletionPage = () => {
                   {/* Step 1: Shipping Address */}
                   <Step>
                     <StepLabel
-                      StepIconComponent={() => (
-                        <Avatar sx={{ bgcolor: activeStep >= 1 ? 'primary.main' : 'grey.300' }}>
-                          <LocalShipping />
-                        </Avatar>
-                      )}
+                      slots={{
+                        stepIcon: () => (
+                          <Avatar sx={{ bgcolor: activeStep >= 1 ? 'primary.main' : 'grey.300' }}>
+                            <LocalShipping />
+                          </Avatar>
+                        )
+                      }}
                     >
-                      <Typography variant="h6" fontWeight="bold">
+                      <Typography variant="h6" sx={{
+                        fontWeight: "bold"
+                      }}>
                         {t('Step 2: Shipping Address')}
                       </Typography>
-                      <Typography variant="body2" color="text.secondary">
+                      <Typography variant="body2" sx={{
+                        color: "text.secondary"
+                      }}>
                         {t('Provide your shipping address')}
                       </Typography>
                     </StepLabel>
@@ -601,7 +625,9 @@ const BidderOrderCompletionPage = () => {
                         <Box sx={{ mt: 2, p: 2, bgcolor: 'success.lighter', borderRadius: 2 }}>
                           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
                             <CheckCircle color="success" />
-                            <Typography variant="body2" fontWeight="bold">
+                            <Typography variant="body2" sx={{
+                              fontWeight: "bold"
+                            }}>
                               {t('Shipping Address Submitted')}
                             </Typography>
                           </Box>
@@ -622,16 +648,22 @@ const BidderOrderCompletionPage = () => {
                   {/* Step 2: Seller Confirmation */}
                   <Step>
                     <StepLabel
-                      StepIconComponent={() => (
-                        <Avatar sx={{ bgcolor: activeStep >= 2 ? 'primary.main' : 'grey.300' }}>
-                          <Receipt />
-                        </Avatar>
-                      )}
+                      slots={{
+                        stepIcon: () => (
+                          <Avatar sx={{ bgcolor: activeStep >= 2 ? 'primary.main' : 'grey.300' }}>
+                            <Receipt />
+                          </Avatar>
+                        )
+                      }}
                     >
-                      <Typography variant="h6" fontWeight="bold">
+                      <Typography variant="h6" sx={{
+                        fontWeight: "bold"
+                      }}>
                         {t('Step 3: Seller Confirmation')}
                       </Typography>
-                      <Typography variant="body2" color="text.secondary">
+                      <Typography variant="body2" sx={{
+                        color: "text.secondary"
+                      }}>
                         {t('Waiting for seller to confirm payment and provide shipping invoice')}
                       </Typography>
                     </StepLabel>
@@ -640,7 +672,9 @@ const BidderOrderCompletionPage = () => {
                         <Box sx={{ mt: 2, p: 2, bgcolor: 'success.lighter', borderRadius: 2 }}>
                           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
                             <CheckCircle color="success" />
-                            <Typography variant="body2" fontWeight="bold">
+                            <Typography variant="body2" sx={{
+                              fontWeight: "bold"
+                            }}>
                               {t('Seller Confirmed Payment')}
                             </Typography>
                           </Box>
@@ -663,16 +697,22 @@ const BidderOrderCompletionPage = () => {
                   {/* Step 3: Receive Confirmation */}
                   <Step>
                     <StepLabel
-                      StepIconComponent={() => (
-                        <Avatar sx={{ bgcolor: activeStep >= 3 ? 'primary.main' : 'grey.300' }}>
-                          <ShoppingBag />
-                        </Avatar>
-                      )}
+                      slots={{
+                        stepIcon: () => (
+                          <Avatar sx={{ bgcolor: activeStep >= 3 ? 'primary.main' : 'grey.300' }}>
+                            <ShoppingBag />
+                          </Avatar>
+                        )
+                      }}
                     >
-                      <Typography variant="h6" fontWeight="bold">
+                      <Typography variant="h6" sx={{
+                        fontWeight: "bold"
+                      }}>
                         {t('Step 4: Receive Confirmation')}
                       </Typography>
-                      <Typography variant="body2" color="text.secondary">
+                      <Typography variant="body2" sx={{
+                        color: "text.secondary"
+                      }}>
                         {t('Confirm you received the item')}
                       </Typography>
                     </StepLabel>
@@ -697,7 +737,9 @@ const BidderOrderCompletionPage = () => {
                         <Box sx={{ mt: 2, p: 2, bgcolor: 'success.lighter', borderRadius: 2 }}>
                           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                             <CheckCircle color="success" />
-                            <Typography variant="body2" fontWeight="bold">
+                            <Typography variant="body2" sx={{
+                              fontWeight: "bold"
+                            }}>
                               {t('Item received confirmed')}
                             </Typography>
                           </Box>
@@ -709,16 +751,22 @@ const BidderOrderCompletionPage = () => {
                   {/* Step 4: Rating */}
                   <Step>
                     <StepLabel
-                      StepIconComponent={() => (
-                        <Avatar sx={{ bgcolor: activeStep >= 4 ? 'primary.main' : 'grey.300' }}>
-                          <Star />
-                        </Avatar>
-                      )}
+                      slots={{
+                        stepIcon: () => (
+                          <Avatar sx={{ bgcolor: activeStep >= 4 ? 'primary.main' : 'grey.300' }}>
+                            <Star />
+                          </Avatar>
+                        )
+                      }}
                     >
-                      <Typography variant="h6" fontWeight="bold">
+                      <Typography variant="h6" sx={{
+                        fontWeight: "bold"
+                      }}>
                         {t('Step 5: Rate Transaction')}
                       </Typography>
-                      <Typography variant="body2" color="text.secondary">
+                      <Typography variant="body2" sx={{
+                        color: "text.secondary"
+                      }}>
                         {t('Rate your transaction experience')}
                       </Typography>
                     </StepLabel>
@@ -726,7 +774,9 @@ const BidderOrderCompletionPage = () => {
                       {activeStep === 4 ? (
                         <Box sx={{ mt: 2 }}>
                           <Box sx={{ mb: 3 }}>
-                            <Typography variant="subtitle1" gutterBottom fontWeight="bold">
+                            <Typography variant="subtitle1" gutterBottom sx={{
+                              fontWeight: "bold"
+                            }}>
                               {t('Rate Seller:')} {order.seller?.name || t('Seller')}
                             </Typography>
                             <ToggleButtonGroup
@@ -768,7 +818,9 @@ const BidderOrderCompletionPage = () => {
                         <Box sx={{ mt: 2, p: 2, bgcolor: 'success.lighter', borderRadius: 2 }}>
                           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
                             <CheckCircle color="success" />
-                            <Typography variant="body2" fontWeight="bold">
+                            <Typography variant="body2" sx={{
+                              fontWeight: "bold"
+                            }}>
                               {t('Rating Submitted')}
                             </Typography>
                           </Box>
@@ -785,13 +837,22 @@ const BidderOrderCompletionPage = () => {
                 {activeStep === 5 && (
                   <Box sx={{ mt: 4, p: 4, bgcolor: 'success.lighter', borderRadius: 2, textAlign: 'center' }}>
                     <CheckCircle sx={{ fontSize: 64, color: 'success.main', mb: 2 }} />
-                    <Typography variant="h5" fontWeight="bold" gutterBottom>
+                    <Typography variant="h5" gutterBottom sx={{
+                      fontWeight: "bold"
+                    }}>
                       {t('Order Completed!')}
                     </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        color: "text.secondary",
+                        mb: 3
+                      }}>
                       {t('Thank you for completing your order. We hope you enjoy your purchase!')}
                     </Typography>
-                    <Stack direction="row" spacing={2} justifyContent="center">
+                    <Stack direction="row" spacing={2} sx={{
+                      justifyContent: "center"
+                    }}>
                       <Button variant="outlined" onClick={() => navigate('/bidder/orders')}>
                         {t('Back to My Orders')}
                       </Button>
@@ -809,7 +870,9 @@ const BidderOrderCompletionPage = () => {
           <Grid size={{ xs: 12, md: 4 }}>
             <Card sx={{ position: 'sticky', top: 20, border: '1px solid', borderColor: 'divider', borderRadius: 3 }} elevation={0}>
               <CardContent sx={{ p: 3 }}>
-                <Typography variant="h6" fontWeight="bold" gutterBottom>
+                <Typography variant="h6" gutterBottom sx={{
+                  fontWeight: "bold"
+                }}>
                   {t('Order Summary')}
                 </Typography>
                 <Divider sx={{ my: 2 }} />
@@ -828,10 +891,14 @@ const BidderOrderCompletionPage = () => {
                     }}
                   />
                   <Box sx={{ flex: 1 }}>
-                    <Typography variant="body2" fontWeight="bold" gutterBottom>
+                    <Typography variant="body2" gutterBottom sx={{
+                      fontWeight: "bold"
+                    }}>
                       {order.productTitle}
                     </Typography>
-                    <Typography variant="caption" color="text.secondary">
+                    <Typography variant="caption" sx={{
+                      color: "text.secondary"
+                    }}>
                       {order.wonDate ? t('Won on {date}', { date: fVNDate(order.wonDate) }) : t('Won item')}
                     </Typography>
                   </Box>
@@ -841,18 +908,26 @@ const BidderOrderCompletionPage = () => {
 
                 <Box sx={{ mb: 2 }}>
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="body2" sx={{
+                      color: "text.secondary"
+                    }}>
                       {t('Winning Price')}
                     </Typography>
-                    <Typography variant="body2" fontWeight={500}>
+                    <Typography variant="body2" sx={{
+                      fontWeight: 500
+                    }}>
                       {formatPrice(order.winningPrice)}
                     </Typography>
                   </Box>
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="body2" sx={{
+                      color: "text.secondary"
+                    }}>
                       {t('Shipping Fee')}
                     </Typography>
-                    <Typography variant="body2" fontWeight={500}>
+                    <Typography variant="body2" sx={{
+                      fontWeight: 500
+                    }}>
                       {formatPrice(order.shippingFee)}
                     </Typography>
                   </Box>
@@ -861,10 +936,14 @@ const BidderOrderCompletionPage = () => {
                 <Divider sx={{ my: 2 }} />
 
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 3 }}>
-                  <Typography variant="h6" fontWeight="bold">
+                  <Typography variant="h6" sx={{
+                    fontWeight: "bold"
+                  }}>
                     {t('Total')}
                   </Typography>
-                  <Typography variant="h6" fontWeight="bold" color="primary">
+                  <Typography variant="h6" color="primary" sx={{
+                    fontWeight: "bold"
+                  }}>
                     {formatPrice(order.totalAmount)}
                   </Typography>
                 </Box>
@@ -872,14 +951,18 @@ const BidderOrderCompletionPage = () => {
                 <Divider sx={{ my: 2 }} />
 
                 <Box>
-                  <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
+                  <Typography variant="subtitle2" gutterBottom sx={{
+                    fontWeight: "bold"
+                  }}>
                     {t('Seller Information')}
                   </Typography>
                   {order.seller && (
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mt: 1 }}>
                       <Avatar src={order.seller.avatar || order.seller.avatarUrl} sx={{ width: 40, height: 40 }} />
                       <Box>
-                        <Typography variant="body2" fontWeight="bold">
+                        <Typography variant="body2" sx={{
+                          fontWeight: "bold"
+                        }}>
                           {order.seller.name || t('Seller')}
                         </Typography>
                         {order.seller.rating && (

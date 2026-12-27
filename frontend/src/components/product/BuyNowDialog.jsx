@@ -35,13 +35,17 @@ const BuyNowDialog = ({ product, onClose, onSubmit }) => {
       <DialogContent>
         <Stack spacing={2}>
           <Typography>{product.title}</Typography>
-          <Typography variant="h4" component="p" color="primary" fontWeight="bold">
+          <Typography variant="h4" component="p" color="primary" sx={{
+            fontWeight: "bold"
+          }}>
             {formatPrice(product.buyNowPrice)}
           </Typography>
           <Alert severity="info">
             {t('This ends the auction immediately and creates your order.')}
           </Alert>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>
             {t('Your positive reviews must be more than 4 times your negative reviews to use Buy Now.')}
           </Typography>
           {error && <Alert severity="error">{t(error)}</Alert>}

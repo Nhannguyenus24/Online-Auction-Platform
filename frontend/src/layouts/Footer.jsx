@@ -51,11 +51,19 @@ const Footer = () => {
           <Grid size={{ xs: 12, md: 4 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
               <Gavel sx={{ fontSize: 32, color: 'primary.main' }} />
-              <Typography variant="h5" fontWeight="bold">
+              <Typography variant="h5" sx={{
+                fontWeight: "bold"
+              }}>
                 {t('Auction Platform')}
               </Typography>
             </Box>
-            <Typography variant="body2" color="grey.400" sx={{ mb: 3, lineHeight: 1.8 }}>
+            <Typography
+              variant="body2"
+              sx={{
+                color: "grey.400",
+                mb: 3,
+                lineHeight: 1.8
+              }}>
               {t('Vietnam\'s leading online auction platform. Connecting bidders and sellers with thousands of high-quality products every day.')}
             </Typography>
             
@@ -63,19 +71,25 @@ const Footer = () => {
             <Stack spacing={1.5}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                 <Email sx={{ fontSize: 20, color: 'primary.main' }} />
-                <Typography variant="body2" color="grey.400">
+                <Typography variant="body2" sx={{
+                  color: "grey.400"
+                }}>
                   {t('nhannguyentrong355@gmail.com')}
                 </Typography>
               </Box>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                 <Phone sx={{ fontSize: 20, color: 'primary.main' }} />
-                <Typography variant="body2" color="grey.400">
+                <Typography variant="body2" sx={{
+                  color: "grey.400"
+                }}>
                   0888334107 (8:00 - 18:00)
                 </Typography>
               </Box>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                 <LocationOn sx={{ fontSize: 20, color: 'primary.main' }} />
-                <Typography variant="body2" color="grey.400">
+                <Typography variant="body2" sx={{
+                  color: "grey.400"
+                }}>
                   {t('237 Nguyen Van Cu, District 5, Ho Chi Minh City')}
                 </Typography>
               </Box>
@@ -87,7 +101,13 @@ const Footer = () => {
             <Grid container spacing={3}>
               {/* Company */}
               <Grid size={{ xs: 6, sm: 3 }}>
-                <Typography variant="h6" fontWeight="bold" gutterBottom sx={{ mb: 2 }}>
+                <Typography
+                  variant="h6"
+                  gutterBottom
+                  sx={{
+                    fontWeight: "bold",
+                    mb: 2
+                  }}>
                   {t('Company')}
                 </Typography>
                 <Stack spacing={1.5}>
@@ -115,7 +135,13 @@ const Footer = () => {
 
               {/* Support */}
               <Grid size={{ xs: 6, sm: 3 }}>
-                <Typography variant="h6" fontWeight="bold" gutterBottom sx={{ mb: 2 }}>
+                <Typography
+                  variant="h6"
+                  gutterBottom
+                  sx={{
+                    fontWeight: "bold",
+                    mb: 2
+                  }}>
                   {t('Support')}
                 </Typography>
                 <Stack spacing={1.5}>
@@ -143,7 +169,13 @@ const Footer = () => {
 
               {/* Policies */}
               <Grid size={{ xs: 6, sm: 3 }}>
-                <Typography variant="h6" fontWeight="bold" gutterBottom sx={{ mb: 2 }}>
+                <Typography
+                  variant="h6"
+                  gutterBottom
+                  sx={{
+                    fontWeight: "bold",
+                    mb: 2
+                  }}>
                   {t('Policies')}
                 </Typography>
                 <Stack spacing={1.5}>
@@ -185,7 +217,9 @@ const Footer = () => {
           }}
         >
           {/* Copyright */}
-          <Typography variant="body2" color="grey.500">
+          <Typography variant="body2" sx={{
+            color: "grey.500"
+          }}>
             © {new Date().getFullYear()} {t('Auction Platform. All rights reserved.')}
           </Typography>
 

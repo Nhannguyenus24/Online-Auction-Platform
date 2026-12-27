@@ -61,10 +61,12 @@ const ConsentDialog = ({
       onClose={handleClose}
       maxWidth={maxWidth}
       fullWidth
-      PaperProps={{
-        sx: {
-          borderRadius: 2,
-        },
+      slotProps={{
+        paper: {
+          sx: {
+            borderRadius: 2,
+          },
+        }
       }}
     >
       <DialogTitle
@@ -75,7 +77,9 @@ const ConsentDialog = ({
           pb: 2,
         }}
       >
-        <Typography variant="h6" fontWeight="bold">
+        <Typography variant="h6" sx={{
+          fontWeight: "bold"
+        }}>
           {title}
         </Typography>
         {showCloseButton && (
@@ -119,12 +123,11 @@ const ConsentDialog = ({
           {typeof content === 'string' ? (
             <Typography
               variant="body2"
-              color="text.secondary"
               sx={{
+                color: "text.secondary",
                 whiteSpace: 'pre-line',
-                lineHeight: 1.8,
-              }}
-            >
+                lineHeight: 1.8
+              }}>
               {content}
             </Typography>
           ) : (
@@ -142,7 +145,9 @@ const ConsentDialog = ({
               />
             }
             label={
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" sx={{
+                color: "text.secondary"
+              }}>
                 {checkboxLabel}
               </Typography>
             }

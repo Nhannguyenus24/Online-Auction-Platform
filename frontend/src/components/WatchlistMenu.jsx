@@ -31,7 +31,14 @@ const WatchlistMenu = ({ anchorEl, open, onClose, items, itemCount, loading, sho
       anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
       slotProps={{ paper: { sx: { mt: 1, width: 360, maxHeight: 450 } } }}
     >
-      <Typography variant="h6" component="p" fontWeight="bold" sx={{ px: 2, py: 1.5 }}>
+      <Typography
+        variant="h6"
+        component="p"
+        sx={{
+          fontWeight: "bold",
+          px: 2,
+          py: 1.5
+        }}>
         {t('Watchlist')} ({itemCount})
       </Typography>
       <Divider />
@@ -41,28 +48,45 @@ const WatchlistMenu = ({ anchorEl, open, onClose, items, itemCount, loading, sho
           <Skeleton height={60} />
         </Box>
       ) : items.length === 0 ? (
-        <Typography variant="body2" color="text.secondary" sx={{ p: 4, textAlign: 'center' }}>
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            p: 4,
+            textAlign: 'center'
+          }}>
           {t('Your watchlist is empty')}
         </Typography>
       ) : (
         items.map((item) => (
-          <Stack key={item.id} direction="row" spacing={2} alignItems="center" sx={{ px: 2, py: 1.5 }}>
+          <Stack
+            key={item.id}
+            direction="row"
+            spacing={2}
+            sx={{
+              alignItems: "center",
+              px: 2,
+              py: 1.5
+            }}>
             <ProductImage src={getProductImage(item)} sx={{ width: 56, height: 56, borderRadius: 1 }} />
             <Box sx={{ flexGrow: 1, minWidth: 0 }}>
               <Link
                 component={RouterLink}
                 to={`/product/${item.id}`}
                 onClick={onClose}
-                color="text.primary"
                 underline="hover"
                 variant="body2"
-                fontWeight={600}
                 noWrap
-                sx={{ display: 'block' }}
-              >
+                sx={{
+                  color: "text.primary",
+                  fontWeight: 600,
+                  display: 'block'
+                }}>
                 {item.title}
               </Link>
-              <Typography variant="body2" color="primary" fontWeight="bold">
+              <Typography variant="body2" color="primary" sx={{
+                fontWeight: "bold"
+              }}>
                 {formatPrice(item.currentPrice || item.price || 0)}
               </Typography>
             </Box>
@@ -81,7 +105,9 @@ const WatchlistMenu = ({ anchorEl, open, onClose, items, itemCount, loading, sho
         <>
           <Divider />
           <Box sx={{ p: 1.5, textAlign: 'center' }}>
-            <Link component={RouterLink} to="/bidder/watchlist" onClick={onClose} fontWeight="bold" variant="body2">
+            <Link component={RouterLink} to="/bidder/watchlist" onClick={onClose} variant="body2" sx={{
+              fontWeight: "bold"
+            }}>
               {t('View Full Watchlist')}
             </Link>
           </Box>
