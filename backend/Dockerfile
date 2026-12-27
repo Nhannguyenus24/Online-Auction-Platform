@@ -9,7 +9,7 @@ RUN --mount=type=cache,target=/root/.m2 \
     && mv "${SERVICE_NAME}/target/${SERVICE_NAME}-service-1.0.0.jar" app.jar \
     && java -Djarmode=tools -jar app.jar extract --layers --launcher --destination layers
 
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 RUN apt-get update && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/* && useradd --system --uid 10001 appuser
 WORKDIR /app
