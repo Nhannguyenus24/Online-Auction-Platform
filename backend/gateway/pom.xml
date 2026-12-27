@@ -132,7 +132,7 @@
         <dependency>
             <groupId>com.stripe</groupId>
             <artifactId>stripe-java</artifactId>
-            <version>24.16.0</version>
+            <version>35.0.0</version>
         </dependency>
 
 		<!-- Loki Logback Appender for centralized logging -->
