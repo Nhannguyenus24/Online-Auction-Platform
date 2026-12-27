@@ -56,9 +56,16 @@ const BidDialog = ({ product, isLeading, onClose, onSubmit }) => {
         <DialogTitle id="bid-title">{t('Place a Bid')}</DialogTitle>
         <DialogContent>
           <Stack spacing={2.5}>
-            <Stack direction="row" justifyContent="space-between" alignItems="flex-end">
+            <Stack
+              direction="row"
+              sx={{
+                justifyContent: "space-between",
+                alignItems: "flex-end"
+              }}>
               <Box>
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2" sx={{
+                  color: "text.secondary"
+                }}>
                   {t('Current Bid')}
                 </Typography>
                 <Typography variant="h6" component="p">
@@ -81,11 +88,15 @@ const BidDialog = ({ product, isLeading, onClose, onSubmit }) => {
                   : t('Minimum bid: {price}', { price: formatPrice(minimum) })
               }
             />
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>
               {t('We bid for you, only as much as needed to stay ahead, up to this amount.')}
             </Typography>
             {suggestions.length > 0 && (
-              <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+              <Stack direction="row" spacing={1} useFlexGap sx={{
+                flexWrap: "wrap"
+              }}>
                 {suggestions.map((value) => (
                   <Chip
                     key={value}

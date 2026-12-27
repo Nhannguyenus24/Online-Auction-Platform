@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.grpc.server.service.GrpcService;
 
+import com.auction.grpc.GrpcErrorHandler;
 import com.auction.proto.admin.user.*;
 
 import reactor.core.publisher.Mono;
@@ -73,7 +74,7 @@ public class AdminGrpcService extends ReactorAdminUserServiceGrpc.AdminUserServi
                     log.error("Approve upgrade request error: {}", e.getMessage());
                     return Mono.just(ApproveUpgradeRequestResponse.newBuilder()
                         .setSuccess(false)
-                        .setMessage("Error: " + e.getMessage())
+                        .setMessage("Error: " + GrpcErrorHandler.publicMessage(e))
                         .build());
                 })
         );

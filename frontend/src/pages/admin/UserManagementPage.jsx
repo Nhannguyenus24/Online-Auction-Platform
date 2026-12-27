@@ -357,7 +357,12 @@ const UserManagementPage = () => {
   const renderUsersTable = () => {
     if (loading) {
       return (
-        <Box display="flex" justifyContent="center" py={8}>
+        <Box
+          sx={{
+            display: "flex",
+            justifyContent: "center",
+            py: 8
+          }}>
           <CircularProgress />
         </Box>
       );
@@ -365,11 +370,22 @@ const UserManagementPage = () => {
 
     if (users.length === 0) {
       return (
-        <Box py={8} textAlign="center">
-          <Typography variant="h6" color="text.secondary">
+        <Box
+          sx={{
+            py: 8,
+            textAlign: "center"
+          }}>
+          <Typography variant="h6" sx={{
+            color: "text.secondary"
+          }}>
             {t('No users found')}
           </Typography>
-          <Typography variant="body2" color="text.secondary" mt={1}>
+          <Typography
+            variant="body2"
+            sx={{
+              color: "text.secondary",
+              mt: 1
+            }}>
             {searchQuery || roleFilter !== 'All' 
               ? t('Try adjusting your filters') 
               : t('There are no users at this time')}
@@ -403,18 +419,24 @@ const UserManagementPage = () => {
                   }}
                 >
                   <TableCell data-label={t('User ID')}>
-                    <Typography variant="body2" fontWeight={600}>
+                    <Typography variant="body2" sx={{
+                      fontWeight: 600
+                    }}>
                       #{user.id}
                     </Typography>
                   </TableCell>
                   
                   <TableCell data-label={t('User')}>
-                    <Stack direction="row" spacing={2} alignItems="center">
+                    <Stack direction="row" spacing={2} sx={{
+                      alignItems: "center"
+                    }}>
                       <Avatar sx={{ bgcolor: theme.palette.primary.main }}>
                         {user.fullName?.charAt(0).toUpperCase() || 'U'}
                       </Avatar>
                       <Box>
-                        <Typography variant="body2" fontWeight={600}>
+                        <Typography variant="body2" sx={{
+                          fontWeight: 600
+                        }}>
                           {user.fullName || 'N/A'}
                         </Typography>
                       </Box>
@@ -422,13 +444,17 @@ const UserManagementPage = () => {
                   </TableCell>
                   
                   <TableCell data-label={t('Email')}>
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="body2" sx={{
+                      color: "text.secondary"
+                    }}>
                       {user.email || 'N/A'}
                     </Typography>
                   </TableCell>
                   
                   <TableCell data-label={t('Phone')}>
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="body2" sx={{
+                      color: "text.secondary"
+                    }}>
                       {user.phone || 'N/A'}
                     </Typography>
                   </TableCell>
@@ -453,17 +479,23 @@ const UserManagementPage = () => {
                   
                   <TableCell data-label={t('Reviews')}>
                     <Box>
-                      <Typography variant="body2" color="success.main">
+                      <Typography variant="body2" sx={{
+                        color: "success.main"
+                      }}>
                         👍 {user.positiveReviews || 0}
                       </Typography>
-                      <Typography variant="body2" color="error.main">
+                      <Typography variant="body2" sx={{
+                        color: "error.main"
+                      }}>
                         👎 {user.negativeReviews || 0}
                       </Typography>
                     </Box>
                   </TableCell>
                   
                   <TableCell data-label={t('Created Date')}>
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="body2" sx={{
+                      color: "text.secondary"
+                    }}>
                       {formatDate(user.createdAt)}
                     </Typography>
                   </TableCell>
@@ -492,7 +524,12 @@ const UserManagementPage = () => {
   const renderUpgradeRequestsTable = () => {
     if (loading) {
       return (
-        <Box display="flex" justifyContent="center" py={8}>
+        <Box
+          sx={{
+            display: "flex",
+            justifyContent: "center",
+            py: 8
+          }}>
           <CircularProgress />
         </Box>
       );
@@ -500,11 +537,22 @@ const UserManagementPage = () => {
 
     if (filteredRequests.length === 0) {
       return (
-        <Box py={8} textAlign="center">
-          <Typography variant="h6" color="text.secondary">
+        <Box
+          sx={{
+            py: 8,
+            textAlign: "center"
+          }}>
+          <Typography variant="h6" sx={{
+            color: "text.secondary"
+          }}>
             {t('No upgrade requests found')}
           </Typography>
-          <Typography variant="body2" color="text.secondary" mt={1}>
+          <Typography
+            variant="body2"
+            sx={{
+              color: "text.secondary",
+              mt: 1
+            }}>
             {searchQuery || statusFilter !== 'All' 
               ? t('Try adjusting your filters') 
               : t('There are no upgrade requests at this time')}
@@ -539,18 +587,24 @@ const UserManagementPage = () => {
                   }}
                 >
                   <TableCell data-label={t('Request ID')}>
-                    <Typography variant="body2" fontWeight={600}>
+                    <Typography variant="body2" sx={{
+                      fontWeight: 600
+                    }}>
                       #{request.id}
                     </Typography>
                   </TableCell>
                   
                   <TableCell data-label={t('User')}>
-                    <Stack direction="row" spacing={2} alignItems="center">
+                    <Stack direction="row" spacing={2} sx={{
+                      alignItems: "center"
+                    }}>
                       <Avatar sx={{ bgcolor: theme.palette.primary.main }}>
                         {request.userFullName?.charAt(0).toUpperCase()}
                       </Avatar>
                       <Box>
-                        <Typography variant="body2" fontWeight={600}>
+                        <Typography variant="body2" sx={{
+                          fontWeight: 600
+                        }}>
                           {request.userFullName || 'N/A'}
                         </Typography>
                       </Box>
@@ -558,13 +612,17 @@ const UserManagementPage = () => {
                   </TableCell>
                   
                   <TableCell data-label={t('Email')}>
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="body2" sx={{
+                      color: "text.secondary"
+                    }}>
                       {request.userEmail || 'N/A'}
                     </Typography>
                   </TableCell>
                   
                   <TableCell data-label={t('User ID')}>
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="body2" sx={{
+                      color: "text.secondary"
+                    }}>
                       #{request.userId}
                     </Typography>
                   </TableCell>
@@ -591,13 +649,17 @@ const UserManagementPage = () => {
                   </TableCell>
                   
                   <TableCell data-label={t('Created Date')}>
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="body2" sx={{
+                      color: "text.secondary"
+                    }}>
                       {formatDate(request.createdAt)}
                     </Typography>
                   </TableCell>
                   
                   <TableCell data-label={t('Reviewed Date')}>
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="body2" sx={{
+                      color: "text.secondary"
+                    }}>
                       {formatDate(request.reviewedAt)}
                     </Typography>
                   </TableCell>
@@ -643,18 +705,30 @@ const UserManagementPage = () => {
     >
       <Container maxWidth="xl">
         {/* Header */}
-        <Box mb={4}>
-          <Typography variant="h3" fontWeight={700} gutterBottom>
+        <Box sx={{
+          mb: 4
+        }}>
+          <Typography variant="h3" gutterBottom sx={{
+            fontWeight: 700
+          }}>
             {t('User Management')}
           </Typography>
-          <Typography variant="body1" color="text.secondary">
+          <Typography variant="body1" sx={{
+            color: "text.secondary"
+          }}>
             {t('Manage all users, upgrade requests and monitor statistics')}
           </Typography>
         </Box>
 
         {/* Overview Section */}
         <Paper sx={{ p: 4, mb: 4, bgcolor: alpha(theme.palette.primary.main, 0.02) }}>
-          <Stack direction="row" alignItems="center" spacing={2} mb={3}>
+          <Stack
+            direction="row"
+            spacing={2}
+            sx={{
+              alignItems: "center",
+              mb: 3
+            }}>
             <Avatar
               sx={{
                 bgcolor: alpha(theme.palette.primary.main, 0.1),
@@ -663,13 +737,20 @@ const UserManagementPage = () => {
             >
               <People />
             </Avatar>
-            <Typography variant="h5" fontWeight={700}>
+            <Typography variant="h5" sx={{
+              fontWeight: 700
+            }}>
               {t('Overview')}
             </Typography>
           </Stack>
           
           {statsLoading ? (
-            <Box display="flex" justifyContent="center" py={4}>
+            <Box
+              sx={{
+                display: "flex",
+                justifyContent: "center",
+                py: 4
+              }}>
               <CircularProgress />
             </Box>
           ) : statistics ? (
@@ -726,7 +807,13 @@ const UserManagementPage = () => {
             </Tabs>
           </Box>
 
-          <Stack direction="row" alignItems="center" spacing={2} mb={3}>
+          <Stack
+            direction="row"
+            spacing={2}
+            sx={{
+              alignItems: "center",
+              mb: 3
+            }}>
             <Avatar
               sx={{
                 bgcolor: alpha(theme.palette.info.main, 0.1),
@@ -735,7 +822,9 @@ const UserManagementPage = () => {
             >
               <FilterList />
             </Avatar>
-            <Typography variant="h5" fontWeight={700}>
+            <Typography variant="h5" sx={{
+              fontWeight: 700
+            }}>
               {activeTab === 0 ? t('All Users') : t('Upgrade Requests (Bidder → Seller)')}
             </Typography>
             <Box sx={{ flexGrow: 1 }} />
@@ -752,20 +841,24 @@ const UserManagementPage = () => {
           </Stack>
 
           {/* Filters and Search */}
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} mb={3}>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{
+            mb: 3
+          }}>
             <TextField
               fullWidth
               placeholder={activeTab === 0 ? t('Search by name, email, or phone...') : t('Search by name, email, or ID...')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <Search />
-                  </InputAdornment>
-                ),
-              }}
               sx={{ maxWidth: { sm: 400 } }}
+              slotProps={{
+                input: {
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Search />
+                    </InputAdornment>
+                  ),
+                }
+              }}
             />
 
             {activeTab === 0 ? (
@@ -812,8 +905,12 @@ const UserManagementPage = () => {
           </Stack>
 
           {/* Results Summary */}
-          <Box mb={2}>
-            <Typography variant="body2" color="text.secondary">
+          <Box sx={{
+            mb: 2
+          }}>
+            <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>
               {activeTab === 0 
                 ? t('Showing {n} of {total} users', { n: users.length, total: usersTotalCount })
                 : t('Showing {n} of {total} requests', { n: filteredRequests.length, total: totalCount })
@@ -862,18 +959,35 @@ const UserManagementPage = () => {
               {t('Are you sure you want to')} {t(approvalDialog.action)} {t('this upgrade request?')}
             </Typography>
             {approvalDialog.request && (
-              <Box mt={2} p={2} bgcolor={alpha(theme.palette.primary.main, 0.05)} borderRadius={1}>
-                <Typography variant="body2" color="text.secondary">
+              <Box
+                sx={{
+                  mt: 2,
+                  p: 2,
+                  bgcolor: alpha(theme.palette.primary.main, 0.05),
+                  borderRadius: 1
+                }}>
+                <Typography variant="body2" sx={{
+                  color: "text.secondary"
+                }}>
                   <strong>{t('User:')}</strong> {approvalDialog.request.userFullName}
                 </Typography>
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2" sx={{
+                  color: "text.secondary"
+                }}>
                   <strong>{t('Email:')}</strong> {approvalDialog.request.userEmail}
                 </Typography>
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2" sx={{
+                  color: "text.secondary"
+                }}>
                   <strong>{t('Requested Role:')}</strong> {approvalDialog.request.requestedRole?.toUpperCase()}
                 </Typography>
                 {approvalDialog.request.reason && (
-                  <Typography variant="body2" color="text.secondary" mt={1}>
+                  <Typography
+                    variant="body2"
+                    sx={{
+                      color: "text.secondary",
+                      mt: 1
+                    }}>
                     <strong>{t('Reason:')}</strong> {approvalDialog.request.reason}
                   </Typography>
                 )}

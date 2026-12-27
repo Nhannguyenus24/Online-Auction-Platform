@@ -35,7 +35,13 @@ const RelatedProducts = ({ product, isAuthenticated }) => {
 
   return (
     <Box component="section">
-      <Typography variant="h5" component="h2" fontWeight="bold" sx={{ mb: 2 }}>
+      <Typography
+        variant="h5"
+        component="h2"
+        sx={{
+          fontWeight: "bold",
+          mb: 2
+        }}>
         {t('Related Products')}
       </Typography>
       <ProductGrid products={products} />

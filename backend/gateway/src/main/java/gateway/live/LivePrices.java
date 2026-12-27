@@ -23,8 +23,9 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import io.micrometer.core.instrument.MeterRegistry;
 
@@ -90,7 +91,7 @@ public class LivePrices {
             for (Watcher watcher : interested) {
                 send(watcher, SseEmitter.event().name("price").data(change.toString(), MediaType.APPLICATION_JSON));
             }
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             log.warn("Ignoring an unreadable price event: {}", e.getMessage());
         }
     }

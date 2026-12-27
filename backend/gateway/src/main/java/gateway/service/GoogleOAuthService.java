@@ -1,13 +1,16 @@
 package gateway.service;
 
+import java.time.Duration;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import reactor.core.publisher.Mono;
 
@@ -24,6 +27,8 @@ public class GoogleOAuthService {
     private static final String GOOGLE_TOKEN_INFO_URL = "https://oauth2.googleapis.com/tokeninfo";
     private static final String GOOGLE_USERINFO_URL = "https://www.googleapis.com/oauth2/v2/userinfo";
     
+    private static final Duration TIMEOUT = Duration.ofSeconds(10);
+
     private final WebClient webClient;
     private final ObjectMapper objectMapper;
     
@@ -50,27 +55,28 @@ public class GoogleOAuthService {
                         .build())
                 .retrieve()
                 .bodyToMono(String.class)
+                .timeout(TIMEOUT)
                 .flatMap(response -> {
                     try {
                         JsonNode jsonNode = objectMapper.readTree(response);
                         
                         // Verify the token
                         if (jsonNode.has("error")) {
-                            log.error("Google token verification failed: {}", jsonNode.get("error").asText());
-                            return Mono.error(new IllegalArgumentException("Invalid Google ID token: " + jsonNode.get("error").asText()));
+                            log.error("Google token verification failed: {}", jsonNode.get("error").asString(""));
+                            return Mono.error(new IllegalArgumentException("Invalid Google ID token: " + jsonNode.get("error").asString("")));
                         }
                         
                         // Verify client ID
-                        String tokenClientId = jsonNode.get("aud").asText();
+                        String tokenClientId = jsonNode.get("aud").asString("");
                         if (!tokenClientId.equals(googleClientId)) {
                             log.error("Client ID mismatch. Expected: {}, Got: {}", googleClientId, tokenClientId);
                             return Mono.error(new IllegalArgumentException("Client ID mismatch"));
                         }
                         
                         // Extract user information from token
-                        String email = jsonNode.get("email").asText();
-                        String name = jsonNode.has("name") ? jsonNode.get("name").asText() : "";
-                        String picture = jsonNode.has("picture") ? jsonNode.get("picture").asText() : "";
+                        String email = jsonNode.get("email").asString("");
+                        String name = jsonNode.has("name") ? jsonNode.get("name").asString("") : "";
+                        String picture = jsonNode.has("picture") ? jsonNode.get("picture").asString("") : "";
                         boolean emailVerified = jsonNode.has("email_verified") ? jsonNode.get("email_verified").asBoolean() : false;
                         
                         if (!emailVerified) {
@@ -87,6 +93,9 @@ public class GoogleOAuthService {
                     }
                 })
                 .onErrorMap(e -> {
+                    if (e instanceof WebClientResponseException.BadRequest) {
+                        return new IllegalArgumentException("Google did not accept this login");
+                    }
                     if (e instanceof IllegalArgumentException || e instanceof RuntimeException) {
                         return e;
                     }
@@ -119,13 +128,13 @@ public class GoogleOAuthService {
                         JsonNode jsonNode = objectMapper.readTree(response);
                         
                         if (jsonNode.has("error")) {
-                            log.error("Failed to get user profile: {}", jsonNode.get("error").asText());
+                            log.error("Failed to get user profile: {}", jsonNode.get("error").asString(""));
                             return Mono.error(new IllegalArgumentException("Failed to get user profile"));
                         }
                         
-                        String email = jsonNode.get("email").asText();
-                        String name = jsonNode.has("name") ? jsonNode.get("name").asText() : "";
-                        String picture = jsonNode.has("picture") ? jsonNode.get("picture").asText() : "";
+                        String email = jsonNode.get("email").asString("");
+                        String name = jsonNode.has("name") ? jsonNode.get("name").asString("") : "";
+                        String picture = jsonNode.has("picture") ? jsonNode.get("picture").asString("") : "";
                         
                         log.info("User profile retrieved successfully: {}", email);
                         

@@ -190,7 +190,9 @@ const ResetPassword = () => {
           fullWidth
           error={Boolean(formErrors.otp)}
           helperText={formErrors.otp}
-          inputProps={{ maxLength: 6, pattern: "[0-9]*" }}
+          slotProps={{
+            htmlInput: { maxLength: 6, pattern: "[0-9]*" }
+          }}
         />
 
         <TextField
@@ -203,21 +205,23 @@ const ResetPassword = () => {
           fullWidth
           error={Boolean(formErrors.password)}
           helperText={formErrors.password}
-          InputProps={{
-            endAdornment: (
-              <InputAdornment position="end">
-                <IconButton
-                  onClick={() =>
-                    setShowPassword((prev) => ({
-                      ...prev,
-                      password: !prev.password,
-                    }))
-                  }
-                >
-                  {showPassword.password ? <VisibilityOff /> : <Visibility />}
-                </IconButton>
-              </InputAdornment>
-            ),
+          slotProps={{
+            input: {
+              endAdornment: (
+                <InputAdornment position="end">
+                  <IconButton
+                    onClick={() =>
+                      setShowPassword((prev) => ({
+                        ...prev,
+                        password: !prev.password,
+                      }))
+                    }
+                  >
+                    {showPassword.password ? <VisibilityOff /> : <Visibility />}
+                  </IconButton>
+                </InputAdornment>
+              ),
+            }
           }}
         />
 
@@ -231,21 +235,23 @@ const ResetPassword = () => {
           fullWidth
           error={Boolean(formErrors.confirmPassword)}
           helperText={formErrors.confirmPassword}
-          InputProps={{
-            endAdornment: (
-              <InputAdornment position="end">
-                <IconButton
-                  onClick={() =>
-                    setShowPassword((prev) => ({
-                      ...prev,
-                      confirm: !prev.confirm,
-                    }))
-                  }
-                >
-                  {showPassword.confirm ? <VisibilityOff /> : <Visibility />}
-                </IconButton>
-              </InputAdornment>
-            ),
+          slotProps={{
+            input: {
+              endAdornment: (
+                <InputAdornment position="end">
+                  <IconButton
+                    onClick={() =>
+                      setShowPassword((prev) => ({
+                        ...prev,
+                        confirm: !prev.confirm,
+                      }))
+                    }
+                  >
+                    {showPassword.confirm ? <VisibilityOff /> : <Visibility />}
+                  </IconButton>
+                </InputAdornment>
+              ),
+            }
           }}
         />
 
@@ -261,7 +267,9 @@ const ResetPassword = () => {
               </ListItemIcon>
               <ListItemText 
                 primary={t(req.label)}
-                primaryTypographyProps={{ variant: "body2", sx: { fontSize: "0.8rem" } }}
+                slotProps={{
+                  primary: { variant: "body2", sx: { fontSize: "0.8rem" } }
+                }}
               />
             </ListItem>
           ))}

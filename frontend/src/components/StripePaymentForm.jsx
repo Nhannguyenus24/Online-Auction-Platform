@@ -158,7 +158,12 @@ const StripePaymentForm = ({ orderId = null, shippingAddress = null, onSuccess, 
     return (
       <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', py: 3 }}>
         <CircularProgress size={40} />
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            mt: 2
+          }}>
           {t('Initializing payment...')}
         </Typography>
       </Box>

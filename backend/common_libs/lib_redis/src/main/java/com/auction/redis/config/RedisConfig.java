@@ -3,16 +3,16 @@ package com.auction.redis.config;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Primary;
 import org.springframework.data.redis.connection.ReactiveRedisConnectionFactory;
 import org.springframework.data.redis.core.ReactiveRedisTemplate;
-import org.springframework.data.redis.serializer.Jackson2JsonRedisSerializer;
+import org.springframework.data.redis.serializer.JacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializationContext;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Redis Configuration for Reactive/WebFlux applications
@@ -28,14 +28,12 @@ public class RedisConfig {
      * @return configured ObjectMapper
      */
     @Bean
-    @Primary
     @Qualifier("redisObjectMapper")
     public ObjectMapper redisObjectMapper() {
-        ObjectMapper objectMapper = new ObjectMapper();
-        objectMapper.registerModule(new JavaTimeModule());
-        objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-        objectMapper.disable(SerializationFeature.FAIL_ON_EMPTY_BEANS);
-        return objectMapper;
+        return JsonMapper.builder()
+            .disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
+            .disable(SerializationFeature.FAIL_ON_EMPTY_BEANS)
+            .build();
     }
 
     /**
@@ -55,8 +53,8 @@ public class RedisConfig {
         StringRedisSerializer keySerializer = new StringRedisSerializer();
         
         // JSON serializer for values
-        Jackson2JsonRedisSerializer<Object> valueSerializer = 
-            new Jackson2JsonRedisSerializer<>(redisObjectMapper, Object.class);
+        JacksonJsonRedisSerializer<Object> valueSerializer =
+            new JacksonJsonRedisSerializer<>(redisObjectMapper, Object.class);
         
         // Build serialization context
         RedisSerializationContext<String, Object> serializationContext = 

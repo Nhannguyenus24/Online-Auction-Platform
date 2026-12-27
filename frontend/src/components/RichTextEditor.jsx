@@ -172,7 +172,9 @@ const RichTextEditor = ({ value, onChange, onBlur, error, helperText, placeholde
               onMouseDown={(e) => e.preventDefault()}
               disabled={disabled}
             >
-              <Link fontSize="small" />
+              <Link sx={{
+                fontSize: "small"
+              }} />
             </IconButton>
           </Tooltip>
         </Box>
@@ -225,8 +227,7 @@ const RichTextEditor = ({ value, onChange, onBlur, error, helperText, placeholde
         <Box sx={{ mt: 0.5, px: 1.5 }}>
           <Typography
             variant="caption"
-            color={error ? 'error.main' : 'text.secondary'}
-          >
+            sx={{ color: error ? 'error.main' : 'text.secondary' }}>
             {helperText}
           </Typography>
         </Box>

@@ -274,18 +274,30 @@ const CategoryManagementPage = () => {
     >
       <Container maxWidth="xl">
         {/* Header */}
-        <Box mb={4}>
-          <Typography variant="h3" fontWeight={700} gutterBottom>
+        <Box sx={{
+          mb: 4
+        }}>
+          <Typography variant="h3" gutterBottom sx={{
+            fontWeight: 700
+          }}>
             {t('Category Management')}
           </Typography>
-          <Typography variant="body1" color="text.secondary">
+          <Typography variant="body1" sx={{
+            color: "text.secondary"
+          }}>
             {t('Manage product categories and subcategories')}
           </Typography>
         </Box>
 
         {/* Main Content */}
         <Paper sx={{ p: 4 }}>
-          <Stack direction="row" alignItems="center" spacing={2} mb={3}>
+          <Stack
+            direction="row"
+            spacing={2}
+            sx={{
+              alignItems: "center",
+              mb: 3
+            }}>
             <Avatar
               sx={{
                 bgcolor: alpha(theme.palette.primary.main, 0.1),
@@ -294,7 +306,9 @@ const CategoryManagementPage = () => {
             >
               <Category />
             </Avatar>
-            <Typography variant="h5" fontWeight={700}>
+            <Typography variant="h5" sx={{
+              fontWeight: 700
+            }}>
               {t('Categories List')}
             </Typography>
             <Box sx={{ flexGrow: 1 }} />
@@ -308,27 +322,35 @@ const CategoryManagementPage = () => {
           </Stack>
 
           {/* Search */}
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} mb={3}>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{
+            mb: 3
+          }}>
             <TextField
               fullWidth
               placeholder={t('Search by name, description, or ID...')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               disabled={loading}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <Search />
-                  </InputAdornment>
-                ),
-              }}
               sx={{ maxWidth: { sm: 500 } }}
+              slotProps={{
+                input: {
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Search />
+                    </InputAdornment>
+                  ),
+                }
+              }}
             />
           </Stack>
 
           {/* Results Summary */}
-          <Box mb={2}>
-            <Typography variant="body2" color="text.secondary">
+          <Box sx={{
+            mb: 2
+          }}>
+            <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>
               {t('Showing')} {paginatedCategories.length} {t('of')} {filteredCategories.length} {t('categories')}
               {searchQuery && t(' (filtered)')}
             </Typography>
@@ -336,7 +358,13 @@ const CategoryManagementPage = () => {
 
           {/* Loading State */}
           {loading ? (
-            <Box display="flex" flexDirection="column" gap={2} py={2}>
+            <Box
+              sx={{
+                display: "flex",
+                flexDirection: "column",
+                gap: 2,
+                py: 2
+              }}>
               <Skeleton variant="rectangular" height={56} />
               <Skeleton variant="rectangular" height={400} />
             </Box>
@@ -366,14 +394,20 @@ const CategoryManagementPage = () => {
                     }}
                   >
                     <TableCell data-label={t('ID')}>
-                      <Typography variant="body2" fontWeight={600}>
+                      <Typography variant="body2" sx={{
+                        fontWeight: 600
+                      }}>
                         #{category.id}
                       </Typography>
                     </TableCell>
                     
                     <TableCell data-label={t('Category Name')}>
-                      <Stack direction="row" spacing={1} alignItems="center">
-                        <Typography variant="body2" fontWeight={600}>
+                      <Stack direction="row" spacing={1} sx={{
+                        alignItems: "center"
+                      }}>
+                        <Typography variant="body2" sx={{
+                          fontWeight: 600
+                        }}>
                           {category.name}
                         </Typography>
                         {category.parentId && (
@@ -388,22 +422,23 @@ const CategoryManagementPage = () => {
                     </TableCell>
                     
                     <TableCell data-label={t('Parent Category')}>
-                      <Typography variant="body2" color="text.secondary">
+                      <Typography variant="body2" sx={{
+                        color: "text.secondary"
+                      }}>
                         {getParentCategoryName(category.parentId)}
                       </Typography>
                     </TableCell>
                     
                     <TableCell data-label={t('Description')}>
-                      <Typography 
-                        variant="body2" 
-                        color="text.secondary"
+                      <Typography
+                        variant="body2"
                         sx={{
+                          color: "text.secondary",
                           maxWidth: 300,
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
+                          whiteSpace: 'nowrap'
+                        }}>
                         {category.description}
                       </Typography>
                     </TableCell>
@@ -427,13 +462,17 @@ const CategoryManagementPage = () => {
                     </TableCell>
                     
                     <TableCell data-label={t('Created Date')}>
-                      <Typography variant="body2" color="text.secondary">
+                      <Typography variant="body2" sx={{
+                        color: "text.secondary"
+                      }}>
                         {category.createdAt}
                       </Typography>
                     </TableCell>
                     
                     <TableCell data-label={t('Actions')} align="center">
-                      <Stack direction="row" spacing={0.5} justifyContent="center">
+                      <Stack direction="row" spacing={0.5} sx={{
+                        justifyContent: "center"
+                      }}>
                         <Tooltip title={t('View Details')}>
                           <IconButton size="small" color="info">
                             <Visibility fontSize="small" />
@@ -572,7 +611,9 @@ const CategoryManagementPage = () => {
           fullWidth
         >
           <DialogTitle>
-            <Stack direction="row" spacing={1} alignItems="center">
+            <Stack direction="row" spacing={1} sx={{
+              alignItems: "center"
+            }}>
               <Warning color="error" />
               <Typography variant="h6">{t('Confirm Delete')}</Typography>
             </Stack>
@@ -581,7 +622,12 @@ const CategoryManagementPage = () => {
             <Typography>
               {t('Are you sure you want to delete the category "')}<strong>{selectedCategory?.name}</strong>"?
             </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+            <Typography
+              variant="body2"
+              sx={{
+                color: "text.secondary",
+                mt: 1
+              }}>
               {t('This action cannot be undone.')}
             </Typography>
           </DialogContent>

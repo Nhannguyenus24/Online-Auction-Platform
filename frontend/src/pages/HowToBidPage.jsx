@@ -47,7 +47,9 @@ const HowToBidPage = () => {
       icon: <AccountCircle />,
       content: (
         <Box>
-          <Typography variant="body1" paragraph>
+          <Typography variant="body1" sx={{
+            marginBottom: "16px"
+          }}>
             To participate in auctions, you need to register with the following
             information:
           </Typography>
@@ -109,7 +111,9 @@ const HowToBidPage = () => {
       icon: <TrendingUp />,
       content: (
         <Box>
-          <Typography variant="body1" paragraph>
+          <Typography variant="body1" sx={{
+            marginBottom: "16px"
+          }}>
             There are many ways to find auction products:
           </Typography>
           <Grid container spacing={2}>
@@ -119,7 +123,9 @@ const HowToBidPage = () => {
                   <Typography variant="h6" gutterBottom>
                     🔍 Search by name
                   </Typography>
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>
                     Use the search bar to find products by name. The system
                     supports full-text search without diacritics.
                   </Typography>
@@ -132,7 +138,9 @@ const HowToBidPage = () => {
                   <Typography variant="h6" gutterBottom>
                     📂 Browse by category
                   </Typography>
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>
                     Select categories from the menu to view products by group:
                     Electronics, Fashion, Collectibles...
                   </Typography>
@@ -145,7 +153,9 @@ const HowToBidPage = () => {
                   <Typography variant="h6" gutterBottom>
                     ⏰ Ending soon
                   </Typography>
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>
                     View top 5 products ending soon to not miss opportunities.
                   </Typography>
                 </CardContent>
@@ -157,7 +167,9 @@ const HowToBidPage = () => {
                   <Typography variant="h6" gutterBottom>
                     🔥 Most popular
                   </Typography>
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>
                     Products with the most bids and highest prices are getting
                     attention.
                   </Typography>
@@ -178,24 +190,34 @@ const HowToBidPage = () => {
       icon: <Info />,
       content: (
         <Box>
-          <Typography variant="body1" paragraph>
+          <Typography variant="body1" sx={{
+            marginBottom: "16px"
+          }}>
             Product detail page provides complete information:
           </Typography>
           <Stack spacing={2}>
             <Paper elevation={0} sx={{ p: 2, bgcolor: "background.default" }}>
-              <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
+              <Typography variant="subtitle1" gutterBottom sx={{
+                fontWeight: "bold"
+              }}>
                 📷 Product images
               </Typography>
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" sx={{
+                color: "text.secondary"
+              }}>
                 View main image and at least 3 additional images to evaluate the
                 product.
               </Typography>
             </Paper>
             <Paper elevation={0} sx={{ p: 2, bgcolor: "background.default" }}>
-              <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
+              <Typography variant="subtitle1" gutterBottom sx={{
+                fontWeight: "bold"
+              }}>
                 💰 Price information
               </Typography>
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" sx={{
+                color: "text.secondary"
+              }}>
                 • <strong>Current price:</strong> The highest current bid
                 <br />• <strong>Buy now price:</strong> If available, you can
                 buy immediately at this price
@@ -204,44 +226,64 @@ const HowToBidPage = () => {
               </Typography>
             </Paper>
             <Paper elevation={0} sx={{ p: 2, bgcolor: "background.default" }}>
-              <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
+              <Typography variant="subtitle1" gutterBottom sx={{
+                fontWeight: "bold"
+              }}>
                 ⏱️ Time
               </Typography>
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" sx={{
+                color: "text.secondary"
+              }}>
                 View posting time and end time of auction. Products with &lt; 3
                 days remaining show relative time.
               </Typography>
             </Paper>
             <Paper elevation={0} sx={{ p: 2, bgcolor: "background.default" }}>
-              <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
+              <Typography variant="subtitle1" gutterBottom sx={{
+                fontWeight: "bold"
+              }}>
                 👤 Seller information
               </Typography>
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" sx={{
+                color: "text.secondary"
+              }}>
                 View seller information and ratings to ensure credibility.
               </Typography>
             </Paper>
             <Paper elevation={0} sx={{ p: 2, bgcolor: "background.default" }}>
-              <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
+              <Typography variant="subtitle1" gutterBottom sx={{
+                fontWeight: "bold"
+              }}>
                 📊 Auction history
               </Typography>
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" sx={{
+                color: "text.secondary"
+              }}>
                 Track bid history (bidder information is partially hidden for
                 privacy).
               </Typography>
             </Paper>
             <Paper elevation={0} sx={{ p: 2, bgcolor: "background.default" }}>
-              <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
+              <Typography variant="subtitle1" gutterBottom sx={{
+                fontWeight: "bold"
+              }}>
                 💬 Q&A
               </Typography>
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" sx={{
+                color: "text.secondary"
+              }}>
                 View questions and answers or send new questions to the seller.
               </Typography>
             </Paper>
             <Paper elevation={0} sx={{ p: 2, bgcolor: "background.default" }}>
-              <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
+              <Typography variant="subtitle1" gutterBottom sx={{
+                fontWeight: "bold"
+              }}>
                 🔗 Related products
               </Typography>
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" sx={{
+                color: "text.secondary"
+              }}>
                 5 similar products in the same category for your reference.
               </Typography>
             </Paper>
@@ -255,7 +297,9 @@ const HowToBidPage = () => {
       icon: <Favorite />,
       content: (
         <Box>
-          <Typography variant="body1" paragraph>
+          <Typography variant="body1" sx={{
+            marginBottom: "16px"
+          }}>
             Add products to your Watch List for easy tracking:
           </Typography>
           <List>
@@ -300,13 +344,20 @@ const HowToBidPage = () => {
       icon: <Gavel />,
       content: (
         <Box>
-          <Typography variant="body1" paragraph fontWeight="bold">
+          <Typography
+            variant="body1"
+            sx={{
+              fontWeight: "bold",
+              marginBottom: "16px"
+            }}>
             Bidding process:
           </Typography>
           <Stack spacing={2}>
             <Card variant="outlined">
               <CardContent>
-                <Stack direction="row" spacing={2} alignItems="center">
+                <Stack direction="row" spacing={2} sx={{
+                  alignItems: "center"
+                }}>
                   <Box
                     sx={{
                       bgcolor: "primary.main",
@@ -322,11 +373,17 @@ const HowToBidPage = () => {
                   >
                     1
                   </Box>
-                  <Box flex={1}>
-                    <Typography variant="subtitle1" fontWeight="bold">
+                  <Box sx={{
+                    flex: 1
+                  }}>
+                    <Typography variant="subtitle1" sx={{
+                      fontWeight: "bold"
+                    }}>
                       Enter bid amount
                     </Typography>
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="body2" sx={{
+                      color: "text.secondary"
+                    }}>
                       The system will suggest valid bid amounts based on current
                       price and bid increment.
                     </Typography>
@@ -337,7 +394,9 @@ const HowToBidPage = () => {
 
             <Card variant="outlined">
               <CardContent>
-                <Stack direction="row" spacing={2} alignItems="center">
+                <Stack direction="row" spacing={2} sx={{
+                  alignItems: "center"
+                }}>
                   <Box
                     sx={{
                       bgcolor: "primary.main",
@@ -353,11 +412,17 @@ const HowToBidPage = () => {
                   >
                     2
                   </Box>
-                  <Box flex={1}>
-                    <Typography variant="subtitle1" fontWeight="bold">
+                  <Box sx={{
+                    flex: 1
+                  }}>
+                    <Typography variant="subtitle1" sx={{
+                      fontWeight: "bold"
+                    }}>
                       Confirm bid
                     </Typography>
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="body2" sx={{
+                      color: "text.secondary"
+                    }}>
                       Review the bid amount and click confirm. You will receive
                       notification immediately.
                     </Typography>
@@ -368,7 +433,9 @@ const HowToBidPage = () => {
 
             <Card variant="outlined">
               <CardContent>
-                <Stack direction="row" spacing={2} alignItems="center">
+                <Stack direction="row" spacing={2} sx={{
+                  alignItems: "center"
+                }}>
                   <Box
                     sx={{
                       bgcolor: "primary.main",
@@ -384,11 +451,17 @@ const HowToBidPage = () => {
                   >
                     3
                   </Box>
-                  <Box flex={1}>
-                    <Typography variant="subtitle1" fontWeight="bold">
+                  <Box sx={{
+                    flex: 1
+                  }}>
+                    <Typography variant="subtitle1" sx={{
+                      fontWeight: "bold"
+                    }}>
                       Track auction
                     </Typography>
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="body2" sx={{
+                      color: "text.secondary"
+                    }}>
                       Track in Dashboard or auction history to see status.
                     </Typography>
                   </Box>
@@ -431,18 +504,24 @@ const HowToBidPage = () => {
       icon: <ShoppingCart />,
       content: (
         <Box>
-          <Typography variant="body1" paragraph>
+          <Typography variant="body1" sx={{
+            marginBottom: "16px"
+          }}>
             When you win an auction, follow these steps:
           </Typography>
           <Stepper orientation="vertical">
             <Step active>
               <StepLabel>
-                <Typography variant="subtitle1" fontWeight="bold">
+                <Typography variant="subtitle1" sx={{
+                  fontWeight: "bold"
+                }}>
                   Receive notification
                 </Typography>
               </StepLabel>
               <StepContent>
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2" sx={{
+                  color: "text.secondary"
+                }}>
                   You will receive an email notification about winning the
                   auction and payment instructions.
                 </Typography>
@@ -450,15 +529,28 @@ const HowToBidPage = () => {
             </Step>
             <Step active>
               <StepLabel>
-                <Typography variant="subtitle1" fontWeight="bold">
+                <Typography variant="subtitle1" sx={{
+                  fontWeight: "bold"
+                }}>
                   Payment
                 </Typography>
               </StepLabel>
               <StepContent>
-                <Typography variant="body2" color="text.secondary" paragraph>
+                <Typography
+                  variant="body2"
+                  sx={{
+                    color: "text.secondary",
+                    marginBottom: "16px"
+                  }}>
                   Choose payment method:
                 </Typography>
-                <Stack direction="row" spacing={1} flexWrap="wrap" gap={1}>
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  sx={{
+                    flexWrap: "wrap",
+                    gap: 1
+                  }}>
                   <Chip label="MoMo" color="primary" variant="outlined" />
                   <Chip label="ZaloPay" color="primary" variant="outlined" />
                   <Chip label="VNPay" color="primary" variant="outlined" />
@@ -469,24 +561,32 @@ const HowToBidPage = () => {
             </Step>
             <Step active>
               <StepLabel>
-                <Typography variant="subtitle1" fontWeight="bold">
+                <Typography variant="subtitle1" sx={{
+                  fontWeight: "bold"
+                }}>
                   Enter shipping address
                 </Typography>
               </StepLabel>
               <StepContent>
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2" sx={{
+                  color: "text.secondary"
+                }}>
                   Confirm or update your shipping address.
                 </Typography>
               </StepContent>
             </Step>
             <Step active>
               <StepLabel>
-                <Typography variant="subtitle1" fontWeight="bold">
+                <Typography variant="subtitle1" sx={{
+                  fontWeight: "bold"
+                }}>
                   Receive goods
                 </Typography>
               </StepLabel>
               <StepContent>
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2" sx={{
+                  color: "text.secondary"
+                }}>
                   Seller will ship and provide tracking number. Track your order
                   in Dashboard.
                 </Typography>
@@ -494,12 +594,16 @@ const HowToBidPage = () => {
             </Step>
             <Step active>
               <StepLabel>
-                <Typography variant="subtitle1" fontWeight="bold">
+                <Typography variant="subtitle1" sx={{
+                  fontWeight: "bold"
+                }}>
                   Confirm and rate
                 </Typography>
               </StepLabel>
               <StepContent>
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2" sx={{
+                  color: "text.secondary"
+                }}>
                   After receiving goods, confirm receipt and leave a rating for
                   the seller.
                 </Typography>
@@ -562,9 +666,11 @@ const HowToBidPage = () => {
         <Container maxWidth="lg">
           <Typography
             variant="h3"
-            fontWeight="bold"
             gutterBottom
             align="center"
+            sx={{
+              fontWeight: "bold"
+            }}
           >
             How to Bid
           </Typography>
@@ -578,10 +684,17 @@ const HowToBidPage = () => {
         {/* Step-by-step guide */}
         <Card sx={{ mb: 4 }}>
           <CardContent sx={{ p: 4 }}>
-            <Typography variant="h5" fontWeight="bold" gutterBottom>
+            <Typography variant="h5" gutterBottom sx={{
+              fontWeight: "bold"
+            }}>
               Step-by-step bidding process
             </Typography>
-            <Typography variant="body2" color="text.secondary" paragraph>
+            <Typography
+              variant="body2"
+              sx={{
+                color: "text.secondary",
+                marginBottom: "16px"
+              }}>
               Follow these 6 simple steps to start bidding
             </Typography>
             <Stepper activeStep={activeStep} orientation="vertical">
@@ -593,7 +706,9 @@ const HowToBidPage = () => {
                     icon={step.icon}
                   >
                     <Typography variant="h6">{step.label}</Typography>
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="body2" sx={{
+                      color: "text.secondary"
+                    }}>
                       {step.description}
                     </Typography>
                   </StepLabel>
@@ -609,7 +724,9 @@ const HowToBidPage = () => {
         {/* Quick tips */}
         <Card sx={{ mb: 4 }}>
           <CardContent sx={{ p: 4 }}>
-            <Typography variant="h5" fontWeight="bold" gutterBottom>
+            <Typography variant="h5" gutterBottom sx={{
+              fontWeight: "bold"
+            }}>
               💡 Tips for successful bidding
             </Typography>
 
@@ -633,10 +750,11 @@ const HowToBidPage = () => {
               >
                 <Typography
                   variant="subtitle1"
-                  fontWeight="bold"
                   gutterBottom
-                  color="success.dark"
-                >
+                  sx={{
+                    fontWeight: "bold",
+                    color: "success.dark"
+                  }}>
                   ✅ Do's
                 </Typography>
                 <List dense>
@@ -670,10 +788,11 @@ const HowToBidPage = () => {
               >
                 <Typography
                   variant="subtitle1"
-                  fontWeight="bold"
                   gutterBottom
-                  color="error.dark"
-                >
+                  sx={{
+                    fontWeight: "bold",
+                    color: "error.dark"
+                  }}>
                   ❌ Don'ts
                 </Typography>
                 <List dense>
@@ -700,18 +819,26 @@ const HowToBidPage = () => {
 
         {/* CTA */}
         <Box sx={{ mt: 6, textAlign: "center" }}>
-          <Typography variant="h5" fontWeight="bold" gutterBottom>
+          <Typography variant="h5" gutterBottom sx={{
+            fontWeight: "bold"
+          }}>
             Ready to start?
           </Typography>
-          <Typography variant="body1" color="text.secondary" paragraph>
+          <Typography
+            variant="body1"
+            sx={{
+              color: "text.secondary",
+              marginBottom: "16px"
+            }}>
             Join today and discover thousands of auction products
           </Typography>
           <Stack
             direction="row"
             spacing={2}
-            justifyContent="center"
-            sx={{ mt: 3 }}
-          >
+            sx={{
+              justifyContent: "center",
+              mt: 3
+            }}>
             <Button
               variant="contained"
               size="large"

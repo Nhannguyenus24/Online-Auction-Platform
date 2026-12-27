@@ -207,8 +207,16 @@ const SellerHomePage = () => {
       <Container maxWidth="lg" sx={{ py: 4 }}>
         {/* Header */}
         <Box sx={{ mb: 4 }}>
-          <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
-            <Typography variant="h4" component="h1" fontWeight="bold">
+          <Stack
+            direction="row"
+            sx={{
+              justifyContent: "space-between",
+              alignItems: "center",
+              mb: 2
+            }}>
+            <Typography variant="h4" component="h1" sx={{
+              fontWeight: "bold"
+            }}>
               {t('Seller Dashboard')}
             </Typography>
             <Button
@@ -220,7 +228,9 @@ const SellerHomePage = () => {
               {t('Create Auction')}
             </Button>
           </Stack>
-          <Typography variant="body1" color="text.secondary">
+          <Typography variant="body1" sx={{
+            color: "text.secondary"
+          }}>
             {t('Manage your active listings and view items with winners')}
           </Typography>
         </Box>
@@ -301,21 +311,23 @@ const SellerHomePage = () => {
                 placeholder={t(tabValue === 0 ? 'Search active listings...' : 'Search sold items...')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                InputProps={{
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <Search />
-                    </InputAdornment>
-                  ),
-                  endAdornment: searchQuery && (
-                    <InputAdornment position="end">
-                      <IconButton size="small" onClick={() => setSearchQuery('')}>
-                        <Clear />
-                      </IconButton>
-                    </InputAdornment>
-                  ),
-                }}
                 sx={{ maxWidth: 400 }}
+                slotProps={{
+                  input: {
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <Search />
+                      </InputAdornment>
+                    ),
+                    endAdornment: searchQuery && (
+                      <InputAdornment position="end">
+                        <IconButton size="small" onClick={() => setSearchQuery('')}>
+                          <Clear />
+                        </IconButton>
+                      </InputAdornment>
+                    ),
+                  }
+                }}
               />
             </Box>
 
@@ -329,10 +341,17 @@ const SellerHomePage = () => {
                 ) : filteredActiveListings.length === 0 ? (
                   <Box sx={{ textAlign: 'center', py: 8 }}>
                     <Inventory sx={{ fontSize: 64, color: 'grey.300', mb: 2 }} />
-                    <Typography variant="h6" color="text.secondary" gutterBottom>
+                    <Typography variant="h6" gutterBottom sx={{
+                      color: "text.secondary"
+                    }}>
                       {searchQuery ? t('No listings found') : t('No Active Listings')}
                     </Typography>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        color: "text.secondary",
+                        mb: 3
+                      }}>
                       {searchQuery
                         ? t('Try adjusting your search query')
                         : t('Start selling by creating your first auction listing')}
@@ -373,10 +392,14 @@ const SellerHomePage = () => {
                 ) : filteredWonItems.length === 0 ? (
                   <Box sx={{ textAlign: 'center', py: 8 }}>
                     <EmojiEvents sx={{ fontSize: 64, color: 'grey.300', mb: 2 }} />
-                    <Typography variant="h6" color="text.secondary" gutterBottom>
+                    <Typography variant="h6" gutterBottom sx={{
+                      color: "text.secondary"
+                    }}>
                       {searchQuery ? t('No items found') : t('No Sold Items Yet')}
                     </Typography>
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="body2" sx={{
+                      color: "text.secondary"
+                    }}>
                       {searchQuery
                         ? t('Try adjusting your search query')
                         : t('Items that have been sold will appear here')}

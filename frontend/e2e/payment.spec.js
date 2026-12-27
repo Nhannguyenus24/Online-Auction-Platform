@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-import { logIn, mockApi, profile } from './api';
+import { logIn, mockApi, profile, violations } from './api';
+
+test.afterEach(() => expect(violations.splice(0)).toEqual([]));
 
 /** Stands in for Stripe's script: every card is accepted. */
 const STRIPE = `window.Stripe = () => {

@@ -60,9 +60,11 @@ const NavItems = ({ items, collapsed = false, onNavigate }) => {
                   primary={title}
                   slotProps={{
                     primary: {
-                      fontSize: '0.875rem',
-                      fontWeight: active ? 600 : 400,
-                      color: active ? 'primary.main' : 'text.primary',
+                      sx: {
+                        fontSize: '0.875rem',
+                        fontWeight: active ? 600 : 400,
+                        color: active ? 'primary.main' : 'text.primary',
+                      },
                     },
                   }}
                 />
@@ -110,7 +112,12 @@ const DashboardLayout = ({ title, items, header = null }) => {
         <IconButton onClick={() => setMobileOpen(true)} aria-label={t('Open menu')} edge="start">
           <MenuIcon />
         </IconButton>
-        <Typography variant="subtitle1" fontWeight={700} sx={{ flexGrow: 1 }}>
+        <Typography
+          variant="subtitle1"
+          sx={{
+            fontWeight: 700,
+            flexGrow: 1
+          }}>
           {t(title)}
         </Typography>
         {!header && homeButton}
@@ -161,7 +168,9 @@ const DashboardLayout = ({ title, items, header = null }) => {
             {!collapsed && (
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                 {homeButton}
-                <Typography variant="h6" fontWeight={700}>
+                <Typography variant="h6" sx={{
+                  fontWeight: 700
+                }}>
                   {t(title)}
                 </Typography>
               </Box>

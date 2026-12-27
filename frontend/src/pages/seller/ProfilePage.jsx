@@ -403,10 +403,14 @@ const SellerProfilePage = () => {
       <Container maxWidth="lg" sx={{ py: 4 }}>
         {/* Header */}
         <Box sx={{ mb: 4 }}>
-          <Typography variant="h4" component="h1" gutterBottom fontWeight={700}>
+          <Typography variant="h4" component="h1" gutterBottom sx={{
+            fontWeight: 700
+          }}>
             {t('My Profile')}
           </Typography>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>
             {t('Manage your account information and seller preferences')}
           </Typography>
         </Box>
@@ -455,7 +459,13 @@ const SellerProfilePage = () => {
                   </Box>
                 ) : (
                   <>
-                    <Stack direction="row" spacing={3} alignItems="center" sx={{ mb: 4 }}>
+                    <Stack
+                      direction="row"
+                      spacing={3}
+                      sx={{
+                        alignItems: "center",
+                        mb: 4
+                      }}>
                       <Avatar
                         src={profileData.avatar}
                         sx={{ width: 100, height: 100 }}
@@ -463,27 +473,44 @@ const SellerProfilePage = () => {
                         {profileData.name ? profileData.name.charAt(0).toUpperCase() : 'U'}
                       </Avatar>
                       <Box>
-                        <Typography variant="h5" fontWeight={600}>
+                        <Typography variant="h5" sx={{
+                          fontWeight: 600
+                        }}>
                           {profileData.name || t('No name')}
                         </Typography>
-                        <Typography variant="body2" color="text.secondary">
+                        <Typography variant="body2" sx={{
+                          color: "text.secondary"
+                        }}>
                           {profileData.email || t('No email')}
                         </Typography>
                         {profileData.totalRatings > 0 && (
                           <Box sx={{ mt: 1, display: 'flex', alignItems: 'center', gap: 1 }}>
-                            <Stack direction="row" spacing={0.5} alignItems="center">
+                            <Stack direction="row" spacing={0.5} sx={{
+                              alignItems: "center"
+                            }}>
                               <ThumbUp fontSize="small" color="success" />
-                              <Typography variant="body2" color="text.secondary">
+                              <Typography variant="body2" sx={{
+                                color: "text.secondary"
+                              }}>
                                 {profileData.positiveRatings || 0}
                               </Typography>
                             </Stack>
-                            <Stack direction="row" spacing={0.5} alignItems="center">
+                            <Stack direction="row" spacing={0.5} sx={{
+                              alignItems: "center"
+                            }}>
                               <ThumbDown fontSize="small" color="error" />
-                              <Typography variant="body2" color="text.secondary">
+                              <Typography variant="body2" sx={{
+                                color: "text.secondary"
+                              }}>
                                 {profileData.negativeRatings || 0}
                               </Typography>
                             </Stack>
-                            <Typography variant="body2" color="text.secondary" sx={{ ml: 1 }}>
+                            <Typography
+                              variant="body2"
+                              sx={{
+                                color: "text.secondary",
+                                ml: 1
+                              }}>
                               • {profileData.totalRatings} {t('ratings')}
                             </Typography>
                           </Box>
@@ -567,10 +594,17 @@ const SellerProfilePage = () => {
             {/* Tab 1: Change Password */}
             {tabValue === 1 && (
               <Box sx={{ maxWidth: 600 }}>
-                <Typography variant="h6" gutterBottom fontWeight={600}>
+                <Typography variant="h6" gutterBottom sx={{
+                  fontWeight: 600
+                }}>
                   {t('Change Password')}
                 </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 4 }}>
+                <Typography
+                  variant="body2"
+                  sx={{
+                    color: "text.secondary",
+                    mb: 4
+                  }}>
                   {t('Enter your current password and choose a new one')}
                 </Typography>
 
@@ -582,18 +616,20 @@ const SellerProfilePage = () => {
                     value={passwordData.oldPassword}
                     onChange={handlePasswordChange('oldPassword')}
                     disabled={loading.changingPassword}
-                    InputProps={{
-                      endAdornment: (
-                        <InputAdornment position="end">
-                          <IconButton
-                            onClick={() => setShowOldPassword(!showOldPassword)}
-                            edge="end"
-                            disabled={loading.changingPassword}
-                          >
-                            {showOldPassword ? <VisibilityOff /> : <Visibility />}
-                          </IconButton>
-                        </InputAdornment>
-                      ),
+                    slotProps={{
+                      input: {
+                        endAdornment: (
+                          <InputAdornment position="end">
+                            <IconButton
+                              onClick={() => setShowOldPassword(!showOldPassword)}
+                              edge="end"
+                              disabled={loading.changingPassword}
+                            >
+                              {showOldPassword ? <VisibilityOff /> : <Visibility />}
+                            </IconButton>
+                          </InputAdornment>
+                        ),
+                      }
                     }}
                   />
                   <TextField
@@ -604,18 +640,20 @@ const SellerProfilePage = () => {
                     onChange={handlePasswordChange('newPassword')}
                     disabled={loading.changingPassword}
                     helperText={t('Password must be at least 6 characters')}
-                    InputProps={{
-                      endAdornment: (
-                        <InputAdornment position="end">
-                          <IconButton
-                            onClick={() => setShowNewPassword(!showNewPassword)}
-                            edge="end"
-                            disabled={loading.changingPassword}
-                          >
-                            {showNewPassword ? <VisibilityOff /> : <Visibility />}
-                          </IconButton>
-                        </InputAdornment>
-                      ),
+                    slotProps={{
+                      input: {
+                        endAdornment: (
+                          <InputAdornment position="end">
+                            <IconButton
+                              onClick={() => setShowNewPassword(!showNewPassword)}
+                              edge="end"
+                              disabled={loading.changingPassword}
+                            >
+                              {showNewPassword ? <VisibilityOff /> : <Visibility />}
+                            </IconButton>
+                          </InputAdornment>
+                        ),
+                      }
                     }}
                   />
                   <TextField
@@ -625,18 +663,20 @@ const SellerProfilePage = () => {
                     value={passwordData.confirmPassword}
                     onChange={handlePasswordChange('confirmPassword')}
                     disabled={loading.changingPassword}
-                    InputProps={{
-                      endAdornment: (
-                        <InputAdornment position="end">
-                          <IconButton
-                            onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                            edge="end"
-                            disabled={loading.changingPassword}
-                          >
-                            {showConfirmPassword ? <VisibilityOff /> : <Visibility />}
-                          </IconButton>
-                        </InputAdornment>
-                      ),
+                    slotProps={{
+                      input: {
+                        endAdornment: (
+                          <InputAdornment position="end">
+                            <IconButton
+                              onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                              edge="end"
+                              disabled={loading.changingPassword}
+                            >
+                              {showConfirmPassword ? <VisibilityOff /> : <Visibility />}
+                            </IconButton>
+                          </InputAdornment>
+                        ),
+                      }
                     }}
                   />
                   <Button
@@ -665,24 +705,43 @@ const SellerProfilePage = () => {
                     {/* Rating Summary */}
                     <Card sx={{ mb: 3, bgcolor: 'primary.50' }}>
                       <CardContent>
-                        <Grid container spacing={3} alignItems="center">
+                        <Grid container spacing={3} sx={{
+                          alignItems: "center"
+                        }}>
                           <Grid size={{ xs: 12, md: 4 }}>
                             <Box sx={{ textAlign: 'center' }}>
-                              <Stack direction="row" spacing={2} justifyContent="center" alignItems="center" sx={{ mb: 1 }}>
-                                <Stack direction="row" spacing={0.5} alignItems="center">
+                              <Stack
+                                direction="row"
+                                spacing={2}
+                                sx={{
+                                  justifyContent: "center",
+                                  alignItems: "center",
+                                  mb: 1
+                                }}>
+                                <Stack direction="row" spacing={0.5} sx={{
+                                  alignItems: "center"
+                                }}>
                                   <ThumbUp fontSize="small" color="success" />
-                                  <Typography variant="h6" fontWeight="bold">
+                                  <Typography variant="h6" sx={{
+                                    fontWeight: "bold"
+                                  }}>
                                     {profileData.positiveRatings || 0}
                                   </Typography>
                                 </Stack>
-                                <Stack direction="row" spacing={0.5} alignItems="center">
+                                <Stack direction="row" spacing={0.5} sx={{
+                                  alignItems: "center"
+                                }}>
                                   <ThumbDown fontSize="small" color="error" />
-                                  <Typography variant="h6" fontWeight="bold">
+                                  <Typography variant="h6" sx={{
+                                    fontWeight: "bold"
+                                  }}>
                                     {profileData.negativeRatings || 0}
                                   </Typography>
                                 </Stack>
                               </Stack>
-                              <Typography variant="body2" color="text.secondary">
+                              <Typography variant="body2" sx={{
+                                color: "text.secondary"
+                              }}>
                                 {profileData.totalRatings} {t('ratings')}
                               </Typography>
                             </Box>
@@ -702,7 +761,9 @@ const SellerProfilePage = () => {
                                       borderRadius: 1,
                                     }}
                                   />
-                                  <Typography variant="body2" fontWeight={600}>
+                                  <Typography variant="body2" sx={{
+                                    fontWeight: 600
+                                  }}>
                                     {profileData.positiveRatings}
                                   </Typography>
                                 </Box>
@@ -720,12 +781,19 @@ const SellerProfilePage = () => {
                                       borderRadius: 1,
                                     }}
                                   />
-                                  <Typography variant="body2" fontWeight={600}>
+                                  <Typography variant="body2" sx={{
+                                    fontWeight: 600
+                                  }}>
                                     {profileData.negativeRatings}
                                   </Typography>
                                 </Box>
                               </Box>
-                              <Typography variant="caption" color="text.secondary" sx={{ mt: 1 }}>
+                              <Typography
+                                variant="caption"
+                                sx={{
+                                  color: "text.secondary",
+                                  mt: 1
+                                }}>
                                 {t('Rating:')} {ratingPercent > 0 ? ratingPercent.toFixed(1) : (profileData.totalRatings > 0 ? ((profileData.positiveRatings / profileData.totalRatings) * 100).toFixed(1) : 0)}{t('% positive')}
                               </Typography>
                             </Stack>
@@ -749,10 +817,14 @@ const SellerProfilePage = () => {
                       <Box>
                         {ratingsReceived.length === 0 ? (
                           <Box sx={{ textAlign: 'center', py: 8 }}>
-                            <Typography variant="h6" color="text.secondary" gutterBottom>
+                            <Typography variant="h6" gutterBottom sx={{
+                              color: "text.secondary"
+                            }}>
                               {t('No Ratings Received Yet')}
                             </Typography>
-                            <Typography variant="body2" color="text.secondary">
+                            <Typography variant="body2" sx={{
+                              color: "text.secondary"
+                            }}>
                               {t('Complete transactions to receive ratings from buyers')}
                             </Typography>
                           </Box>
@@ -762,10 +834,14 @@ const SellerProfilePage = () => {
                               <Card key={rating.id} elevation={0} sx={{ border: '1px solid', borderColor: 'divider' }}>
                                 <CardContent>
                                   <Box sx={{ mb: 2 }}>
-                                    <Typography variant="subtitle1" fontWeight={600}>
+                                    <Typography variant="subtitle1" sx={{
+                                      fontWeight: 600
+                                    }}>
                                       {rating.fromUser}
                                     </Typography>
-                                    <Typography variant="caption" color="text.secondary">
+                                    <Typography variant="caption" sx={{
+                                      color: "text.secondary"
+                                    }}>
                                       {fVNDate(rating.date)}
                                     </Typography>
                                   </Box>
@@ -785,10 +861,14 @@ const SellerProfilePage = () => {
                       <Box>
                         {itemsNeedingRating.length === 0 ? (
                           <Box sx={{ textAlign: 'center', py: 8 }}>
-                            <Typography variant="h6" color="text.secondary" gutterBottom>
+                            <Typography variant="h6" gutterBottom sx={{
+                              color: "text.secondary"
+                            }}>
                               {t('No completed transactions yet')}
                             </Typography>
-                            <Typography variant="body2" color="text.secondary">
+                            <Typography variant="body2" sx={{
+                              color: "text.secondary"
+                            }}>
                               {t('Completed transactions will appear here for rating')}
                             </Typography>
                           </Box>
@@ -818,13 +898,19 @@ const SellerProfilePage = () => {
                                       />
                                     </Box>
                                     <Box sx={{ flex: 1, minWidth: 0 }}>
-                                      <Typography variant="subtitle1" fontWeight={600} gutterBottom>
+                                      <Typography variant="subtitle1" gutterBottom sx={{
+                                        fontWeight: 600
+                                      }}>
                                         {item.title}
                                       </Typography>
-                                      <Typography variant="body2" color="text.secondary">
+                                      <Typography variant="body2" sx={{
+                                        color: "text.secondary"
+                                      }}>
                                         {t('Winner:')} {item.winnerName}
                                       </Typography>
-                                      <Typography variant="caption" color="text.secondary">
+                                      <Typography variant="caption" sx={{
+                                        color: "text.secondary"
+                                      }}>
                                         {t('Completed:')} {fVNDate(item.completedDate)}
                                       </Typography>
                                     </Box>
@@ -836,18 +922,24 @@ const SellerProfilePage = () => {
                                               <Typography variant="body2" gutterBottom>
                                                 {t('Your Rating')}
                                               </Typography>
-                                              <Stack direction="row" spacing={1} alignItems="center">
+                                              <Stack direction="row" spacing={1} sx={{
+                                                alignItems: "center"
+                                              }}>
                                                 {item.existingRating?.like !== false ? (
                                                   <>
                                                     <ThumbUp fontSize="small" color="success" />
-                                                    <Typography variant="body2" color="text.secondary">
+                                                    <Typography variant="body2" sx={{
+                                                      color: "text.secondary"
+                                                    }}>
                                                       {t('Positive')}
                                                     </Typography>
                                                   </>
                                                 ) : (
                                                   <>
                                                     <ThumbDown fontSize="small" color="error" />
-                                                    <Typography variant="body2" color="text.secondary">
+                                                    <Typography variant="body2" sx={{
+                                                      color: "text.secondary"
+                                                    }}>
                                                       {t('Negative')}
                                                     </Typography>
                                                   </>
@@ -855,7 +947,12 @@ const SellerProfilePage = () => {
                                               </Stack>
                                             </Box>
                                             {item.existingRating?.comment && (
-                                              <Typography variant="body2" color="text.secondary" sx={{ fontStyle: 'italic' }}>
+                                              <Typography
+                                                variant="body2"
+                                                sx={{
+                                                  color: "text.secondary",
+                                                  fontStyle: 'italic'
+                                                }}>
                                                 "{item.existingRating.comment}"
                                               </Typography>
                                             )}

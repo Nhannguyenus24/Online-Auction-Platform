@@ -350,7 +350,7 @@ public class SellerService {
         // Use normalized status for database update
         String statusToUpdate = normalizedStatus;
 
-        return orderRepository.findById(orderId)
+        return orderRepository.findByIdForUpdate(orderId)
             .switchIfEmpty(ServiceExceptionUtils.orderNotFound(orderId))
             .flatMap(order -> {
                 // Verify seller owns the product
@@ -363,6 +363,11 @@ public class SellerService {
                             return ServiceExceptionUtils.unauthorizedAccess();
                         }
                         
+                        String refusal = OrderFlow.refusal(order.getStatus(), statusToUpdate, order.getPaymentStatus());
+                        if (refusal != null) {
+                            return ServiceExceptionUtils.customStateError(refusal);
+                        }
+
                         return orderRepository.updateOrderStatus(orderId, statusToUpdate)
                             .then(orderRepository.findById(orderId))
                             .flatMap(updatedOrder -> {
@@ -420,6 +425,8 @@ public class SellerService {
     public Mono<String> answerQuestion(int questionId, int sellerId, String answer) {
         log.info("Seller {} answering question {}", sellerId, questionId);
         return productRepository.updateQuestionAnswer(questionId, answer, sellerId)
+            .filter(updated -> updated > 0)
+            .switchIfEmpty(ServiceExceptionUtils.customError("There is no such question on your products"))
             .thenReturn("Question answered successfully")
             .doOnSuccess(result -> log.info("Question {} answered successfully by seller {}", questionId, sellerId))
             .doOnError(e -> log.error("Error answering question {}: {}", questionId, e.getMessage(), e));

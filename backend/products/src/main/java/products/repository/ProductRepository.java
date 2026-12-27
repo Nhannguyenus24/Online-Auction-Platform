@@ -344,8 +344,10 @@ public interface ProductRepository extends R2dbcRepository<Product, Integer>{
     Mono<Void> insertQuestion(@Param("productId") Integer productId, @Param("askerId") Integer askerId, @Param("question") String question);
     
     // Update question with answer
-    @Query("UPDATE questions SET answer = :answer, answered_by = :answeredBy, answered_at = CURRENT_TIMESTAMP WHERE id = :questionId")
-    Mono<Void> updateQuestionAnswer(@Param("questionId") Integer questionId, @Param("answer") String answer, @Param("answeredBy") Integer answeredBy);
+    @Query("UPDATE questions SET answer = :answer, answered_by = :answeredBy, answered_at = CURRENT_TIMESTAMP WHERE id = :questionId"
+        + " AND product_id IN (SELECT id FROM products WHERE seller_id = :answeredBy)")
+    @Modifying
+    Mono<Integer> updateQuestionAnswer(@Param("questionId") Integer questionId, @Param("answer") String answer, @Param("answeredBy") Integer answeredBy);
     
     // Get banned user IDs for a product
     @Query("SELECT user_id FROM product_bans WHERE product_id = :productId")

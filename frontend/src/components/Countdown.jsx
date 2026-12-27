@@ -12,9 +12,10 @@ const Countdown = ({ endTime, variant = 'caption', showIcon = true, sx }) => {
       <Typography
         component="span"
         variant={variant}
-        fontWeight="bold"
-        sx={{ fontVariantNumeric: 'tabular-nums' }}
-      >
+        sx={{
+          fontWeight: "bold",
+          fontVariantNumeric: 'tabular-nums'
+        }}>
         {text}
       </Typography>
     </Box>

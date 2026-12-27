@@ -1,12 +1,15 @@
 package gateway.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -16,6 +19,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -87,13 +91,13 @@ class PaymentControllerTest {
     void amountAndCurrencyFromTheClientAreIgnored() throws Exception {
         order(BUYER, "pending", "");
         doReturn(intent("requires_payment_method", 1_500_000, "vnd", ORDER, BUYER))
-            .when(stripe).createPaymentIntent(anyDouble(), anyInt(), anyInt());
+            .when(stripe).createPaymentIntent(anyDouble(), anyInt(), anyInt(), any());
 
         var response = controller.createPaymentIntent(Map.of("orderId", ORDER, "amount", 1, "currency", "usd"));
 
         assertEquals(200, response.getStatusCode().value());
         assertEquals("vnd", response.getBody().getData().get("currency"));
-        verify(stripe).createPaymentIntent(AMOUNT, ORDER, BUYER);
+        verify(stripe).createPaymentIntent(eq(AMOUNT), eq(ORDER), eq(BUYER), any());
     }
 
     @Test
@@ -107,7 +111,33 @@ class PaymentControllerTest {
         assertEquals(403, controller.createPaymentIntent(Map.of("orderId", ORDER)).getStatusCode().value());
         order(BUYER, "completed", "pi_1");
         assertEquals(409, controller.createPaymentIntent(Map.of("orderId", ORDER)).getStatusCode().value());
-        verify(stripe, never()).createPaymentIntent(anyDouble(), anyInt(), anyInt());
+        verify(stripe, never()).createPaymentIntent(anyDouble(), anyInt(), anyInt(), any());
+    }
+
+    @Test
+    void aCancelledOrderCannotBePaid() throws Exception {
+        when(grpc.getOrderById(any())).thenReturn(Mono.just(GetOrderByIdResponse.newBuilder().setSuccess(true)
+            .setOrder(OrderDetail.newBuilder().setId(ORDER).setBuyerId(BUYER).setAmount(AMOUNT)
+                .setStatus("cancelled").setPaymentStatus("pending")).build()));
+        assertEquals(409, controller.createPaymentIntent(Map.of("orderId", ORDER)).getStatusCode().value());
+        verify(stripe, never()).createPaymentIntent(anyDouble(), anyInt(), anyInt(), any());
+    }
+
+    @Test
+    void twoTabsStartTheSamePaymentButANewAttemptStartsAnother() throws Exception {
+        doReturn(intent("requires_payment_method", 1_500_000, "vnd", ORDER, BUYER))
+            .when(stripe).createPaymentIntent(anyDouble(), anyInt(), anyInt(), any());
+        order(BUYER, "pending", "");
+        controller.createPaymentIntent(Map.of("orderId", ORDER));
+        controller.createPaymentIntent(Map.of("orderId", ORDER));
+        doReturn(intent("canceled", 1_500_000, "vnd", ORDER, BUYER)).when(stripe).retrievePaymentIntent("pi_0");
+        order(BUYER, "pending", "pi_0");
+        controller.createPaymentIntent(Map.of("orderId", ORDER));
+
+        var keys = ArgumentCaptor.forClass(String.class);
+        verify(stripe, times(3)).createPaymentIntent(anyDouble(), anyInt(), anyInt(), keys.capture());
+        assertEquals(keys.getAllValues().get(0), keys.getAllValues().get(1));
+        assertNotEquals(keys.getAllValues().get(0), keys.getAllValues().get(2));
     }
 
     @Test
@@ -115,7 +145,7 @@ class PaymentControllerTest {
         order(BUYER, "pending", "pi_1");
         doReturn(intent("requires_payment_method", 1_500_000, "vnd", ORDER, BUYER)).when(stripe).retrievePaymentIntent("pi_1");
         assertEquals(200, controller.createPaymentIntent(Map.of("orderId", ORDER)).getStatusCode().value());
-        verify(stripe, never()).createPaymentIntent(anyDouble(), anyInt(), anyInt());
+        verify(stripe, never()).createPaymentIntent(anyDouble(), anyInt(), anyInt(), any());
     }
 
     @Test
@@ -124,7 +154,7 @@ class PaymentControllerTest {
         doReturn(intent("succeeded", 1_500_000, "vnd", ORDER, BUYER)).when(stripe).retrievePaymentIntent("pi_1");
         assertEquals(409, controller.createPaymentIntent(Map.of("orderId", ORDER)).getStatusCode().value());
         verify(grpc).confirmPayment(any());
-        verify(stripe, never()).createPaymentIntent(anyDouble(), anyInt(), anyInt());
+        verify(stripe, never()).createPaymentIntent(anyDouble(), anyInt(), anyInt(), any());
     }
 
     @Test

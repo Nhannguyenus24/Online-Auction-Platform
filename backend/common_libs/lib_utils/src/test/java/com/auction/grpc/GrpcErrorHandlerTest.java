@@ -99,13 +99,13 @@ class GrpcErrorHandlerTest {
     }
 
     @Test
-    @DisplayName("falls back to INTERNAL for unexpected exceptions and keeps the cause")
+    @DisplayName("falls back to INTERNAL for unexpected exceptions, keeps the cause and hides the message")
     void fallsBackToInternal() {
         IOException cause = new IOException("disk on fire");
         StatusRuntimeException thrown = GrpcErrorHandler.handleException(cause, CONTEXT);
 
         assertEquals(Status.Code.INTERNAL, thrown.getStatus().getCode());
-        assertEquals("Internal server error: disk on fire", thrown.getStatus().getDescription());
+        assertEquals("Internal server error", thrown.getStatus().getDescription());
         assertSame(cause, thrown.getStatus().getCause());
     }
 

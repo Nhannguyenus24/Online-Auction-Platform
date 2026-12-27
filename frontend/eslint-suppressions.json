@@ -1,6 +1,11 @@
 {
-  "src/components/LoadingScreen.jsx": {
-    "no-unused-vars": {
+  "src/components/CategorySelector.jsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/components/StripePaymentForm.jsx": {
+    "react-hooks/set-state-in-effect": {
       "count": 1
     }
   },
@@ -25,6 +30,11 @@
       "count": 1
     }
   },
+  "src/pages/FormRequestPage.jsx": {
+    "react-hooks/immutability": {
+      "count": 1
+    }
+  },
   "src/pages/HelpCenterPage.jsx": {
     "no-unused-vars": {
       "count": 1
@@ -35,28 +45,40 @@
       "count": 1
     }
   },
-  "src/pages/Page404.jsx": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/pages/Page500.jsx": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
   "src/pages/SellerGuidePage.jsx": {
     "no-unused-vars": {
       "count": 2
     }
   },
+  "src/pages/admin/CategoryManagementPage.jsx": {
+    "react-hooks/immutability": {
+      "count": 1
+    }
+  },
   "src/pages/admin/DashBoardPage.jsx": {
     "no-unused-vars": {
+      "count": 2
+    },
+    "react-hooks/purity": {
       "count": 3
+    },
+    "react-hooks/static-components": {
+      "count": 3
+    }
+  },
+  "src/pages/admin/ProductManagementPage.jsx": {
+    "react-hooks/immutability": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
     }
   },
   "src/pages/admin/UserManagementPage.jsx": {
     "no-unused-vars": {
+      "count": 2
+    },
+    "react-hooks/set-state-in-effect": {
       "count": 2
     }
   },
@@ -65,13 +87,48 @@
       "count": 1
     }
   },
+  "src/pages/authentication/Login.jsx": {
+    "react-hooks/refs": {
+      "count": 1
+    }
+  },
   "src/pages/authentication/ResetPassword.jsx": {
     "no-unused-vars": {
       "count": 1
     }
   },
-  "src/routes/index.jsx": {
-    "no-unused-vars": {
+  "src/pages/bidder/AuctionHistory.jsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/pages/bidder/ChatPage.jsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 2
+    }
+  },
+  "src/pages/bidder/MyOrdersPage.jsx": {
+    "react-hooks/immutability": {
+      "count": 1
+    }
+  },
+  "src/pages/seller/ChatPage.jsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 2
+    }
+  },
+  "src/pages/seller/HomePage.jsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "src/pages/seller/OrdersPage.jsx": {
+    "react-hooks/immutability": {
+      "count": 1
+    }
+  },
+  "src/pages/seller/ProductsPage.jsx": {
+    "react-hooks/set-state-in-effect": {
       "count": 1
     }
   },
@@ -81,11 +138,6 @@
     }
   },
   "src/utils/api.js": {
-    "no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/utils/jwt.jsx": {
     "no-unused-vars": {
       "count": 1
     }

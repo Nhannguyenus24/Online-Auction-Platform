@@ -16,9 +16,8 @@ import jakarta.validation.constraints.Max;
 
 import com.auction.proto.guest.*;
 import com.auction.dto.ApiResponse;
-import com.auction.utils.JsonUtils;
-import com.auction.utils.ValidationUtils;
 
+import gateway.exception.ClientMessage;
 import gateway.grpc.GuestGrpcClient;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -94,12 +93,12 @@ public class GuestController {
                     .onErrorResume(e -> {
                         log.error("Get categories error: {}", e.getMessage(), e);
                         return Mono.just(ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                            .body(ApiResponse.<Map<String, Object>>internalServerError("Failed to fetch categories: " + e.getMessage())));
+                            .body(ApiResponse.<Map<String, Object>>internalServerError("Failed to fetch categories: " + ClientMessage.of(e))));
                     });
         } catch (Exception e) {
             log.error("Error processing categories request: {}", e.getMessage(), e);
             return Mono.just(ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.<Map<String, Object>>internalServerError("Error: " + e.getMessage())));
+                .body(ApiResponse.<Map<String, Object>>internalServerError("Error: " + ClientMessage.of(e))));
         }
     }
 
@@ -132,12 +131,12 @@ public class GuestController {
                     .onErrorResume(e -> {
                         log.error("Get top ending products error: {}", e.getMessage(), e);
                         return Mono.just(ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                            .body(ApiResponse.<Map<String, Object>>internalServerError("Failed to get top ending products: " + e.getMessage())));
+                            .body(ApiResponse.<Map<String, Object>>internalServerError("Failed to get top ending products: " + ClientMessage.of(e))));
                     });
         } catch (Exception e) {
             log.error("Error processing top ending products request: {}", e.getMessage(), e);
             return Mono.just(ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.<Map<String, Object>>internalServerError("Error: " + e.getMessage())));
+                .body(ApiResponse.<Map<String, Object>>internalServerError("Error: " + ClientMessage.of(e))));
         }
     }
 
@@ -170,12 +169,12 @@ public class GuestController {
                     .onErrorResume(e -> {
                         log.error("Get top bid count products error: {}", e.getMessage(), e);
                         return Mono.just(ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                            .body(ApiResponse.<Map<String, Object>>internalServerError("Failed to get top bid count products: " + e.getMessage())));
+                            .body(ApiResponse.<Map<String, Object>>internalServerError("Failed to get top bid count products: " + ClientMessage.of(e))));
                     });
         } catch (Exception e) {
             log.error("Error processing top bid count products request: {}", e.getMessage(), e);
             return Mono.just(ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.<Map<String, Object>>internalServerError("Error: " + e.getMessage())));
+                .body(ApiResponse.<Map<String, Object>>internalServerError("Error: " + ClientMessage.of(e))));
         }
     }
 
@@ -208,12 +207,12 @@ public class GuestController {
                     .onErrorResume(e -> {
                         log.error("Get top price products error: {}", e.getMessage(), e);
                         return Mono.just(ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                            .body(ApiResponse.<Map<String, Object>>internalServerError("Failed to get top price products: " + e.getMessage())));
+                            .body(ApiResponse.<Map<String, Object>>internalServerError("Failed to get top price products: " + ClientMessage.of(e))));
                     });
         } catch (Exception e) {
             log.error("Error processing top price products request: {}", e.getMessage(), e);
             return Mono.just(ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.<Map<String, Object>>internalServerError("Error: " + e.getMessage())));
+                .body(ApiResponse.<Map<String, Object>>internalServerError("Error: " + ClientMessage.of(e))));
         }
     }
 
@@ -317,7 +316,7 @@ public class GuestController {
                 .onErrorResume(e -> {
                     log.error("List products by category error - categoryId: {}: {}", categoryId, e.getMessage(), e);
                     return Mono.just(ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                        .body(ApiResponse.<Map<String, Object>>internalServerError("Failed to list products: " + e.getMessage())));
+                        .body(ApiResponse.<Map<String, Object>>internalServerError("Failed to list products: " + ClientMessage.of(e))));
                 });
     }
 
@@ -401,7 +400,7 @@ public class GuestController {
                 .onErrorResume(e -> {
                     log.error("Search products by name error: {}", e.getMessage(), e);
                     return Mono.just(ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                        .body(ApiResponse.<Map<String, Object>>internalServerError("Failed to search products: " + e.getMessage())));
+                        .body(ApiResponse.<Map<String, Object>>internalServerError("Failed to search products: " + ClientMessage.of(e))));
                 });
     }
 

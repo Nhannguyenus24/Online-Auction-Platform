@@ -63,8 +63,14 @@ const SuspiciousBiddersPage = () => {
 
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
-      <Typography variant="h4" fontWeight={700} gutterBottom>{t('Suspicious bidders')}</Typography>
-      <Typography color="text.secondary" sx={{ mb: 3 }}>{t('Bidders who mostly bid on one seller\'s auctions and win at most one in ten. It may be a second account of the seller that pushes up prices, or just an unlucky fan: check before you act.')}</Typography>
+      <Typography variant="h4" gutterBottom sx={{
+        fontWeight: 700
+      }}>{t('Suspicious bidders')}</Typography>
+      <Typography
+        sx={{
+          color: "text.secondary",
+          mb: 3
+        }}>{t('Bidders who mostly bid on one seller\'s auctions and win at most one in ten. It may be a second account of the seller that pushes up prices, or just an unlucky fan: check before you act.')}</Typography>
 
       <Stack direction="row" spacing={2} sx={{ mb: 3 }}>
         {select('days', t('Ended in the last'), PERIODS, (days) => t('{n} days', { n: days }))}

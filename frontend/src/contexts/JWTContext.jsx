@@ -57,7 +57,7 @@ export function AuthProvider({ children }) {
               authResult = true;
             } else {
               // If response doesn't have profile, try to use token payload as fallback
-              const payload = await getPayload(accessToken);
+              const payload = getPayload(accessToken);
               if (payload) {
                 userData = {
                   id: payload.userId || payload.sub,
@@ -86,7 +86,7 @@ export function AuthProvider({ children }) {
               userData = null;
             } else {
               // Other errors - try token payload as fallback
-              const payload = await getPayload(accessToken);
+              const payload = getPayload(accessToken);
               if (payload) {
                 userData = {
                   id: payload.userId || payload.sub,
@@ -148,7 +148,7 @@ export function AuthProvider({ children }) {
       }
       
       // If no userData, try to get from token payload
-      const payload = await getPayload(accessToken);
+      const payload = getPayload(accessToken);
       if (payload) {
         const finalUserData = {
           id: payload.userId || payload.sub,

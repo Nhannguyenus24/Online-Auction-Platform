@@ -22,10 +22,23 @@ import reactor.core.scheduler.Schedulers;
 @Service
 public class CloudinaryService {
 
+    /** Cloudinary looks at the content of a file; the type a browser sends proves nothing. */
+    private static final String ALLOWED_FORMATS = "jpg,png,gif,webp";
+
     private final Cloudinary cloudinary;
 
     public CloudinaryService(Cloudinary cloudinary) {
         this.cloudinary = cloudinary;
+    }
+
+    private static Map<?, ?> options(String folder) {
+        return ObjectUtils.asMap(
+            "folder", folder,
+            "public_id", UUID.randomUUID().toString(),
+            "resource_type", "image",
+            "allowed_formats", ALLOWED_FORMATS,
+            "connect_timeout", 5_000,
+            "timeout", 20_000);
     }
 
     // Upload from byte array
@@ -33,12 +46,7 @@ public class CloudinaryService {
         return Mono.fromCallable(() -> {
                     Map<?, ?> result = cloudinary.uploader().upload(
                             data,
-                            ObjectUtils.asMap(
-                                    "folder", folder,
-                                    "public_id", UUID.randomUUID().toString(),
-                                    "resource_type", "auto"
-                            )
-                    );
+                            options(folder));
                     return result.get("secure_url").toString();
                 })
                 .subscribeOn(Schedulers.boundedElastic())
@@ -83,12 +91,7 @@ public class CloudinaryService {
                     
                     Map<?, ?> result = cloudinary.uploader().upload(
                             imageBytes,
-                            ObjectUtils.asMap(
-                                    "folder", folder,
-                                    "public_id", UUID.randomUUID().toString(),
-                                    "resource_type", "auto"
-                            )
-                    );
+                            options(folder));
                     return result.get("secure_url").toString();
                 })
                 .subscribeOn(Schedulers.boundedElastic())
@@ -109,12 +112,7 @@ public class CloudinaryService {
     public String uploadServlet(MultipartFile file, String folder) throws Exception {
         Map<?, ?> result = cloudinary.uploader().upload(
                 file.getBytes(),
-                ObjectUtils.asMap(
-                        "folder", folder,
-                        "public_id", UUID.randomUUID().toString(),
-                        "resource_type", "auto"
-                )
-        );
+                options(folder));
         return result.get("secure_url").toString();
     }
 

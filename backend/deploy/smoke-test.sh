@@ -28,6 +28,8 @@ export GATEWAY_PORT=18080 CHAT_PORT=18085 MAIL_UI_PORT=18025 PROMETHEUS_PORT=190
   echo "GATEWAY_URL=http://localhost:${GATEWAY_PORT}"
   echo 'FRONTEND_URL=http://localhost:5173'
   echo 'MFA_REQUIRED_ROLES=admin'
+  echo 'RECAPTCHA_SECRET_KEY=' # a script cannot solve one
+  echo 'SERVICE_MEMORY=768m'
   echo 'MAIL_HOST=mailpit'
   echo 'MAIL_PORT=1025'
   echo 'MAIL_FROM_ADDRESS=auction@example.com'

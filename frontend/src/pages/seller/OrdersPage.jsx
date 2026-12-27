@@ -167,10 +167,14 @@ const SellerOrdersPage = () => {
     <Page title={t('Orders - Seller Dashboard')}>
       <Container maxWidth="lg" sx={{ py: 4 }}>
         <Box sx={{ mb: 4 }}>
-          <Typography variant="h4" component="h1" gutterBottom fontWeight={700}>
+          <Typography variant="h4" component="h1" gutterBottom sx={{
+            fontWeight: 700
+          }}>
             {t('Orders')}
           </Typography>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>
             {t('Manage your sales and transactions')}
           </Typography>
         </Box>
@@ -189,7 +193,9 @@ const SellerOrdersPage = () => {
           >
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
               <ShoppingCart sx={{ fontSize: 28 }} />
-              <Typography variant="h5" fontWeight={700}>
+              <Typography variant="h5" sx={{
+                fontWeight: 700
+              }}>
                 {t('My Orders')}
               </Typography>
             </Box>
@@ -207,10 +213,14 @@ const SellerOrdersPage = () => {
             ) : orders.length === 0 ? (
               <Box sx={{ textAlign: 'center', py: 8, px: 3 }}>
                 <ShoppingCart sx={{ fontSize: 64, color: 'grey.300', mb: 2 }} />
-                <Typography variant="h6" color="text.secondary" gutterBottom>
+                <Typography variant="h6" gutterBottom sx={{
+                  color: "text.secondary"
+                }}>
                   {t('No Orders Yet')}
                 </Typography>
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2" sx={{
+                  color: "text.secondary"
+                }}>
                   {t('Orders will appear here once buyers complete their purchases')}
                 </Typography>
               </Box>
@@ -258,10 +268,17 @@ const SellerOrdersPage = () => {
                                   }}
                                 />
                                 <Box>
-                                  <Typography variant="body2" fontWeight={600} sx={{ mb: 0.5 }}>
+                                  <Typography
+                                    variant="body2"
+                                    sx={{
+                                      fontWeight: 600,
+                                      mb: 0.5
+                                    }}>
                                     {order.productTitle}
                                   </Typography>
-                                  <Typography variant="caption" color="text.secondary">
+                                  <Typography variant="caption" sx={{
+                                    color: "text.secondary"
+                                  }}>
                                     {t('Order #')}{order.id}
                                   </Typography>
                                 </Box>
@@ -273,8 +290,10 @@ const SellerOrdersPage = () => {
                             <TableCell data-label={t('Amount')} align="center">
                               <Typography
                                 variant="body2"
-                                fontWeight={600}
                                 color="primary"
+                                sx={{
+                                  fontWeight: 600
+                                }}
                               >
                                 {formatPrice(order.amount)}
                               </Typography>
@@ -286,7 +305,9 @@ const SellerOrdersPage = () => {
                               <StatusChip type="order" status={order.status} />
                             </TableCell>
                             <TableCell data-label={t('Date')} align="center">
-                              <Typography variant="caption" color="text.secondary">
+                              <Typography variant="caption" sx={{
+                                color: "text.secondary"
+                              }}>
                                 {order.createdAt ? fVNDate(order.createdAt) : 'N/A'}
                               </Typography>
                             </TableCell>
@@ -321,7 +342,9 @@ const SellerOrdersPage = () => {
                                   </FormControl>
                                 )}
                                 {!canUpdateStatus && (
-                                  <Typography variant="caption" color="text.secondary">
+                                  <Typography variant="caption" sx={{
+                                    color: "text.secondary"
+                                  }}>
                                     {order.status === 'delivered' || order.status === 'cancelled' ? t('Final') : t('No actions')}
                                   </Typography>
                                 )}
@@ -349,7 +372,9 @@ const SellerOrdersPage = () => {
                     }}
                   >
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                      <Typography variant="body2" color="text.secondary">
+                      <Typography variant="body2" sx={{
+                        color: "text.secondary"
+                      }}>
                         {t('Showing')} {pagination.currentSize} {t('of')} {pagination.totalItems} {t('orders')}
                       </Typography>
                       <FormControl size="small" sx={{ minWidth: 120 }}>
@@ -367,7 +392,9 @@ const SellerOrdersPage = () => {
                       </FormControl>
                     </Box>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                      <Typography variant="body2" color="text.secondary">
+                      <Typography variant="body2" sx={{
+                        color: "text.secondary"
+                      }}>
                         {t('Page')} {pagination.currentPage} {t('of')} {pagination.totalPages}
                       </Typography>
                       <Pagination

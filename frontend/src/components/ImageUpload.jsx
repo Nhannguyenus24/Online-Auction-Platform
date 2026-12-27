@@ -70,10 +70,17 @@ const ImageUpload = ({ images, onChange, error }) => {
             sx={{ position: 'absolute', width: 1, height: 1, opacity: 0 }}
           />
         </Button>
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+        <Typography
+          variant="body2"
+          sx={{
+            color: "text.secondary",
+            mt: 1
+          }}>
           {t('Click to select or drag and drop images here')}
         </Typography>
-        <Typography variant="caption" color="text.secondary">
+        <Typography variant="caption" sx={{
+          color: "text.secondary"
+        }}>
           {t('JPG, PNG or GIF, up to 5MB each')}
         </Typography>
       </Box>
@@ -82,8 +89,7 @@ const ImageUpload = ({ images, onChange, error }) => {
       <Typography
         variant="body2"
         role="status"
-        color={images.length >= MIN_IMAGES ? 'success.main' : 'text.secondary'}
-        sx={{ my: 1.5 }}
+        sx={{ color: images.length >= MIN_IMAGES ? 'success.main' : 'text.secondary', my: 1.5 }}
       >
         {t('{n} images added (at least {min} needed)', { n: images.length, min: MIN_IMAGES })}
       </Typography>

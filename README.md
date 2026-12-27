@@ -25,7 +25,7 @@ A comprehensive online auction platform built with microservices architecture, f
 ## 🛠️ Technology Stack
 
 ### Backend (Microservices)
-- **Framework**: Spring Boot 3.x
+- **Framework**: Spring Boot 4.x
 - **Build Tool**: Maven
 - **Architecture**: Microservices with API Gateway
 - **Services**:

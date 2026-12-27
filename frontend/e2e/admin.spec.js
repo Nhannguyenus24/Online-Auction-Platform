@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-import { logIn, mockApi, profile } from './api';
+import { logIn, mockApi, profile, violations } from './api';
+
+test.afterEach(() => expect(violations.splice(0)).toEqual([]));
 
 test('lists suspicious bidders and filters them', async ({ page }) => {
   await logIn(page);

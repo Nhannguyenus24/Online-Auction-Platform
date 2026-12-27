@@ -68,7 +68,9 @@ const SellerGuidePage = () => {
       icon: <Store />,
       content: (
         <Box>
-          <Typography variant="body1" paragraph>
+          <Typography variant="body1" sx={{
+            marginBottom: "16px"
+          }}>
             To become a seller on the platform, you need to:
           </Typography>
           <List>
@@ -129,13 +131,20 @@ const SellerGuidePage = () => {
       icon: <Assignment />,
       content: (
         <Box>
-          <Typography variant="body1" paragraph fontWeight="bold">
+          <Typography
+            variant="body1"
+            sx={{
+              fontWeight: "bold",
+              marginBottom: "16px"
+            }}>
             Required information when creating an auction:
           </Typography>
           
           <Stack spacing={2}>
             <Paper elevation={0} sx={{ p: 2, bgcolor: 'background.default' }}>
-              <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
+              <Typography variant="subtitle1" gutterBottom sx={{
+                fontWeight: "bold"
+              }}>
                 📝 Basic Information
               </Typography>
               <List dense>
@@ -161,10 +170,14 @@ const SellerGuidePage = () => {
             </Paper>
 
             <Paper elevation={0} sx={{ p: 2, bgcolor: 'background.default' }}>
-              <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
+              <Typography variant="subtitle1" gutterBottom sx={{
+                fontWeight: "bold"
+              }}>
                 📷 Images (≥ 3 photos)
               </Typography>
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" sx={{
+                color: "text.secondary"
+              }}>
                 • Upload at least 3 high-quality images<br />
                 • First image will be the main image<br />
                 • Take photos from multiple angles for buyer assessment
@@ -172,7 +185,9 @@ const SellerGuidePage = () => {
             </Paper>
 
             <Paper elevation={0} sx={{ p: 2, bgcolor: 'background.default' }}>
-              <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
+              <Typography variant="subtitle1" gutterBottom sx={{
+                fontWeight: "bold"
+              }}>
                 💰 Pricing Information
               </Typography>
               <List dense>
@@ -198,7 +213,9 @@ const SellerGuidePage = () => {
             </Paper>
 
             <Paper elevation={0} sx={{ p: 2, bgcolor: 'background.default' }}>
-              <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
+              <Typography variant="subtitle1" gutterBottom sx={{
+                fontWeight: "bold"
+              }}>
                 ⏰ Time Settings
               </Typography>
               <List dense>
@@ -230,7 +247,9 @@ const SellerGuidePage = () => {
       icon: <Edit />,
       content: (
         <Box>
-          <Typography variant="body1" paragraph>
+          <Typography variant="body1" sx={{
+            marginBottom: "16px"
+          }}>
             After creating an auction, you can:
           </Typography>
 
@@ -238,11 +257,19 @@ const SellerGuidePage = () => {
             <Grid size={{ xs: 12, md: 6 }}>
               <Card variant="outlined" sx={{ height: '100%' }}>
                 <CardContent>
-                  <Stack direction="row" spacing={2} alignItems="center" mb={2}>
+                  <Stack
+                    direction="row"
+                    spacing={2}
+                    sx={{
+                      alignItems: "center",
+                      mb: 2
+                    }}>
                     <Visibility color="primary" />
                     <Typography variant="h6">View List</Typography>
                   </Stack>
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>
                     • Active auctions<br />
                     • Ended auctions<br />
                     • Auctions with winners<br />
@@ -255,11 +282,19 @@ const SellerGuidePage = () => {
             <Grid size={{ xs: 12, md: 6 }}>
               <Card variant="outlined" sx={{ height: '100%' }}>
                 <CardContent>
-                  <Stack direction="row" spacing={2} alignItems="center" mb={2}>
+                  <Stack
+                    direction="row"
+                    spacing={2}
+                    sx={{
+                      alignItems: "center",
+                      mb: 2
+                    }}>
                     <Edit color="primary" />
                     <Typography variant="h6">Edit</Typography>
                   </Stack>
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>
                     • Add to description (append only, no deletion)<br />
                     • Update auto-extend settings<br />
                     • View statistics and bid history<br />
@@ -272,11 +307,19 @@ const SellerGuidePage = () => {
             <Grid size={{ xs: 12, md: 6 }}>
               <Card variant="outlined" sx={{ height: '100%' }}>
                 <CardContent>
-                  <Stack direction="row" spacing={2} alignItems="center" mb={2}>
+                  <Stack
+                    direction="row"
+                    spacing={2}
+                    sx={{
+                      alignItems: "center",
+                      mb: 2
+                    }}>
                     <QuestionAnswer color="primary" />
                     <Typography variant="h6">Answer Questions</Typography>
                   </Stack>
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>
                     • Buyers can ask questions<br />
                     • You receive email notifications<br />
                     • Quick response increases credibility<br />
@@ -289,11 +332,19 @@ const SellerGuidePage = () => {
             <Grid size={{ xs: 12, md: 6 }}>
               <Card variant="outlined" sx={{ height: '100%' }}>
                 <CardContent>
-                  <Stack direction="row" spacing={2} alignItems="center" mb={2}>
+                  <Stack
+                    direction="row"
+                    spacing={2}
+                    sx={{
+                      alignItems: "center",
+                      mb: 2
+                    }}>
                     <Block color="error" />
                     <Typography variant="h6">Block Bidders</Typography>
                   </Stack>
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>
                     • Right to block users with bad behavior<br />
                     • Blocked users cannot bid again<br />
                     • Use carefully with valid reasons<br />
@@ -317,13 +368,17 @@ const SellerGuidePage = () => {
       icon: <TrendingUp />,
       content: (
         <Box>
-          <Typography variant="body1" paragraph>
+          <Typography variant="body1" sx={{
+            marginBottom: "16px"
+          }}>
             When the auction ends:
           </Typography>
 
           <Timeline position="alternate">
             <TimelineItem>
-              <TimelineOppositeContent color="text.secondary">
+              <TimelineOppositeContent sx={{
+                color: "text.secondary"
+              }}>
                 Automation
               </TimelineOppositeContent>
               <TimelineSeparator>
@@ -337,7 +392,9 @@ const SellerGuidePage = () => {
                   <Typography variant="h6" component="h1">
                     Determine Winner
                   </Typography>
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>
                     System automatically determines the highest bidder as the winner
                   </Typography>
                 </Paper>
@@ -345,7 +402,9 @@ const SellerGuidePage = () => {
             </TimelineItem>
 
             <TimelineItem>
-              <TimelineOppositeContent color="text.secondary">
+              <TimelineOppositeContent sx={{
+                color: "text.secondary"
+              }}>
                 Immediately
               </TimelineOppositeContent>
               <TimelineSeparator>
@@ -359,7 +418,9 @@ const SellerGuidePage = () => {
                   <Typography variant="h6" component="h1">
                     Notification
                   </Typography>
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>
                     Both you and the winner receive email notifications
                   </Typography>
                 </Paper>
@@ -367,7 +428,9 @@ const SellerGuidePage = () => {
             </TimelineItem>
 
             <TimelineItem>
-              <TimelineOppositeContent color="text.secondary">
+              <TimelineOppositeContent sx={{
+                color: "text.secondary"
+              }}>
                 Buyer
               </TimelineOppositeContent>
               <TimelineSeparator>
@@ -381,7 +444,9 @@ const SellerGuidePage = () => {
                   <Typography variant="h6" component="h1">
                     Payment
                   </Typography>
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>
                     Winner completes payment through payment gateway
                   </Typography>
                 </Paper>
@@ -389,7 +454,9 @@ const SellerGuidePage = () => {
             </TimelineItem>
 
             <TimelineItem>
-              <TimelineOppositeContent color="text.secondary">
+              <TimelineOppositeContent sx={{
+                color: "text.secondary"
+              }}>
                 You
               </TimelineOppositeContent>
               <TimelineSeparator>
@@ -402,7 +469,9 @@ const SellerGuidePage = () => {
                   <Typography variant="h6" component="h1">
                     Delivery
                   </Typography>
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>
                     You prepare and ship the product to the buyer
                   </Typography>
                 </Paper>
@@ -422,14 +491,21 @@ const SellerGuidePage = () => {
       icon: <ShoppingCart />,
       content: (
         <Box>
-          <Typography variant="body1" paragraph fontWeight="bold">
+          <Typography
+            variant="body1"
+            sx={{
+              fontWeight: "bold",
+              marginBottom: "16px"
+            }}>
             Seller responsibilities:
           </Typography>
 
           <Stack spacing={2}>
             <Card variant="outlined">
               <CardContent>
-                <Stack direction="row" spacing={2} alignItems="center">
+                <Stack direction="row" spacing={2} sx={{
+                  alignItems: "center"
+                }}>
                   <Box
                     sx={{
                       bgcolor: 'primary.main',
@@ -445,11 +521,17 @@ const SellerGuidePage = () => {
                   >
                     1
                   </Box>
-                  <Box flex={1}>
-                    <Typography variant="subtitle1" fontWeight="bold">
+                  <Box sx={{
+                    flex: 1
+                  }}>
+                    <Typography variant="subtitle1" sx={{
+                      fontWeight: "bold"
+                    }}>
                       Confirm Payment
                     </Typography>
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="body2" sx={{
+                      color: "text.secondary"
+                    }}>
                       Verify and confirm receipt of payment from buyer
                     </Typography>
                   </Box>
@@ -459,7 +541,9 @@ const SellerGuidePage = () => {
 
             <Card variant="outlined">
               <CardContent>
-                <Stack direction="row" spacing={2} alignItems="center">
+                <Stack direction="row" spacing={2} sx={{
+                  alignItems: "center"
+                }}>
                   <Box
                     sx={{
                       bgcolor: 'primary.main',
@@ -475,11 +559,17 @@ const SellerGuidePage = () => {
                   >
                     2
                   </Box>
-                  <Box flex={1}>
-                    <Typography variant="subtitle1" fontWeight="bold">
+                  <Box sx={{
+                    flex: 1
+                  }}>
+                    <Typography variant="subtitle1" sx={{
+                      fontWeight: "bold"
+                    }}>
                       Pack and Ship
                     </Typography>
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="body2" sx={{
+                      color: "text.secondary"
+                    }}>
                       Pack carefully and ship to the address provided by buyer
                     </Typography>
                   </Box>
@@ -489,7 +579,9 @@ const SellerGuidePage = () => {
 
             <Card variant="outlined">
               <CardContent>
-                <Stack direction="row" spacing={2} alignItems="center">
+                <Stack direction="row" spacing={2} sx={{
+                  alignItems: "center"
+                }}>
                   <Box
                     sx={{
                       bgcolor: 'primary.main',
@@ -505,11 +597,17 @@ const SellerGuidePage = () => {
                   >
                     3
                   </Box>
-                  <Box flex={1}>
-                    <Typography variant="subtitle1" fontWeight="bold">
+                  <Box sx={{
+                    flex: 1
+                  }}>
+                    <Typography variant="subtitle1" sx={{
+                      fontWeight: "bold"
+                    }}>
                       Provide Tracking Number
                     </Typography>
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="body2" sx={{
+                      color: "text.secondary"
+                    }}>
                       Update tracking code in the system for buyer to monitor
                     </Typography>
                   </Box>
@@ -519,7 +617,9 @@ const SellerGuidePage = () => {
 
             <Card variant="outlined">
               <CardContent>
-                <Stack direction="row" spacing={2} alignItems="center">
+                <Stack direction="row" spacing={2} sx={{
+                  alignItems: "center"
+                }}>
                   <Box
                     sx={{
                       bgcolor: 'primary.main',
@@ -535,11 +635,17 @@ const SellerGuidePage = () => {
                   >
                     4
                   </Box>
-                  <Box flex={1}>
-                    <Typography variant="subtitle1" fontWeight="bold">
+                  <Box sx={{
+                    flex: 1
+                  }}>
+                    <Typography variant="subtitle1" sx={{
+                      fontWeight: "bold"
+                    }}>
                       Customer Support
                     </Typography>
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="body2" sx={{
+                      color: "text.secondary"
+                    }}>
                       Answer questions and support buyer during delivery process
                     </Typography>
                   </Box>
@@ -549,7 +655,9 @@ const SellerGuidePage = () => {
 
             <Card variant="outlined">
               <CardContent>
-                <Stack direction="row" spacing={2} alignItems="center">
+                <Stack direction="row" spacing={2} sx={{
+                  alignItems: "center"
+                }}>
                   <Box
                     sx={{
                       bgcolor: 'success.main',
@@ -565,11 +673,17 @@ const SellerGuidePage = () => {
                   >
                     5
                   </Box>
-                  <Box flex={1}>
-                    <Typography variant="subtitle1" fontWeight="bold">
+                  <Box sx={{
+                    flex: 1
+                  }}>
+                    <Typography variant="subtitle1" sx={{
+                      fontWeight: "bold"
+                    }}>
                       Complete and Rate
                     </Typography>
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="body2" sx={{
+                      color: "text.secondary"
+                    }}>
                       After buyer confirms receipt, you can rate the buyer
                     </Typography>
                   </Box>
@@ -658,7 +772,9 @@ const SellerGuidePage = () => {
         }}
       >
         <Container maxWidth="lg">
-          <Typography variant="h3" fontWeight="bold" gutterBottom align="center">
+          <Typography variant="h3" gutterBottom align="center" sx={{
+            fontWeight: "bold"
+          }}>
             Seller Guide
           </Typography>
           <Typography variant="h6" align="center" sx={{ opacity: 0.9 }}>
@@ -671,10 +787,17 @@ const SellerGuidePage = () => {
         {/* Step-by-step guide */}
         <Card sx={{ mb: 4 }}>
           <CardContent sx={{ p: 4 }}>
-            <Typography variant="h5" fontWeight="bold" gutterBottom>
+            <Typography variant="h5" gutterBottom sx={{
+              fontWeight: "bold"
+            }}>
               Step-by-Step Selling Process
             </Typography>
-            <Typography variant="body2" color="text.secondary" paragraph>
+            <Typography
+              variant="body2"
+              sx={{
+                color: "text.secondary",
+                marginBottom: "16px"
+              }}>
               Follow these 5 steps to start selling
             </Typography>
             <Stepper activeStep={activeStep} orientation="vertical">
@@ -686,7 +809,9 @@ const SellerGuidePage = () => {
                     icon={step.icon}
                   >
                     <Typography variant="h6">{step.label}</Typography>
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="body2" sx={{
+                      color: "text.secondary"
+                    }}>
                       {step.description}
                     </Typography>
                   </StepLabel>
@@ -703,11 +828,15 @@ const SellerGuidePage = () => {
         {/* Policies */}
         <Card sx={{ mb: 4 }}>
           <CardContent sx={{ p: 4 }}>
-            <Typography variant="h5" fontWeight="bold" gutterBottom>
+            <Typography variant="h5" gutterBottom sx={{
+              fontWeight: "bold"
+            }}>
               📋 Policies and Regulations
             </Typography>
             <Alert severity="warning" sx={{ mb: 3 }}>
-              <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
+              <Typography variant="subtitle2" gutterBottom sx={{
+                fontWeight: "bold"
+              }}>
                 What to Avoid:
               </Typography>
               <Typography variant="body2">
@@ -720,7 +849,9 @@ const SellerGuidePage = () => {
               </Typography>
             </Alert>
             <Alert severity="info">
-              <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
+              <Typography variant="subtitle2" gutterBottom sx={{
+                fontWeight: "bold"
+              }}>
                 Violations may result in:
               </Typography>
               <Typography variant="body2">
@@ -736,13 +867,26 @@ const SellerGuidePage = () => {
 
         {/* CTA */}
         <Box sx={{ mt: 6, textAlign: 'center' }}>
-          <Typography variant="h5" fontWeight="bold" gutterBottom>
+          <Typography variant="h5" gutterBottom sx={{
+            fontWeight: "bold"
+          }}>
             Ready to Start Selling?
           </Typography>
-          <Typography variant="body1" color="text.secondary" paragraph>
+          <Typography
+            variant="body1"
+            sx={{
+              color: "text.secondary",
+              marginBottom: "16px"
+            }}>
             Start your business on the leading auction platform
           </Typography>
-          <Stack direction="row" spacing={2} justifyContent="center" sx={{ mt: 3 }}>
+          <Stack
+            direction="row"
+            spacing={2}
+            sx={{
+              justifyContent: "center",
+              mt: 3
+            }}>
             <Button
               variant="contained"
               size="large"

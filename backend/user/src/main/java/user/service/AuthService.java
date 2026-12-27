@@ -24,6 +24,7 @@ import com.auction.constants.ServiceConstants;
 import com.auction.utils.ServiceExceptionUtils;
 
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 import user.mfa.MfaService;
 import user.repository.UserRepository;
 
@@ -45,6 +46,7 @@ public class AuthService {
     private final RefreshTokenService refreshTokens;
     private final MfaService mfa;
     private final ReactiveRabbitProducer rabbitProducer;
+    private final String unknownUserHash;
 
     public AuthService(
             UserRepository userRepository,
@@ -62,6 +64,7 @@ public class AuthService {
         this.refreshTokens = refreshTokens;
         this.mfa = mfa;
         this.rabbitProducer = rabbitProducer;
+        this.unknownUserHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
     /**
@@ -193,11 +196,12 @@ public class AuthService {
         return userRepository.findByEmail(email)
                 .switchIfEmpty(Mono.defer(() -> {
                     log.warn("Login failed - user not found for email: {}", email);
-                    return ServiceExceptionUtils.invalidCredentials();
+                    // As slow as a wrong password, or the time would tell which addresses have an account
+                    return passwordMatches(password, unknownUserHash)
+                            .then(ServiceExceptionUtils.invalidCredentials());
                 }))
-                .flatMap(user -> {
-                    // Check password
-                    if (!passwordEncoder.matches(password, user.getPasswordHash())) {
+                .flatMap(user -> passwordMatches(password, user.getPasswordHash()).flatMap(matches -> {
+                    if (!matches) {
                         log.warn("Login failed - invalid password for email: {}", email);
                         return ServiceExceptionUtils.invalidCredentials();
                     }
@@ -209,8 +213,14 @@ public class AuthService {
                     }
 
                     return finishLogin(user, mfaCode);
-                })
+                }))
                 .doOnError(e -> log.error("Error during login for email={}: {}", email, e.getMessage(), e));
+    }
+
+    /** BCrypt is slow on purpose. On the thread that serves the database it would hold up everybody else. */
+    private Mono<Boolean> passwordMatches(String password, String hash) {
+        return Mono.fromCallable(() -> passwordEncoder.matches(password, hash))
+                .subscribeOn(Schedulers.boundedElastic());
     }
 
     /** The user has proved who they are; accounts with two-step login need a code too. */
@@ -487,6 +497,13 @@ public class AuthService {
         return userRepository.findByEmail(email)
                 .flatMap(existingUser -> {
                     boolean needsUpdate = false;
+                    if (!Boolean.TRUE.equals(existingUser.getIsEmailVerified())) {
+                        // Whoever registered never proved that the address is theirs, and Google just did
+                        // for this user. The password may be somebody else's, so it must stop working.
+                        existingUser.setIsEmailVerified(true);
+                        existingUser.setPasswordHash(passwordEncoder.encode(UUID.randomUUID().toString()));
+                        needsUpdate = true;
+                    }
                     if (fullName != null && !fullName.equals(existingUser.getFullName())) {
                         existingUser.setFullName(fullName);
                         needsUpdate = true;

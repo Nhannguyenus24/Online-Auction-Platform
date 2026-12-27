@@ -84,4 +84,31 @@ class AuthServiceMfaTest {
         assertEquals(false, mfaClaim(service.login(EMAIL, "right", "").block()));
         verify(sessions).start(1, false);
     }
+
+    @Test
+    void anUnknownAddressLooksLikeAWrongPassword() {
+        when(users.findByEmail("nobody@example.com")).thenReturn(Mono.empty());
+        StepVerifier.create(service.login("nobody@example.com", "right", ""))
+            .expectErrorMessage(ServiceConstants.ERROR_INVALID_CREDENTIALS).verify();
+    }
+
+    @Test
+    void googleTakesAnUnverifiedAccountAwayFromWhoeverRegisteredIt() {
+        User squatted = new User();
+        squatted.setId(2);
+        squatted.setEmail("victim@example.com");
+        squatted.setFullName("Victim");
+        squatted.setRole("bidder");
+        squatted.setIsEmailVerified(false);
+        squatted.setPasswordHash(passwords.encode("attacker's"));
+        when(users.findByEmail("victim@example.com")).thenReturn(Mono.just(squatted));
+        when(users.save(squatted)).thenReturn(Mono.just(squatted));
+        when(mfa.isEnabled(2)).thenReturn(Mono.just(false));
+
+        service.loginWithGoogle("t", "victim@example.com", "Victim", "", "").block();
+
+        assertEquals(true, squatted.getIsEmailVerified());
+        StepVerifier.create(service.login("victim@example.com", "attacker's", ""))
+            .expectErrorMessage(ServiceConstants.ERROR_INVALID_CREDENTIALS).verify();
+    }
 }

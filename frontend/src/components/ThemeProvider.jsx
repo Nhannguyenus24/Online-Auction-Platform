@@ -53,6 +53,12 @@ const ThemeProvider = ({ children }) => {
               },
             },
           },
+          // MUI 9 made this 36px, which glues larger icons to their text
+          MuiListItemIcon: {
+            styleOverrides: {
+              root: { minWidth: 56 },
+            },
+          },
           MuiCircularProgress: {
             styleOverrides: {
               root: {

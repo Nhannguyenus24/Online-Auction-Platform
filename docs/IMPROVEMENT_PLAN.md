@@ -380,6 +380,29 @@ một database. Báo cáo đẩy giá chưa so địa chỉ IP hay thiết bị,
 Phát hiện và sửa thêm: đăng nhập Google thất bại vẫn trả 200, trang sản phẩm lỗi khi sản
 phẩm không có giá mua ngay (`NULL`), tham số ngoài giới hạn trả 500.
 
+### Rà soát bổ sung
+
+Rà lại toàn bộ code sau giai đoạn 3, tháng 12/2026. **Đã sửa**, có test:
+
+| Mức | Vấn đề | Cách sửa |
+| --- | --- | --- |
+| P0 | Đánh giá không cần giao dịch, trong khi uy tín quyết định ai được đặt giá | Chỉ hai bên của đơn hàng được đánh giá |
+| P0 | Đơn đã huỷ vẫn trả tiền được, đơn đã trả vẫn huỷ được | Trạng thái một chiều, khoá dòng đơn hàng, huỷ PaymentIntent |
+| P1 | reCAPTCHA chỉ kiểm tra ở trình duyệt | Gateway hỏi Google |
+| P1 | Ô reCAPTCHA có lúc không hiện vì script bị nạp hai lần, khi đó không đăng nhập được | Bỏ thẻ script thừa |
+| P1 | `user` ngừng một lúc là mọi người bị đăng xuất | 503 thay cho 401, SPA chỉ bỏ phiên khi gặp 401 |
+| P1 | Đăng nhập Google vào tài khoản chưa xác minh vẫn giữ mật khẩu của người đăng ký trước | Thay mật khẩu |
+| P1 | Seller trả lời được câu hỏi trên sản phẩm của người khác | Kiểm tra chủ sản phẩm |
+| P1 | Lỗi nội bộ hiện nguyên văn cho người dùng | `ClientMessage`, `GrpcErrorHandler.publicMessage` |
+| P1 | Hai tab có thể tạo hai PaymentIntent | Idempotency key của Stripe |
+| P1 | Loại ảnh tải lên lấy từ trình duyệt | Cloudinary kiểm tra nội dung |
+| P2 | Service ngừng làm request dồn ứ ở gateway; Stripe và Google không có timeout phù hợp | Báo lỗi ngay sau 10 giây, đặt timeout |
+| P2 | Container không giới hạn bộ nhớ và log | `SERVICE_MEMORY`, xoay vòng log |
+| P2 | Không có CSP; cookie không có SameSite; thời gian đăng nhập lộ email nào có tài khoản | Đã thêm |
+
+Chưa làm: hoàn tiền, access token ngoài `localStorage`, giới hạn tốc độ tin nhắn chat, mTLS,
+tracing, RS256. Thư viện `xlsx` chưa có bản vá trên npm, chỉ dùng để xuất file.
+
 ## 7. Cần quyết định
 
 | Câu hỏi | Đề xuất | Ảnh hưởng |

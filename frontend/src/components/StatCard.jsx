@@ -11,7 +11,7 @@ import {
 import {
   TrendingUp,
   TrendingDown,
-  ErrorOutline,
+  ErrorOutlineOutlined,
 } from '@mui/icons-material';
 import { useTranslation } from '../i18n/useTranslation';
 
@@ -99,7 +99,13 @@ const StatCard = ({
         }}
       >
         <CardContent sx={{ height: '100%', display: 'flex', alignItems: 'center' }}>
-          <Stack direction="row" spacing={2} alignItems="center" sx={{ width: '100%' }}>
+          <Stack
+            direction="row"
+            spacing={2}
+            sx={{
+              alignItems: "center",
+              width: '100%'
+            }}>
             <Avatar
               sx={{
                 bgcolor: `${getColorValue()}.main`,
@@ -110,10 +116,14 @@ const StatCard = ({
               {icon}
             </Avatar>
             <Box sx={{ flex: 1 }}>
-              <Typography variant="body2" color="text.secondary" gutterBottom>
+              <Typography variant="body2" gutterBottom sx={{
+                color: "text.secondary"
+              }}>
                 {title}
               </Typography>
-              <Typography variant="h4" fontWeight="bold" color={`${getColorValue()}.main`}>
+              <Typography variant="h4" sx={{ color: `${getColorValue()}.main`,
+                fontWeight: "bold"
+              }}>
                 {value}
               </Typography>
             </Box>
@@ -137,35 +147,58 @@ const StatCard = ({
       }}    
     >
       <CardContent sx={{ height: '100%', display: 'flex', alignItems: 'center' }}>
-        <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ width: '100%' }}>
+        <Stack
+          direction="row"
+          sx={{
+            justifyContent: "space-between",
+            alignItems: "flex-start",
+            width: '100%'
+          }}>
           <Box sx={{ flex: 1 }}>
-            <Typography variant="body2" color="text.secondary" gutterBottom fontWeight={500}>
+            <Typography
+              variant="body2"
+              gutterBottom
+              sx={{
+                color: "text.secondary",
+                fontWeight: 500
+              }}>
               {title}
             </Typography>
             
             {isNoData ? (
-              <Stack direction="row" alignItems="center" spacing={1} sx={{ my: 1.5 }}>
-                <ErrorOutline sx={{ fontSize: 20, color: 'text.disabled' }} />
-                <Typography variant="h6" color="text.disabled" fontWeight={600}>
+              <Stack
+                direction="row"
+                spacing={1}
+                sx={{
+                  alignItems: "center",
+                  my: 1.5
+                }}>
+                <ErrorOutlineOutlined sx={{ fontSize: 20, color: 'text.disabled' }} />
+                <Typography
+                  variant="h6"
+                  sx={{
+                    color: "text.disabled",
+                    fontWeight: 600
+                  }}>
                   {t('No Data')}
                 </Typography>
               </Stack>
             ) : (
               <div>
-                <Typography 
-                  variant="h4" 
-                  fontWeight={700} 
-                  color={color} 
+                <Typography
+                  variant="h4"
                   gutterBottom
-                  sx={{
-                    fontVariantNumeric: 'tabular-nums',
-                  }}
-                >
+                  sx={{ color,
+                    fontWeight: 700,
+                    fontVariantNumeric: 'tabular-nums'
+                  }}>
                   {prefix}{formatValue(displayValue)}{suffix}
                 </Typography>
                 
                 {trend !== undefined && trend !== null && (
-                  <Stack direction="row" alignItems="center" spacing={0.5}>
+                  <Stack direction="row" spacing={0.5} sx={{
+                    alignItems: "center"
+                  }}>
                     {isPositive ? (
                       <TrendingUp sx={{ fontSize: 18, color: 'success.main' }} />
                     ) : (
@@ -173,8 +206,9 @@ const StatCard = ({
                     )}
                     <Typography
                       variant="caption"
-                      color={isPositive ? 'success.main' : 'error.main'}
-                      fontWeight={600}
+                      sx={{ color: isPositive ? 'success.main' : 'error.main',
+                        fontWeight: 600
+                      }}
                     >
                       {Math.abs(trend)}{t('% vs last period')}
                     </Typography>

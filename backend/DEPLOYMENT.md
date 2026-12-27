@@ -33,11 +33,17 @@ WebSocket). The proxy must set `X-Forwarded-For`, because the rate limits count
 addresses. Do not publish any other port: gRPC is not encrypted, and the
 management port 8081 asks for no login.
 
-Two things to set up elsewhere:
+Three things to set up elsewhere:
 
 - Stripe: a webhook to `https://<gateway>/api/webhooks/stripe` for
   `payment_intent.succeeded`; its signing secret is `STRIPE_WEBHOOK_SECRET`.
 - `FRONTEND_URL` must be the exact origin of the site: it is the only one CORS allows.
+  The site and the gateway must share a domain, such as `example.com` and
+  `api.example.com`, or browsers do not send the refresh cookie.
+- reCAPTCHA v2: `RECAPTCHA_SECRET_KEY` belongs to the site key the frontend was built with.
+
+Each service may use `SERVICE_MEMORY` (768 MB). Five services, MySQL, Redis, RabbitMQ
+and Prometheus need a server with about 6 GB.
 
 ## Upgrade and roll back
 
@@ -46,11 +52,14 @@ version there; `latest` changes under you.
 
 - **Back up the database first** when a release has a new file in
   `products/src/main/resources/db/migration`. Migrations only go forward.
+- A new release can need a new setting: compare `deploy/.env` with `deploy/.env.example`.
+  `up` stops and names a setting that is missing.
 - To roll back, set the old version and run `up` again. The migration stays.
   This works as long as migrations only add things. A release that removes or
   renames something says so in its notes, and needs the backup to go back.
 - The gateway waits up to 10 seconds for a service that is restarting, so
-  replacing `user` or `products` delays requests instead of failing them.
+  replacing `user` or `products` delays requests instead of failing them. When a
+  service is down for longer, requests that need it fail at once.
 
 ## Back up and restore
 

@@ -1,14 +1,21 @@
 import { expect, test } from '@playwright/test';
 
-import { accessToken, logIn, mockApi, profile } from './api';
+import { accessToken, logIn, mockApi, profile, violations } from './api';
 
-/** Stands in for Google's script: solved as soon as it is shown. */
-const RECAPTCHA = `window.grecaptcha = {
-  render: (node, options) => { setTimeout(() => options.callback('solved'), 0); return 0; },
-  reset: () => {}, getResponse: () => 'solved',
-};
-const name = new URL(document.currentScript.src).searchParams.get('onload');
-window[name] && window[name]();`;
+test.afterEach(() => expect(violations.splice(0)).toEqual([]));
+
+/** Stands in for Google's script: solved as soon as it is shown. Like the real one, it is ready after its load event. */
+const RECAPTCHA = `const { onload } = Object.fromEntries(new URL(document.currentScript.src).searchParams);
+document.currentScript.addEventListener('load', () => setTimeout(() => {
+  window.grecaptcha = {
+    render: (node, options) => {
+      setTimeout(() => { options.callback('solved'); node.textContent = 'Captcha solved'; }, 0);
+      return 0;
+    },
+    reset: () => {}, getResponse: () => 'solved',
+  };
+  window[onload]();
+}, 0));`;
 
 test.beforeEach(async ({ page }) => {
   page.recaptcha = () => page.route(/recaptcha\/api\.js/, (route) =>
@@ -17,6 +24,7 @@ test.beforeEach(async ({ page }) => {
 
 async function submit(page) {
   await page.goto('/auth/login');
+  await expect(page.getByText('Captcha solved')).toBeVisible();
   await page.getByLabel('Email').fill('ann@example.com');
   await page.locator('input[type=password]').fill('String1234');
   await page.locator('form button[type=submit]').click();
@@ -32,7 +40,9 @@ test('logs in and stays logged in', async ({ page }) => {
   await submit(page);
 
   await expect(page).toHaveURL('/');
-  expect(api.sent('POST /api/auth/login')[0].body).toMatchObject({ email: 'ann@example.com', password: 'String1234' });
+  expect(api.sent('POST /api/auth/login')[0].body).toMatchObject({
+    email: 'ann@example.com', password: 'String1234', recaptchaToken: 'solved',
+  });
   await page.goto('/bidder/profile');
   await expect(page).toHaveURL('/bidder/profile');
 });
@@ -103,3 +113,23 @@ test('sends an admin without two-step login to its settings', async ({ page }) =
   await expect(page).toHaveURL('/security?required');
   await expect(page.getByText('Please turn it on.')).toBeVisible();
 });
+
+for (const [answer, loggedOut] of [[503, false], [401, true]]) {
+  test(`${loggedOut ? 'ends' : 'keeps'} the session when the refresh answers ${answer}`, async ({ page }) => {
+    await logIn(page);
+    await mockApi(page, {
+      'GET /api/auth/profile': () => [401, 'Expired'],
+      'POST /api/auth/refresh': () => [answer, 'Token refresh failed'],
+    });
+    const refreshed = page.waitForResponse(/auth\/refresh/);
+    await page.goto('/');
+    await refreshed;
+    if (loggedOut) {
+      await expect(page).toHaveURL(/\/auth\/login/);
+    } else {
+      await page.waitForLoadState('networkidle');
+      await expect(page).toHaveURL('/');
+      expect(await page.evaluate(() => localStorage.getItem('accessToken'))).not.toBeNull();
+    }
+  });
+}

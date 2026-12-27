@@ -21,8 +21,6 @@
 
     <properties>
         <java.version>21</java.version>
-        <grpc.version>1.76.0</grpc.version>
-        <protobuf-java.version>4.32.1</protobuf-java.version>
         <reactor-grpc.version>1.2.4</reactor-grpc.version>
     </properties>
 
@@ -31,19 +29,16 @@
         <dependency>
             <groupId>io.grpc</groupId>
             <artifactId>grpc-stub</artifactId>
-            <version>${grpc.version}</version>
         </dependency>
         <dependency>
             <groupId>io.grpc</groupId>
             <artifactId>grpc-protobuf</artifactId>
-            <version>${grpc.version}</version>
         </dependency>
         
         <!-- Protocol Buffers -->
         <dependency>
             <groupId>com.google.protobuf</groupId>
             <artifactId>protobuf-java</artifactId>
-            <version>${protobuf-java.version}</version>
         </dependency>
         
         <!-- Reactor gRPC for reactive stubs -->
@@ -66,23 +61,25 @@
             <plugin>
                 <groupId>io.github.ascopes</groupId>
                 <artifactId>protobuf-maven-plugin</artifactId>
-                <version>3.10.3</version>
+                <version>5.1.13</version>
                 <configuration>
-                    <protocVersion>${protobuf-java.version}</protocVersion>
-                    <binaryMavenPlugins>
+                    <protoc kind="binary-maven">
+                        <version>${protobuf-java.version}</version>
+                    </protoc>
+                    <plugins>
                         <!-- Standard gRPC Java plugin (generates blocking stubs) -->
-                        <binaryMavenPlugin>
+                        <plugin kind="binary-maven">
                             <groupId>io.grpc</groupId>
                             <artifactId>protoc-gen-grpc-java</artifactId>
                             <version>${grpc.version}</version>
-                        </binaryMavenPlugin>
+                        </plugin>
                         <!-- Reactor gRPC plugin (generates reactive stubs) -->
-                        <binaryMavenPlugin>
+                        <plugin kind="binary-maven">
                             <groupId>com.salesforce.servicelibs</groupId>
                             <artifactId>reactor-grpc</artifactId>
                             <version>${reactor-grpc.version}</version>
-                        </binaryMavenPlugin>
-                    </binaryMavenPlugins>
+                        </plugin>
+                    </plugins>
                 </configuration>
                 <executions>
                     <execution>
@@ -98,7 +95,6 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.14.1</version>
                 <configuration>
                     <source>${java.version}</source>
                     <target>${java.version}</target>

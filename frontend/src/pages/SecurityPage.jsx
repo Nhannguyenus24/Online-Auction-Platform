@@ -66,7 +66,9 @@ const SecurityPage = () => {
     off: () => (
       <>
         <Typography>{t('Your account is protected by its password alone. With two-step login, nobody can log in without your phone. You need an authenticator app, such as Google Authenticator, 1Password or Aegis.')}</Typography>
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" sx={{
+          color: "text.secondary"
+        }}>
           {t('You usually log in with Google? Set a password first:')}{' '}
           <Link href="/auth/forgot-password">{t('Forgot password?')}</Link>
         </Typography>
@@ -137,7 +139,9 @@ const SecurityPage = () => {
 
   return (
     <Container maxWidth="sm" sx={{ py: 6 }}>
-      <Typography variant="h4" component="h1" fontWeight={700} gutterBottom>{t('Two-step login')}</Typography>
+      <Typography variant="h4" component="h1" gutterBottom sx={{
+        fontWeight: 700
+      }}>{t('Two-step login')}</Typography>
       <Stack spacing={3}>
         {step.name === 'off' && window.location.search === '?required' && (
           <Alert severity="warning">{t('Your account can only be used in full with two-step login. Please turn it on.')}</Alert>

@@ -3,8 +3,10 @@ package user.service;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.auction.entities.database.Review;
+import com.auction.grpc.GrpcErrorHandler;
 import com.auction.proto.rating.AddUserRatingRequest;
 import com.auction.proto.rating.AddUserRatingResponse;
 import com.auction.proto.rating.DeleteUserRatingRequest;
@@ -22,6 +24,8 @@ import user.repository.UserRepository;
 public class RatingService {
 
     private static final Logger log = LoggerFactory.getLogger(RatingService.class);
+
+    static final String NO_SALE = "You can only rate somebody you traded this product with";
 
     private final ReviewRepository reviewRepository;
     private final UserRepository userRepository;
@@ -57,11 +61,20 @@ public class RatingService {
      * Add or update user rating (1-5 stars)
      * Also updates rating_percent, positive_reviews, negative_reviews in users table
      */
+    @Transactional
     public Mono<AddUserRatingResponse> addUserRating(AddUserRatingRequest request) {
         log.info("Processing rating from user {} to user {} for product {}",
                 request.getFromUserId(), request.getToUserId(), request.getProductId());
 
-        // Check if rating already exists
+        // Ratings decide who may bid, so only the two sides of a sale can rate each other. The lock
+        // makes ratings of one user wait for each other, so sending one twice at once counts once.
+        return userRepository.lockById(request.getToUserId())
+            .then(userRepository.countOrdersBetween(request.getFromUserId(), request.getToUserId(), request.getProductId()))
+            .flatMap(orders -> orders > 0 ? saveRating(request)
+                : Mono.error(new IllegalArgumentException(NO_SALE)));
+    }
+
+    private Mono<AddUserRatingResponse> saveRating(AddUserRatingRequest request) {
         return reviewRepository.findByFromUserIdAndToUserIdAndProductId(
                 request.getFromUserId(),
                 request.getToUserId(),
@@ -104,13 +117,6 @@ public class RatingService {
                             .setMessage("Rating added successfully")
                             .setReviewId(savedReview.getId())
                             .build());
-        })
-        .onErrorResume(error -> {
-            log.error("Error saving rating", error);
-            return Mono.just(AddUserRatingResponse.newBuilder()
-                    .setSuccess(false)
-                    .setMessage("Failed to save rating: " + error.getMessage())
-                    .build());
         });
     }
 
@@ -134,7 +140,7 @@ public class RatingService {
             log.error("Error deleting rating", error);
             return Mono.just(DeleteUserRatingResponse.newBuilder()
                     .setSuccess(false)
-                    .setMessage("Failed to delete rating: " + error.getMessage())
+                    .setMessage("Failed to delete rating: " + GrpcErrorHandler.publicMessage(error))
                     .build());
         });
     }

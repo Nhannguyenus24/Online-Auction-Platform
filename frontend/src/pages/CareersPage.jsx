@@ -161,18 +161,21 @@ const CareersPage = () => {
         <Container maxWidth="lg">
           <Stack
             direction="row"
-            justifyContent="center"
-            alignItems="center"
             spacing={2}
-            mb={2}
-          >
+            sx={{
+              justifyContent: "center",
+              alignItems: "center",
+              mb: 2
+            }}>
             <Work sx={{ fontSize: 48 }} />
           </Stack>
           <Typography
             variant="h3"
-            fontWeight="bold"
             gutterBottom
             align="center"
+            sx={{
+              fontWeight: "bold"
+            }}
           >
             Career Opportunities
           </Typography>
@@ -188,19 +191,23 @@ const CareersPage = () => {
           <CardContent sx={{ p: 4 }}>
             <Typography
               variant="h4"
-              fontWeight="bold"
               gutterBottom
               align="center"
+              sx={{
+                fontWeight: "bold"
+              }}
             >
               About Us
             </Typography>
             <Typography
               variant="body1"
-              color="text.secondary"
-              paragraph
               align="center"
-              sx={{ maxWidth: 800, mx: "auto" }}
-            >
+              sx={{
+                color: "text.secondary",
+                maxWidth: 800,
+                mx: "auto",
+                marginBottom: "16px"
+              }}>
               Online Auction Platform is a leading online auction platform,
               connecting millions of buyers and sellers. We believe in the power
               of technology to create unique, transparent, and exciting shopping
@@ -208,10 +215,12 @@ const CareersPage = () => {
             </Typography>
             <Typography
               variant="body1"
-              color="text.secondary"
               align="center"
-              sx={{ maxWidth: 800, mx: "auto" }}
-            >
+              sx={{
+                color: "text.secondary",
+                maxWidth: 800,
+                mx: "auto"
+              }}>
               Our team is passionate about technology, creative, and always
               focused on delivering the best value to customers. Join us to
               build the future of e-commerce together!
@@ -224,11 +233,12 @@ const CareersPage = () => {
           <CardContent sx={{ p: 4 }}>
             <Typography
               variant="h4"
-              fontWeight="bold"
               gutterBottom
               align="center"
-              sx={{ mb: 4 }}
-            >
+              sx={{
+                fontWeight: "bold",
+                mb: 4
+              }}>
               Core Values
             </Typography>
             <Grid container spacing={4}>
@@ -239,10 +249,14 @@ const CareersPage = () => {
                     <Stack direction="row" spacing={2} key={index}>
                       <CheckCircle color="success" />
                       <Box>
-                        <Typography variant="h6" fontWeight="bold" gutterBottom>
+                        <Typography variant="h6" gutterBottom sx={{
+                          fontWeight: "bold"
+                        }}>
                           {value.title}
                         </Typography>
-                        <Typography variant="body2" color="text.secondary">
+                        <Typography variant="body2" sx={{
+                          color: "text.secondary"
+                        }}>
                           {value.description}
                         </Typography>
                       </Box>
@@ -258,10 +272,14 @@ const CareersPage = () => {
                     <Stack direction="row" spacing={2} key={index}>
                       <CheckCircle color="success" />
                       <Box>
-                        <Typography variant="h6" fontWeight="bold" gutterBottom>
+                        <Typography variant="h6" gutterBottom sx={{
+                          fontWeight: "bold"
+                        }}>
                           {value.title}
                         </Typography>
-                        <Typography variant="body2" color="text.secondary">
+                        <Typography variant="body2" sx={{
+                          color: "text.secondary"
+                        }}>
                           {value.description}
                         </Typography>
                       </Box>
@@ -277,20 +295,21 @@ const CareersPage = () => {
         <Box>
           <Typography
             variant="h4"
-            fontWeight="bold"
             gutterBottom
             align="center"
-            sx={{ mb: 4 }}
-          >
+            sx={{
+              fontWeight: "bold",
+              mb: 4
+            }}>
             Open Positions
           </Typography>
           <Typography
             variant="body1"
-            color="text.secondary"
             align="center"
-            paragraph
-            sx={{ mb: 4 }}
-          >
+            sx={{
+              color: "text.secondary",
+              mb: 4
+            }}>
             {openPositions.length} positions available
           </Typography>
 
@@ -300,20 +319,27 @@ const CareersPage = () => {
                 <CardContent sx={{ p: 3 }}>
                   <Stack
                     direction={{ xs: "column", md: "row" }}
-                    justifyContent="space-between"
                     spacing={2}
+                    sx={{
+                      justifyContent: "space-between"
+                    }}
                   >
-                    <Box flex={1}>
-                      <Typography variant="h6" fontWeight="bold" gutterBottom>
+                    <Box sx={{
+                      flex: 1
+                    }}>
+                      <Typography variant="h6" gutterBottom sx={{
+                        fontWeight: "bold"
+                      }}>
                         {position.title}
                       </Typography>
                       <Stack
                         direction="row"
                         spacing={1}
-                        flexWrap="wrap"
-                        gap={1}
-                        mb={2}
-                      >
+                        sx={{
+                          flexWrap: "wrap",
+                          gap: 1,
+                          mb: 2
+                        }}>
                         <Chip
                           label={position.department}
                           size="small"
@@ -338,7 +364,9 @@ const CareersPage = () => {
                           variant="outlined"
                         />
                       </Stack>
-                      <Typography variant="body2" color="text.secondary">
+                      <Typography variant="body2" sx={{
+                        color: "text.secondary"
+                      }}>
                         {position.description}
                       </Typography>
                     </Box>
@@ -358,10 +386,11 @@ const CareersPage = () => {
           <CardContent sx={{ p: 4 }}>
             <Typography
               variant="h4"
-              fontWeight="bold"
               align="center"
-              sx={{ mb: 4 }}
-            >
+              sx={{
+                fontWeight: "bold",
+                mb: 4
+              }}>
               Recruitment Process
             </Typography>
 
@@ -393,11 +422,15 @@ const CareersPage = () => {
                       {s.number}
                     </Box>
 
-                    <Typography variant="h6" fontWeight="bold" gutterBottom>
+                    <Typography variant="h6" gutterBottom sx={{
+                      fontWeight: "bold"
+                    }}>
                       {s.title}
                     </Typography>
 
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="body2" sx={{
+                      color: "text.secondary"
+                    }}>
                       {s.desc}
                     </Typography>
                   </Card>
@@ -431,11 +464,15 @@ const CareersPage = () => {
                       {s.number}
                     </Box>
 
-                    <Typography variant="h6" fontWeight="bold" gutterBottom>
+                    <Typography variant="h6" gutterBottom sx={{
+                      fontWeight: "bold"
+                    }}>
                       {s.title}
                     </Typography>
 
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="body2" sx={{
+                      color: "text.secondary"
+                    }}>
                       {s.desc}
                     </Typography>
                   </Card>

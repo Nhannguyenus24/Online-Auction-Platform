@@ -26,17 +26,15 @@ import com.auction.proto.user.UpdateOrderPaymentIntentRequest;
 import com.auction.proto.user.UpdateOrderPaymentIntentResponse;
 import com.auction.constants.ServiceConstants;
 import com.auction.dto.ApiResponse;
-import com.auction.utils.ValidationUtils;
 import com.stripe.exception.InvalidRequestException;
 import com.stripe.exception.SignatureVerificationException;
 import com.stripe.exception.StripeException;
 import com.stripe.model.PaymentIntent;
-import org.springframework.web.bind.annotation.PathVariable;
 
+import gateway.exception.ClientMessage;
 import gateway.grpc.BidderGrpcClient;
 import gateway.service.StripeService;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
@@ -49,6 +47,7 @@ public class PaymentController {
     private static final String ORDER_ID_REQUIRED = "orderId is required";
     private static final String PAYMENT_INTENT_ID_REQUIRED = "paymentIntentId is required";
     private static final String ORDER_NOT_PAYABLE = "Only the buyer can pay for this order";
+    private static final String ORDER_CANCELLED = "This order was cancelled";
     private static final String ALREADY_PAID = "This order has already been paid";
     private static final String PAYMENT_IN_PROGRESS = "A payment for this order is being processed. Try again shortly.";
     private static final String PAYMENT_MISMATCH = "The payment does not match this order. Please contact support.";
@@ -95,6 +94,9 @@ public class PaymentController {
             if (ServiceConstants.PAYMENT_STATUS_COMPLETED.equals(order.getPaymentStatus())) {
                 return conflict(ALREADY_PAID);
             }
+            if (ServiceConstants.ORDER_STATUS_CANCELLED.equals(order.getStatus())) {
+                return conflict(ORDER_CANCELLED);
+            }
 
             // Reuse the order's open payment, so reloading the page cannot lead to paying twice
             PaymentIntent paymentIntent = findExistingIntent(order);
@@ -123,7 +125,8 @@ public class PaymentController {
                 }
             }
             if (paymentIntent == null) {
-                paymentIntent = stripeService.createPaymentIntent(order.getAmount(), orderId, userId);
+                paymentIntent = stripeService.createPaymentIntent(order.getAmount(), orderId, userId,
+                    idempotencyKey(order));
             }
 
             UpdateOrderPaymentIntentRequest.Builder updateRequest = UpdateOrderPaymentIntentRequest.newBuilder()
@@ -159,15 +162,15 @@ public class PaymentController {
         } catch (StripeException e) {
             log.error("Stripe error creating payment intent [userId={}]: {}", userId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to create payment intent: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to create payment intent: " + ClientMessage.of(e)));
         } catch (NumberFormatException e) {
             log.error("Invalid number format in request [userId={}]: {}", userId, e.getMessage(), e);
             return ResponseEntity.badRequest()
-                .body(ApiResponse.badRequest("Invalid number format: " + e.getMessage()));
+                .body(ApiResponse.badRequest("Invalid number format: " + ClientMessage.of(e)));
         } catch (Exception e) {
             log.error("Error creating payment intent [userId={}]: {}", userId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to create payment intent: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to create payment intent: " + ClientMessage.of(e)));
         }
     }
     
@@ -256,11 +259,11 @@ public class PaymentController {
         } catch (NumberFormatException e) {
             log.error("Invalid number format in request [userId={}]: {}", userId, e.getMessage(), e);
             return ResponseEntity.badRequest()
-                .body(ApiResponse.badRequest("Invalid number format: " + e.getMessage()));
+                .body(ApiResponse.badRequest("Invalid number format: " + ClientMessage.of(e)));
         } catch (Exception e) {
             log.error("Error confirming payment [userId={}]: {}", userId, e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.internalServerError("Failed to confirm payment: " + e.getMessage()));
+                .body(ApiResponse.internalServerError("Failed to confirm payment: " + ClientMessage.of(e)));
         }
     }
 
@@ -339,6 +342,15 @@ public class PaymentController {
             .setUserId(userId)
             .setPaymentIntentId(paymentIntentId)
             .build()).block(GRPC_TIMEOUT);
+    }
+
+    /**
+     * The same for two tabs that start paying at once, so both get the same payment. Another one
+     * when the payment before it was cancelled, because Stripe would answer with that one again.
+     */
+    private static String idempotencyKey(OrderDetail order) {
+        return String.join("-", "order", String.valueOf(order.getId()), String.valueOf(order.getCreatedAt()),
+            String.valueOf(StripeService.toStripeAmount(order.getAmount())), "after", order.getStripePaymentIntentId());
     }
 
     private PaymentIntent findExistingIntent(OrderDetail order) throws StripeException {

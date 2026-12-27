@@ -258,10 +258,19 @@ const HelpCenterPage = () => {
         }}
       >
         <Container maxWidth="lg">
-          <Stack direction="row" justifyContent="center" alignItems="center" spacing={2} mb={2}>
+          <Stack
+            direction="row"
+            spacing={2}
+            sx={{
+              justifyContent: "center",
+              alignItems: "center",
+              mb: 2
+            }}>
             <Help sx={{ fontSize: 48 }} />
           </Stack>
-          <Typography variant="h3" fontWeight="bold" gutterBottom align="center">
+          <Typography variant="h3" gutterBottom align="center" sx={{
+            fontWeight: "bold"
+          }}>
             Help Center
           </Typography>
           <Typography variant="h6" align="center" sx={{ opacity: 0.9, mb: 4 }}>
@@ -275,16 +284,18 @@ const HelpCenterPage = () => {
               placeholder="Search for questions..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <Search sx={{ color: 'primary.main' }} />
-                  </InputAdornment>
-                ),
-                sx: {
-                  bgcolor: 'white',
-                  borderRadius: 2,
-                },
+              slotProps={{
+                input: {
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Search sx={{ color: 'primary.main' }} />
+                    </InputAdornment>
+                  ),
+                  sx: {
+                    bgcolor: 'white',
+                    borderRadius: 2,
+                  },
+                }
               }}
             />
           </Container>
@@ -314,10 +325,17 @@ const HelpCenterPage = () => {
             </Tabs>
 
             <Box sx={{ p: 4 }}>
-              <Typography variant="h5" fontWeight="bold" gutterBottom>
+              <Typography variant="h5" gutterBottom sx={{
+                fontWeight: "bold"
+              }}>
                 Frequently Asked Questions
               </Typography>
-              <Typography variant="body2" color="text.secondary" paragraph>
+              <Typography
+                variant="body2"
+                sx={{
+                  color: "text.secondary",
+                  marginBottom: "16px"
+                }}>
                 {filteredFAQs.length} questions
                 {searchQuery && ` for "${searchQuery}"`}
               </Typography>
@@ -325,10 +343,14 @@ const HelpCenterPage = () => {
               {filteredFAQs.length === 0 ? (
                 <Box sx={{ textAlign: 'center', py: 6 }}>
                   <QuestionAnswer sx={{ fontSize: 64, color: 'text.disabled', mb: 2 }} />
-                  <Typography variant="h6" color="text.secondary">
+                  <Typography variant="h6" sx={{
+                    color: "text.secondary"
+                  }}>
                     No matching questions found
                   </Typography>
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>
                     Try searching with different keywords or contact support
                   </Typography>
                 </Box>
@@ -337,17 +359,27 @@ const HelpCenterPage = () => {
                   {filteredFAQs.map((faq, index) => (
                     <Accordion key={index}>
                       <AccordionSummary expandIcon={<ExpandMore />}>
-                        <Stack direction="row" spacing={2} alignItems="center" flex={1}>
+                        <Stack
+                          direction="row"
+                          spacing={2}
+                          sx={{
+                            alignItems: "center",
+                            flex: 1
+                          }}>
                           {faq.category && tabValue === 0 && (
                             <Chip label={faq.category} size="small" color="primary" variant="outlined" />
                           )}
-                          <Typography variant="subtitle1" fontWeight="medium">
+                          <Typography variant="subtitle1" sx={{
+                            fontWeight: "medium"
+                          }}>
                             {faq.question}
                           </Typography>
                         </Stack>
                       </AccordionSummary>
                       <AccordionDetails>
-                        <Typography variant="body2" color="text.secondary">
+                        <Typography variant="body2" sx={{
+                          color: "text.secondary"
+                        }}>
                           {faq.answer}
                         </Typography>
                       </AccordionDetails>

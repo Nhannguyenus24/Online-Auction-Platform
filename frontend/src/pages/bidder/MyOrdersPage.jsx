@@ -139,10 +139,14 @@ const BidderMyOrdersPage = () => {
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
             <ShoppingBag sx={{ fontSize: 40, color: 'primary.main' }} />
             <Box>
-              <Typography variant="h4" fontWeight="bold" gutterBottom>
+              <Typography variant="h4" gutterBottom sx={{
+                fontWeight: "bold"
+              }}>
                 {t('My Orders')}
               </Typography>
-              <Typography variant="body2" color="text.secondary">
+              <Typography variant="body2" sx={{
+                color: "text.secondary"
+              }}>
                 {t('View and manage your orders')}
               </Typography>
             </Box>
@@ -161,10 +165,14 @@ const BidderMyOrdersPage = () => {
             {orders.length === 0 ? (
               <Box sx={{ textAlign: 'center', py: 8 }}>
                 <ShoppingBag sx={{ fontSize: 64, color: 'grey.400', mb: 2 }} />
-                <Typography variant="h6" color="text.secondary" gutterBottom>
+                <Typography variant="h6" gutterBottom sx={{
+                  color: "text.secondary"
+                }}>
                   {t('No orders found')}
                 </Typography>
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2" sx={{
+                  color: "text.secondary"
+                }}>
                   {t('You haven\'t placed any orders yet.')}
                 </Typography>
               </Box>
@@ -194,17 +202,23 @@ const BidderMyOrdersPage = () => {
                                 sx={{ width: 50, height: 50 }}
                               />
                               <Box>
-                                <Typography variant="body2" fontWeight="bold">
+                                <Typography variant="body2" sx={{
+                                  fontWeight: "bold"
+                                }}>
                                   {order.productTitle || t('Unknown Product')}
                                 </Typography>
-                                <Typography variant="caption" color="text.secondary">
+                                <Typography variant="caption" sx={{
+                                  color: "text.secondary"
+                                }}>
                                   {t('Order #')}{order.id}
                                 </Typography>
                               </Box>
                             </Box>
                           </TableCell>
                           <TableCell data-label={t('Amount')}>
-                            <Typography variant="body2" fontWeight={600} color="primary">
+                            <Typography variant="body2" color="primary" sx={{
+                              fontWeight: 600
+                            }}>
                               {formatPrice(order.amount)}
                             </Typography>
                           </TableCell>

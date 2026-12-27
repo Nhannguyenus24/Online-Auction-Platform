@@ -19,6 +19,14 @@ public interface UserRepository extends R2dbcRepository<User, Integer> {
     @Query("SELECT * FROM users WHERE id = :userId")
     Mono<User> findByUserId(Integer userId);
 
+    @Query("SELECT id FROM users WHERE id = :userId FOR UPDATE")
+    Mono<Integer> lockById(Integer userId);
+
+    /** Sales of a product from one of the two users to the other, cancelled ones included. */
+    @Query("SELECT COUNT(*) FROM orders WHERE product_id = :productId"
+        + " AND ((buyer_id = :userA AND seller_id = :userB) OR (buyer_id = :userB AND seller_id = :userA))")
+    Mono<Long> countOrdersBetween(Integer userA, Integer userB, Integer productId);
+
     @Modifying
     @Query("UPDATE users SET positive_reviews = COALESCE(positive_reviews, 0) + 1 WHERE id = :userId")
     Mono<Integer> incrementPositiveReviews(Integer userId);

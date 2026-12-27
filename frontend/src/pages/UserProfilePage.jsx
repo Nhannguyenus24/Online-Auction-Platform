@@ -102,15 +102,29 @@ const UserProfilePage = () => {
         <Card>
           <CardContent sx={{ p: 4 }}>
             {/* Header */}
-            <Stack direction="row" spacing={3} alignItems="center" sx={{ mb: 4 }}>
+            <Stack
+              direction="row"
+              spacing={3}
+              sx={{
+                alignItems: "center",
+                mb: 4
+              }}>
               <Avatar
                 sx={{ width: 100, height: 100, bgcolor: 'primary.main' }}
               >
                 {profile.fullName ? profile.fullName.charAt(0).toUpperCase() : 'U'}
               </Avatar>
               <Box sx={{ flex: 1 }}>
-                <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 1 }}>
-                  <Typography variant="h4" fontWeight={600}>
+                <Stack
+                  direction="row"
+                  spacing={2}
+                  sx={{
+                    alignItems: "center",
+                    mb: 1
+                  }}>
+                  <Typography variant="h4" sx={{
+                    fontWeight: 600
+                  }}>
                     {profile.fullName || t('No name')}
                   </Typography>
                   {profile.isVerified && (
@@ -128,13 +142,20 @@ const UserProfilePage = () => {
                   />
                 </Stack>
                 {profile.email && (
-                  <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                  <Typography
+                    variant="body2"
+                    sx={{
+                      color: "text.secondary",
+                      mb: 1
+                    }}>
                     <Email sx={{ fontSize: 16, verticalAlign: 'middle', mr: 0.5 }} />
                     {profile.email}
                   </Typography>
                 )}
                 {profile.createdAt && (
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>
                     <AccessTime sx={{ fontSize: 16, verticalAlign: 'middle', mr: 0.5 }} />
                     {t('Member since')} {fVNDate(profile.createdAt)}
                   </Typography>
@@ -147,27 +168,46 @@ const UserProfilePage = () => {
             {/* Rating Section */}
             {totalReviews > 0 && (
               <Box sx={{ mb: 4 }}>
-                <Typography variant="h6" fontWeight={600} gutterBottom>
+                <Typography variant="h6" gutterBottom sx={{
+                  fontWeight: 600
+                }}>
                   {t('Rating & Reviews')}
                 </Typography>
                 <Grid container spacing={3}>
                   <Grid size={{ xs: 12, md: 6 }}>
                     <Paper sx={{ p: 3, bgcolor: 'grey.50' }}>
-                      <Stack direction="row" spacing={2} alignItems="center" justifyContent="center">
+                      <Stack
+                        direction="row"
+                        spacing={2}
+                        sx={{
+                          alignItems: "center",
+                          justifyContent: "center"
+                        }}>
                         <Box sx={{ textAlign: 'center' }}>
-                          <Typography variant="h3" fontWeight="bold" color="primary.main">
+                          <Typography
+                            variant="h3"
+                            sx={{
+                              fontWeight: "bold",
+                              color: "primary.main"
+                            }}>
                             {ratingPercent.toFixed(0)}%
                           </Typography>
-                          <Typography variant="body2" color="text.secondary">
+                          <Typography variant="body2" sx={{
+                            color: "text.secondary"
+                          }}>
                             {t('Positive Rating')}
                           </Typography>
                         </Box>
                         <Divider orientation="vertical" flexItem />
                         <Box sx={{ textAlign: 'center' }}>
-                          <Typography variant="h4" fontWeight="bold">
+                          <Typography variant="h4" sx={{
+                            fontWeight: "bold"
+                          }}>
                             {totalReviews}
                           </Typography>
-                          <Typography variant="body2" color="text.secondary">
+                          <Typography variant="body2" sx={{
+                            color: "text.secondary"
+                          }}>
                             {t('Total Reviews')}
                           </Typography>
                         </Box>
@@ -177,25 +217,43 @@ const UserProfilePage = () => {
                   <Grid size={{ xs: 12, md: 6 }}>
                     <Stack spacing={2}>
                       <Box>
-                        <Stack direction="row" spacing={1} alignItems="center">
+                        <Stack direction="row" spacing={1} sx={{
+                          alignItems: "center"
+                        }}>
                           <ThumbUp color="success" />
-                          <Typography variant="body1" fontWeight="medium">
+                          <Typography variant="body1" sx={{
+                            fontWeight: "medium"
+                          }}>
                             {t('Positive Reviews')}
                           </Typography>
                           <Box sx={{ flex: 1 }} />
-                          <Typography variant="h6" fontWeight="bold" color="success.main">
+                          <Typography
+                            variant="h6"
+                            sx={{
+                              fontWeight: "bold",
+                              color: "success.main"
+                            }}>
                             {positiveReviews}
                           </Typography>
                         </Stack>
                       </Box>
                       <Box>
-                        <Stack direction="row" spacing={1} alignItems="center">
+                        <Stack direction="row" spacing={1} sx={{
+                          alignItems: "center"
+                        }}>
                           <ThumbDown color="error" />
-                          <Typography variant="body1" fontWeight="medium">
+                          <Typography variant="body1" sx={{
+                            fontWeight: "medium"
+                          }}>
                             {t('Negative Reviews')}
                           </Typography>
                           <Box sx={{ flex: 1 }} />
-                          <Typography variant="h6" fontWeight="bold" color="error.main">
+                          <Typography
+                            variant="h6"
+                            sx={{
+                              fontWeight: "bold",
+                              color: "error.main"
+                            }}>
                             {negativeReviews}
                           </Typography>
                         </Stack>
@@ -218,24 +276,32 @@ const UserProfilePage = () => {
 
             {/* Contact Information */}
             <Box>
-              <Typography variant="h6" fontWeight={600} gutterBottom>
+              <Typography variant="h6" gutterBottom sx={{
+                fontWeight: 600
+              }}>
                 {t('Contact Information')}
               </Typography>
               <Stack spacing={2}>
                 {profile.phoneNumber && (
-                  <Stack direction="row" spacing={2} alignItems="center">
+                  <Stack direction="row" spacing={2} sx={{
+                    alignItems: "center"
+                  }}>
                     <Phone color="action" />
                     <Typography variant="body1">{profile.phoneNumber}</Typography>
                   </Stack>
                 )}
                 {profile.address && (
-                  <Stack direction="row" spacing={2} alignItems="flex-start">
+                  <Stack direction="row" spacing={2} sx={{
+                    alignItems: "flex-start"
+                  }}>
                     <LocationOn color="action" sx={{ mt: 0.5 }} />
                     <Typography variant="body1">{profile.address}</Typography>
                   </Stack>
                 )}
                 {!profile.phoneNumber && !profile.address && (
-                  <Typography variant="body2" color="text.secondary">
+                  <Typography variant="body2" sx={{
+                    color: "text.secondary"
+                  }}>
                     {t('No contact information available.')}
                   </Typography>
                 )}

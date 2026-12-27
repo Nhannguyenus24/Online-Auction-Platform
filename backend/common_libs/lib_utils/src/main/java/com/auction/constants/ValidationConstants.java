@@ -81,7 +81,7 @@ public class ValidationConstants {
     /**
      * Maximum length for passwords.
      */
-    public static final int PASSWORD_MAX_LENGTH = 128;
+    public static final int PASSWORD_MAX_LENGTH = 72; // BCrypt accepts no more
 
     /**
      * Minimum length for usernames.

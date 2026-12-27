@@ -15,8 +15,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.stereotype.Component;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 import chat.model.Conversation;
 import chat.repository.ConversationRepository;
@@ -34,7 +33,7 @@ public class OrderListener {
 
 	public OrderListener(ConversationRepository conversations, ObjectMapper json) {
 		this.conversations = conversations;
-		this.json = json.copy().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+		this.json = json;
 	}
 
 	@Configuration
@@ -52,7 +51,7 @@ public class OrderListener {
 		value = @Queue(name = "chat.orders", durable = "true", arguments = {
 			@Argument(name = "x-dead-letter-exchange", value = ""),
 			@Argument(name = "x-dead-letter-routing-key", value = "chat.orders.dead")})))
-	void onOrderCreated(Message message) throws java.io.IOException {
+	void onOrderCreated(Message message) {
 		OrderCreated order = json.readValue(message.getBody(), OrderCreated.class);
 		String orderId = String.valueOf(order.orderId());
 		// The same event can arrive twice. Two at once are stopped by the unique order id

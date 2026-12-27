@@ -58,10 +58,10 @@ sửa hay xoá được bảng `bids`.
 
 | Lớp | Công nghệ |
 | --- | --- |
-| Backend | Java 21, Spring Boot 3.5, Maven multi-module, Reactor, R2DBC (chat dùng JPA) |
+| Backend | Java 21, Spring Boot 4.2, Maven multi-module, Reactor, R2DBC (chat dùng JPA) |
 | Giao tiếp | REST, gRPC (protobuf), STOMP/SockJS, RabbitMQ |
 | Lưu trữ | MySQL 8.0, Redis 7 |
-| Frontend | React 19, Vite 7, MUI 7, React Router 7, axios |
+| Frontend | React 19, Vite 8, MUI 9, React Router 7, axios |
 | Quan sát | Loki + Grafana cho log, Actuator + Prometheus cho metrics và cảnh báo |
 
 ## 2. Các service
@@ -181,7 +181,13 @@ chữ ký bằng `STRIPE_WEBHOOK_SECRET` rồi áp dụng cùng các điều ki�
 | Đơn hàng | `pending`, `processing`, `shipped`, `delivered`, `cancelled` |
 | Thanh toán | `pending`, `processing`, `completed`, `failed` (cột DB không có `processing`) |
 
-Seller hiện có thể chuyển đơn sang bất kỳ trạng thái nào, theo bất kỳ thứ tự nào.
+Đơn hàng chỉ đi theo một chiều (`OrderFlow`): `pending` → `processing` → `shipped` →
+`delivered`. Seller huỷ được đơn `pending` hoặc `processing` **chưa trả tiền**; khi đó
+PaymentIntent còn mở cũng bị huỷ ở Stripe. Chỉ giao được đơn đã trả tiền. Hệ thống chưa có
+hoàn tiền: đơn đã trả thì phải hoàn tiền thủ công trong Stripe.
+
+Hai bên của một đơn hàng, và chỉ họ, được đánh giá nhau cho sản phẩm đó, kể cả khi đơn bị
+huỷ.
 
 ## 4. Dữ liệu
 
@@ -214,6 +220,7 @@ chưa huỷ; câu truy vấn để tìm nằm ngay trong file.
 | `<key OTP>:sends:{giờ}` | hash | Số lần yêu cầu gửi lại, tối đa 5 mỗi giờ | 1 giờ |
 | `mfa:attempts:{userId}:{15 phút}` | hash | Số lần thử mã đăng nhập hai bước, tối đa 5 | 15 phút |
 | `ratelimit:*` | string | Bộ đếm request của gateway | 1 phút |
+| `captcha:{hash}` | string | reCAPTCHA đã giải, để bước nhập mã đăng nhập không phải giải lại, tối đa 5 lần | 5 phút |
 
 Chỉ `user` và `gateway` dùng Redis. Các key `auction:*` và `profile:*` của bản cũ không còn
 được đọc, có thể xoá.
@@ -246,7 +253,8 @@ code, luôn dùng `TimeUtils`, không dùng `LocalDateTime.now()`.
 
 - Access token: JWT HS256, chứa `sub` (userId), `email`, `role`. SPA lưu trong
   `localStorage`. Thời hạn 15 phút; SPA tự làm mới khi gặp 401.
-- Refresh token: JWT 7 ngày trong cookie `refresh_token` (HttpOnly, Secure). Mỗi
+- Refresh token: JWT 7 ngày trong cookie `refresh_token` (HttpOnly, Secure,
+  SameSite=Strict: frontend và API phải chung tên miền gốc). Mỗi
   lần làm mới sinh token mới và token cũ hết hiệu lực. Dùng lại token cũ sau 30
   giây bị coi là token bị đánh cắp: cả phiên đăng nhập đó bị huỷ. Đăng xuất huỷ
   phiên hiện tại; đổi hoặc đặt lại mật khẩu huỷ mọi phiên. Access token đã phát
@@ -259,7 +267,10 @@ code, luôn dùng `TimeUtils`, không dùng `LocalDateTime.now()`.
 - `gateway`, `user` và `chat` phải dùng cùng `JWT_SECRET`.
 - Chat: REST cần header `Authorization`, STOMP cần header đó ở frame CONNECT. Chỉ
   seller và người mua của đơn được đọc, nghe và gửi; danh tính lấy từ token.
-- Mật khẩu: BCrypt, strength 10.
+- Mật khẩu: BCrypt, strength 10, từ 8 tới 72 ký tự.
+- Đăng ký và đăng nhập bằng mật khẩu cần reCAPTCHA, gateway hỏi lại Google. Google không trả
+  lời thì vẫn cho qua, còn giới hạn tốc độ. Chưa đặt `RECAPTCHA_SECRET_KEY` thì không kiểm tra.
+- Làm mới token trả 401 chỉ khi phiên đã hết. Service lỗi thì trả 503 và SPA giữ phiên.
 
 | Đường dẫn | Yêu cầu |
 | --- | --- |
@@ -328,6 +339,7 @@ không tự đọc file `.env`, phải nạp vào môi trường của shell.
 | `CORS_ALLOWED_ORIGINS` | gateway, chat. Các origin được gọi, cách nhau bằng dấu phẩy |
 | `MANAGEMENT_PORT`, `LOKI_URL` | mọi service |
 | `STRIPE_WEBHOOK_SECRET` | gateway. Thiếu thì webhook trả 503 |
+| `RECAPTCHA_SECRET_KEY` | gateway. Trống thì không kiểm tra reCAPTCHA; ở production biến này phải có mặt, dù để trống |
 | `CLOUDINARY_*`, `STRIPE_SECRET_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | gateway |
 
 Mặc định ở trên là cho máy cá nhân. Với `SPRING_PROFILES_ACTIVE=prod`, địa chỉ và
@@ -372,6 +384,10 @@ cd frontend && npm ci --legacy-peer-deps && npm run dev
 Muốn chạy đúng như production từ image, hoặc kiểm tra cả hệ thống bằng một lệnh:
 `backend/deploy/smoke-test.sh`. Xem [DEPLOYMENT.md](../backend/DEPLOYMENT.md).
 
+Bản build có Content Security Policy ([`frontend/csp.js`](../frontend/csp.js)), lấy địa chỉ API
+và chat từ các biến trên. Thêm script hoặc API của bên thứ ba thì phải khai báo ở đó, nếu
+không trình duyệt sẽ chặn.
+
 ## 9. Vận hành
 
 | Tình huống | Cần làm |
@@ -382,6 +398,7 @@ Muốn chạy đúng như production từ image, hoặc kiểm tra cả hệ th�
 | Hội thoại không mở | Xem `chat.orders.dead` tại `http://localhost:15672` |
 | Khởi động lại `products` | An toàn, phiên quá hạn được đóng ngay khi bật lại |
 | Chạy nhiều bản `products` | Hỗ trợ: đóng phiên và gửi outbox đều dùng khoá trong MySQL |
+| `user` hoặc `products` ngừng | Request chờ tối đa 10 giây; ngừng lâu hơn thì gateway báo lỗi ngay và tự nối lại khi service chạy lại |
 | Mất dữ liệu Redis | Chỉ mất OTP đang chờ và bộ đếm, người dùng yêu cầu mã mới |
 | Email không gửi | Xem `notification.mail` và `notification.mail.dead` tại `http://localhost:15672`. Event chưa gửi tới broker: `SELECT COUNT(*) FROM outbox_events WHERE published_at IS NULL;` |
 | Xem log | Grafana `http://localhost:3000`, xem [LOKI_GRAFANA_GUIDE.md](LOKI_GRAFANA_GUIDE.md) |

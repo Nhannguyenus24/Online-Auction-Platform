@@ -172,10 +172,14 @@ const SellerProductsPage = () => {
     <Page title={t('My Products - Seller Dashboard')}>
       <Container maxWidth="lg" sx={{ py: 4 }}>
         <Box sx={{ mb: 4 }}>
-          <Typography variant="h4" component="h1" gutterBottom fontWeight={700}>
+          <Typography variant="h4" component="h1" gutterBottom sx={{
+            fontWeight: 700
+          }}>
             {t('My Products')}
           </Typography>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body2" sx={{
+            color: "text.secondary"
+          }}>
             {t('Manage your auction listings')}
           </Typography>
         </Box>
@@ -194,7 +198,9 @@ const SellerProductsPage = () => {
           >
             <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1 }}>
               <Inventory sx={{ fontSize: 28 }} />
-              <Typography variant="h5" fontWeight={700}>
+              <Typography variant="h5" sx={{
+                fontWeight: 700
+              }}>
                 {t('My Listings')}
               </Typography>
             </Box>
@@ -265,14 +271,21 @@ const SellerProductsPage = () => {
             ) : filteredProducts.length === 0 ? (
               <Box sx={{ textAlign: "center", py: 8, px: 3 }}>
                 <Inventory sx={{ fontSize: 64, color: "grey.300", mb: 2 }} />
-                <Typography variant="h6" color="text.secondary" gutterBottom>
+                <Typography variant="h6" gutterBottom sx={{
+                  color: "text.secondary"
+                }}>
                   {tabValue === 1
                     ? t('No Active Listings with Bids')
                     : tabValue === 2
                     ? t('No Listings Waiting for Bids')
                     : t('No Active Listings')}
                 </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                <Typography
+                  variant="body2"
+                  sx={{
+                    color: "text.secondary",
+                    mb: 2
+                  }}>
                   {tabValue === 1
                     ? t('You have no active listings with bids at the moment.')
                     : tabValue === 2
@@ -345,7 +358,12 @@ const SellerProductsPage = () => {
                                   }}
                                 />
                                 <Box>
-                                  <Typography variant="body2" fontWeight={600} sx={{ mb: 0.5 }}>
+                                  <Typography
+                                    variant="body2"
+                                    sx={{
+                                      fontWeight: 600,
+                                      mb: 0.5
+                                    }}>
                                     {product.title}
                                   </Typography>
                                   <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
@@ -366,17 +384,19 @@ const SellerProductsPage = () => {
                             <TableCell data-label={t('Starting Price')} align="center">
                               <Typography
                                 variant="body2"
-                                fontWeight={600}
-                                color="text.secondary"
-                              >
+                                sx={{
+                                  fontWeight: 600,
+                                  color: "text.secondary"
+                                }}>
                                 {formatPrice(product.startingPrice)}
                               </Typography>
                             </TableCell>
                             <TableCell data-label={t('Current Price')} align="center">
                               <Typography
                                 variant="body2"
-                                fontWeight={600}
-                                color={hasBids ? "primary" : "text.secondary"}
+                                sx={{ color: hasBids ? "primary.main" : "text.secondary",
+                                  fontWeight: 600
+                                }}
                               >
                                 {formatPrice(product.currentPrice)}
                               </Typography>
@@ -431,7 +451,9 @@ const SellerProductsPage = () => {
                     }}
                   >
                     <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-                      <Typography variant="body2" color="text.secondary">
+                      <Typography variant="body2" sx={{
+                        color: "text.secondary"
+                      }}>
                         {t('Showing')} {pagination.currentSize} {t('of')} {pagination.totalItems} {t('products')}
                       </Typography>
                       <FormControl size="small" sx={{ minWidth: 120 }}>
@@ -449,7 +471,9 @@ const SellerProductsPage = () => {
                       </FormControl>
                     </Box>
                     <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-                      <Typography variant="body2" color="text.secondary">
+                      <Typography variant="body2" sx={{
+                        color: "text.secondary"
+                      }}>
                         {t('Page')} {pagination.currentPage} {t('of')} {pagination.totalPages}
                       </Typography>
                       <Pagination

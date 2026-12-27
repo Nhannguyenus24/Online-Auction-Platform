@@ -109,17 +109,21 @@ const PaymentModal = ({ open, onClose, order, onSuccess, onError, userProfile })
       onClose={handleClose}
       maxWidth="sm"
       fullWidth
-      PaperProps={{
-        sx: {
-          borderRadius: 2,
-        },
+      slotProps={{
+        paper: {
+          sx: {
+            borderRadius: 2,
+          },
+        }
       }}
     >
       <DialogTitle>
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Payment color="primary" />
-            <Typography variant="h6" fontWeight="bold">
+            <Typography variant="h6" sx={{
+              fontWeight: "bold"
+            }}>
               {t('Complete Payment')}
             </Typography>
           </Box>
@@ -143,18 +147,26 @@ const PaymentModal = ({ open, onClose, order, onSuccess, onError, userProfile })
         )}
 
         <Box sx={{ mb: 3 }}>
-          <Typography variant="subtitle2" color="text.secondary" gutterBottom>
+          <Typography variant="subtitle2" gutterBottom sx={{
+            color: "text.secondary"
+          }}>
             {t('Order #')}{order.id}
           </Typography>
-          <Typography variant="h6" fontWeight="bold" gutterBottom>
+          <Typography variant="h6" gutterBottom sx={{
+            fontWeight: "bold"
+          }}>
             {order.productTitle || t('Product')}
           </Typography>
           <Divider sx={{ my: 2 }} />
           <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-            <Typography variant="body2" color="text.secondary">
+            <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>
               {t('Amount')}
             </Typography>
-            <Typography variant="body2" fontWeight={600}>
+            <Typography variant="body2" sx={{
+              fontWeight: 600
+            }}>
               {formatPrice(order.amount)}
             </Typography>
           </Box>
@@ -164,7 +176,9 @@ const PaymentModal = ({ open, onClose, order, onSuccess, onError, userProfile })
         <Box sx={{ mb: 3 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
             <LocalShipping color="primary" />
-            <Typography variant="subtitle2" fontWeight="bold">
+            <Typography variant="subtitle2" sx={{
+              fontWeight: "bold"
+            }}>
               {t('Shipping Information')}
             </Typography>
           </Box>
@@ -247,10 +261,17 @@ const PaymentModal = ({ open, onClose, order, onSuccess, onError, userProfile })
         <Divider sx={{ my: 2 }} />
 
         <Box sx={{ mt: 3 }}>
-          <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
+          <Typography variant="subtitle2" gutterBottom sx={{
+            fontWeight: "bold"
+          }}>
             {t('Payment Method')}
           </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+          <Typography
+            variant="body2"
+            sx={{
+              color: "text.secondary",
+              mb: 2
+            }}>
             {t('Enter your card details to complete the payment')}
           </Typography>
           <Elements stripe={stripePromise}>

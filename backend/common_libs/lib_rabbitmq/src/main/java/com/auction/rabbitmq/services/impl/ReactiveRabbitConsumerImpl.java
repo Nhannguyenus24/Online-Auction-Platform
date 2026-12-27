@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 
 import com.auction.rabbitmq.config.RabbitTopology;
 import com.auction.rabbitmq.services.ReactiveRabbitConsumer;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;

@@ -25,7 +25,7 @@ import {
   Support,
   ArrowBack,
   HourglassEmpty,
-  CheckCircleOutline,
+  CheckCircleOutlineOutlined,
   Cancel,
 } from '@mui/icons-material';
 import Page from '../components/Page';
@@ -104,7 +104,7 @@ const FormRequestPage = () => {
       case 'approved':
         return {
           color: 'success',
-          icon: <CheckCircleOutline />,
+          icon: <CheckCircleOutlineOutlined />,
           label: 'Approved',
           message: 'Your request has been approved! Your account has been upgraded to seller.',
         };
@@ -160,19 +160,32 @@ const FormRequestPage = () => {
 
         <Paper elevation={3} sx={{ p: 4 }}>
           {/* Header */}
-          <Box textAlign="center" mb={4}>
+          <Box
+            sx={{
+              textAlign: "center",
+              mb: 4
+            }}>
             <Store sx={{ fontSize: 60, color: 'primary.main', mb: 2 }} />
-            <Typography variant="h4" gutterBottom fontWeight="bold">
+            <Typography variant="h4" gutterBottom sx={{
+              fontWeight: "bold"
+            }}>
               {t('Become a Seller')}
             </Typography>
-            <Typography variant="body1" color="text.secondary">
+            <Typography variant="body1" sx={{
+              color: "text.secondary"
+            }}>
               {t('Start selling on our platform and reach millions of potential buyers')}
             </Typography>
           </Box>
 
           {/* Loading Status */}
           {loadingStatus && (
-            <Box display="flex" justifyContent="center" my={3}>
+            <Box
+              sx={{
+                display: "flex",
+                justifyContent: "center",
+                my: 3
+              }}>
               <Skeleton variant="rectangular" height={100} width="100%" />
             </Box>
           )}
@@ -185,26 +198,45 @@ const FormRequestPage = () => {
               sx={{ mb: 3 }}
             >
               <Box>
-                <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
+                <Typography variant="subtitle1" gutterBottom sx={{
+                  fontWeight: "bold"
+                }}>
                   {t(getStatusInfo().label)}
                 </Typography>
                 <Typography variant="body2" gutterBottom>
                   {t(getStatusInfo().message)}
                 </Typography>
-                <Typography variant="caption" display="block" mt={1}>
+                <Typography
+                  variant="caption"
+                  sx={{
+                    display: "block",
+                    mt: 1
+                  }}>
                   {t('Submitted on:')} {formatDate(requestStatus.createdAt)}
                 </Typography>
                 {requestStatus.updatedAt > 0 && (
-                  <Typography variant="caption" display="block">
+                  <Typography variant="caption" sx={{
+                    display: "block"
+                  }}>
                     {t('Last updated:')} {formatDate(requestStatus.updatedAt)}
                   </Typography>
                 )}
                 {requestStatus.adminComment && (
-                  <Box mt={1} p={1} bgcolor="background.paper" borderRadius={1}>
-                    <Typography variant="caption" fontWeight="bold">
+                  <Box
+                    sx={{
+                      mt: 1,
+                      p: 1,
+                      bgcolor: "background.paper",
+                      borderRadius: 1
+                    }}>
+                    <Typography variant="caption" sx={{
+                      fontWeight: "bold"
+                    }}>
                       {t('Admin comment:')}
                     </Typography>
-                    <Typography variant="caption" display="block">
+                    <Typography variant="caption" sx={{
+                      display: "block"
+                    }}>
                       {requestStatus.adminComment}
                     </Typography>
                   </Box>
@@ -216,7 +248,13 @@ const FormRequestPage = () => {
           <Divider sx={{ my: 3 }} />
 
           {/* Benefits Section */}
-          <Typography variant="h6" gutterBottom fontWeight="bold" mb={2}>
+          <Typography
+            variant="h6"
+            gutterBottom
+            sx={{
+              fontWeight: "bold",
+              mb: 2
+            }}>
             {t('Why Sell With Us?')}
           </Typography>
           <List>
@@ -239,7 +277,9 @@ const FormRequestPage = () => {
                 </ListItemIcon>
                 <ListItemText
                   primary={
-                    <Typography variant="subtitle1" fontWeight="bold">
+                    <Typography variant="subtitle1" sx={{
+                      fontWeight: "bold"
+                    }}>
                       {t(benefit.title)}
                     </Typography>
                   }
@@ -252,23 +292,43 @@ const FormRequestPage = () => {
           <Divider sx={{ my: 3 }} />
 
           {/* Requirements Section */}
-          <Typography variant="h6" gutterBottom fontWeight="bold" mb={2}>
+          <Typography
+            variant="h6"
+            gutterBottom
+            sx={{
+              fontWeight: "bold",
+              mb: 2
+            }}>
             {t('Requirements')}
           </Typography>
-          <Stack spacing={1} mb={3}>
-            <Box display="flex" alignItems="center">
+          <Stack spacing={1} sx={{
+            mb: 3
+          }}>
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center"
+              }}>
               <CheckCircle sx={{ color: 'success.main', mr: 1 }} fontSize="small" />
               <Typography variant="body2">
                 {t('Active account in good standing')}
               </Typography>
             </Box>
-            <Box display="flex" alignItems="center">
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center"
+              }}>
               <CheckCircle sx={{ color: 'success.main', mr: 1 }} fontSize="small" />
               <Typography variant="body2">
                 {t('Valid email address and phone number')}
               </Typography>
             </Box>
-            <Box display="flex" alignItems="center">
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center"
+              }}>
               <CheckCircle sx={{ color: 'success.main', mr: 1 }} fontSize="small" />
               <Typography variant="body2">
                 {t('Agree to seller terms and conditions')}
@@ -280,11 +340,17 @@ const FormRequestPage = () => {
 
           {/* User Info */}
           {user && (
-            <Box mb={3}>
-              <Typography variant="body2" color="text.secondary" gutterBottom>
+            <Box sx={{
+              mb: 3
+            }}>
+              <Typography variant="body2" gutterBottom sx={{
+                color: "text.secondary"
+              }}>
                 {t('Requesting upgrade for:')}
               </Typography>
-              <Typography variant="body1" fontWeight="bold">
+              <Typography variant="body1" sx={{
+                fontWeight: "bold"
+              }}>
                 {user.email}
               </Typography>
             </Box>
@@ -305,7 +371,9 @@ const FormRequestPage = () => {
 
           {/* Action Buttons */}
           {!success && !loadingStatus && (
-            <Stack direction="row" spacing={2} justifyContent="center">
+            <Stack direction="row" spacing={2} sx={{
+              justifyContent: "center"
+            }}>
               <Button
                 variant="outlined"
                 size="large"
@@ -333,8 +401,19 @@ const FormRequestPage = () => {
           )}
 
           {/* Info Note */}
-          <Box mt={4} p={2} bgcolor="info.lighter" borderRadius={1}>
-            <Typography variant="caption" color="text.secondary" display="block">
+          <Box
+            sx={{
+              mt: 4,
+              p: 2,
+              bgcolor: "info.lighter",
+              borderRadius: 1
+            }}>
+            <Typography
+              variant="caption"
+              sx={{
+                color: "text.secondary",
+                display: "block"
+              }}>
               <strong>{t('Note:')}</strong> {t('After submitting your request, an administrator will review your account. You will receive an email notification once your request has been processed. This typically takes 1-3 business days.')}
             </Typography>
           </Box>

@@ -50,7 +50,7 @@ import {
   Schedule,
   Warning,
   EmojiEvents,
-  RemoveCircleOutline,
+  RemoveCircleOutlineOutlined,
 } from '@mui/icons-material';
 import { useSnackbar } from 'notistack';
 import { normalizeTimestamp } from '../../utils/formatTime';
@@ -365,26 +365,43 @@ const ProductManagementPage = () => {
     >
       <Container maxWidth="xl">
         {/* Header */}
-        <Box mb={4}>
-          <Typography variant="h3" fontWeight={700} gutterBottom>
+        <Box sx={{
+          mb: 4
+        }}>
+          <Typography variant="h3" gutterBottom sx={{
+            fontWeight: 700
+          }}>
             {t('Product Management')}
           </Typography>
-          <Typography variant="body1" color="text.secondary">
+          <Typography variant="body1" sx={{
+            color: "text.secondary"
+          }}>
             {t('Monitor and manage all auction products')}
           </Typography>
         </Box>
 
         {/* Statistics Cards */}
-        <Grid container spacing={3} mb={4}>
+        <Grid container spacing={3} sx={{
+          mb: 4
+        }}>
           <Grid size={{ xs: 12, sm: 6, md: 3 }}>
             <Card sx={{ bgcolor: alpha(theme.palette.primary.main, 0.05) }}>
               <CardContent>
-                <Stack direction="row" justifyContent="space-between" alignItems="center">
+                <Stack
+                  direction="row"
+                  sx={{
+                    justifyContent: "space-between",
+                    alignItems: "center"
+                  }}>
                   <Box>
-                    <Typography variant="body2" color="text.secondary" gutterBottom>
+                    <Typography variant="body2" gutterBottom sx={{
+                      color: "text.secondary"
+                    }}>
                       {t('Total Products')}
                     </Typography>
-                    <Typography variant="h4" fontWeight={700}>
+                    <Typography variant="h4" sx={{
+                      fontWeight: 700
+                    }}>
                       {stats.total}
                     </Typography>
                   </Box>
@@ -398,12 +415,24 @@ const ProductManagementPage = () => {
           <Grid size={{ xs: 12, sm: 6, md: 3 }}>
             <Card sx={{ bgcolor: alpha(theme.palette.success.main, 0.05) }}>
               <CardContent>
-                <Stack direction="row" justifyContent="space-between" alignItems="center">
+                <Stack
+                  direction="row"
+                  sx={{
+                    justifyContent: "space-between",
+                    alignItems: "center"
+                  }}>
                   <Box>
-                    <Typography variant="body2" color="text.secondary" gutterBottom>
+                    <Typography variant="body2" gutterBottom sx={{
+                      color: "text.secondary"
+                    }}>
                       {t('Active Auctions')}
                     </Typography>
-                    <Typography variant="h4" fontWeight={700} color="success.main">
+                    <Typography
+                      variant="h4"
+                      sx={{
+                        fontWeight: 700,
+                        color: "success.main"
+                      }}>
                       {stats.active}
                     </Typography>
                   </Box>
@@ -417,12 +446,24 @@ const ProductManagementPage = () => {
           <Grid size={{ xs: 12, sm: 6, md: 3 }}>
             <Card sx={{ bgcolor: alpha(theme.palette.info.main, 0.05) }}>
               <CardContent>
-                <Stack direction="row" justifyContent="space-between" alignItems="center">
+                <Stack
+                  direction="row"
+                  sx={{
+                    justifyContent: "space-between",
+                    alignItems: "center"
+                  }}>
                   <Box>
-                    <Typography variant="body2" color="text.secondary" gutterBottom>
+                    <Typography variant="body2" gutterBottom sx={{
+                      color: "text.secondary"
+                    }}>
                       {t('Completed')}
                     </Typography>
-                    <Typography variant="h4" fontWeight={700} color="info.main">
+                    <Typography
+                      variant="h4"
+                      sx={{
+                        fontWeight: 700,
+                        color: "info.main"
+                      }}>
                       {stats.completed}
                     </Typography>
                   </Box>
@@ -436,12 +477,24 @@ const ProductManagementPage = () => {
           <Grid size={{ xs: 12, sm: 6, md: 3 }}>
             <Card sx={{ bgcolor: alpha(theme.palette.error.main, 0.05) }}>
               <CardContent>
-                <Stack direction="row" justifyContent="space-between" alignItems="center">
+                <Stack
+                  direction="row"
+                  sx={{
+                    justifyContent: "space-between",
+                    alignItems: "center"
+                  }}>
                   <Box>
-                    <Typography variant="body2" color="text.secondary" gutterBottom>
+                    <Typography variant="body2" gutterBottom sx={{
+                      color: "text.secondary"
+                    }}>
                       {t('Cancelled')}
                     </Typography>
-                    <Typography variant="h4" fontWeight={700} color="error.main">
+                    <Typography
+                      variant="h4"
+                      sx={{
+                        fontWeight: 700,
+                        color: "error.main"
+                      }}>
                       {stats.cancelled}
                     </Typography>
                   </Box>
@@ -456,7 +509,13 @@ const ProductManagementPage = () => {
 
         {/* Main Content */}
         <Paper sx={{ p: 4 }}>
-          <Stack direction="row" alignItems="center" spacing={2} mb={3}>
+          <Stack
+            direction="row"
+            spacing={2}
+            sx={{
+              alignItems: "center",
+              mb: 3
+            }}>
             <Avatar
               sx={{
                 bgcolor: alpha(theme.palette.info.main, 0.1),
@@ -465,26 +524,32 @@ const ProductManagementPage = () => {
             >
               <FilterList />
             </Avatar>
-            <Typography variant="h5" fontWeight={700}>
+            <Typography variant="h5" sx={{
+              fontWeight: 700
+            }}>
               {t('Products List')}
             </Typography>
           </Stack>
 
           {/* Filters and Search */}
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} mb={3}>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{
+            mb: 3
+          }}>
             <TextField
               fullWidth
               placeholder={t('Search by product name, seller, or ID...')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              InputProps={{
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <Search />
-                  </InputAdornment>
-                ),
-              }}
               sx={{ maxWidth: { sm: 400 } }}
+              slotProps={{
+                input: {
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Search />
+                    </InputAdornment>
+                  ),
+                }
+              }}
             />
             
             <FormControl sx={{ minWidth: 150 }}>
@@ -532,8 +597,12 @@ const ProductManagementPage = () => {
           </Stack>
 
           {/* Results Summary */}
-          <Box mb={2}>
-            <Typography variant="body2" color="text.secondary">
+          <Box sx={{
+            mb: 2
+          }}>
+            <Typography variant="body2" sx={{
+              color: "text.secondary"
+            }}>
               {t('Showing')} {paginatedProducts.length} {t('of')} {filteredProducts.length} {t('products')}
               {(statusFilter !== 'All' || categoryFilter !== 'All' || searchQuery) && t(' (filtered)')}
             </Typography>
@@ -541,7 +610,13 @@ const ProductManagementPage = () => {
 
           {/* Loading State */}
           {loading ? (
-            <Box display="flex" justifyContent="center" alignItems="center" py={8}>
+            <Box
+              sx={{
+                display: "flex",
+                justifyContent: "center",
+                alignItems: "center",
+                py: 8
+              }}>
               <CircularProgress />
             </Box>
           ) : (
@@ -572,13 +647,17 @@ const ProductManagementPage = () => {
                     }}
                   >
                     <TableCell data-label={t('ID')}>
-                      <Typography variant="body2" fontWeight={600}>
+                      <Typography variant="body2" sx={{
+                        fontWeight: 600
+                      }}>
                         #{product.id}
                       </Typography>
                     </TableCell>
                     
                     <TableCell data-label={t('Product')}>
-                      <Stack direction="row" spacing={2} alignItems="center">
+                      <Stack direction="row" spacing={2} sx={{
+                        alignItems: "center"
+                      }}>
                         <Avatar
                           variant="rounded"
                           src={product.image}
@@ -586,7 +665,9 @@ const ProductManagementPage = () => {
                           sx={{ width: 56, height: 56 }}
                         />
                         <Box>
-                          <Typography variant="body2" fontWeight={600}>
+                          <Typography variant="body2" sx={{
+                            fontWeight: 600
+                          }}>
                             {product.name}
                           </Typography>
                           {product.isFlagged && (
@@ -612,22 +693,33 @@ const ProductManagementPage = () => {
                     </TableCell>
                     
                     <TableCell data-label={t('Seller')}>
-                      <Typography variant="body2" fontWeight={500}>
+                      <Typography variant="body2" sx={{
+                        fontWeight: 500
+                      }}>
                         {product.seller.name}
                       </Typography>
-                      <Typography variant="caption" color="text.secondary">
+                      <Typography variant="caption" sx={{
+                        color: "text.secondary"
+                      }}>
                         ⭐ {product.seller.rating}
                       </Typography>
                     </TableCell>
                     
                     <TableCell data-label={t('Start Price')} align="right">
-                      <Typography variant="body2" color="text.secondary">
+                      <Typography variant="body2" sx={{
+                        color: "text.secondary"
+                      }}>
                         ${product.startPrice.toFixed(2)}
                       </Typography>
                     </TableCell>
                     
                     <TableCell data-label={t('Current Price')} align="right">
-                      <Typography variant="body2" fontWeight={600} color="success.main">
+                      <Typography
+                        variant="body2"
+                        sx={{
+                          fontWeight: 600,
+                          color: "success.main"
+                        }}>
                         ${product.currentPrice.toFixed(2)}
                       </Typography>
                     </TableCell>
@@ -652,13 +744,17 @@ const ProductManagementPage = () => {
                     </TableCell>
                     
                     <TableCell data-label={t('End Date')}>
-                      <Typography variant="body2" color="text.secondary">
+                      <Typography variant="body2" sx={{
+                        color: "text.secondary"
+                      }}>
                         {product.endDate}
                       </Typography>
                     </TableCell>
                     
                     <TableCell data-label={t('Actions')} align="center">
-                      <Stack direction="row" spacing={0.5} justifyContent="center">
+                      <Stack direction="row" spacing={0.5} sx={{
+                        justifyContent: "center"
+                      }}>
                         <Tooltip title={t('View Details')}>
                           <IconButton 
                             size="small" 
@@ -674,7 +770,7 @@ const ProductManagementPage = () => {
                             color="error"
                             onClick={() => handleDeleteProduct(product)}
                           >
-                            <RemoveCircleOutline fontSize="small" />
+                            <RemoveCircleOutlineOutlined fontSize="small" />
                           </IconButton>
                         </Tooltip>
                       </Stack>
@@ -725,7 +821,9 @@ const ProductManagementPage = () => {
                 <Grid size={{ xs: 12, md: 7 }}>
                   <Stack spacing={2}>
                     <Box>
-                      <Typography variant="h5" fontWeight={700} gutterBottom>
+                      <Typography variant="h5" gutterBottom sx={{
+                        fontWeight: 700
+                      }}>
                         {selectedProduct.name}
                       </Typography>
                       <Chip
@@ -738,20 +836,32 @@ const ProductManagementPage = () => {
                     <Divider />
                     
                     <Box>
-                      <Typography variant="body2" color="text.secondary">{t('Category')}</Typography>
-                      <Typography variant="body1" fontWeight={600}>{selectedProduct.category}</Typography>
+                      <Typography variant="body2" sx={{
+                        color: "text.secondary"
+                      }}>{t('Category')}</Typography>
+                      <Typography variant="body1" sx={{
+                        fontWeight: 600
+                      }}>{selectedProduct.category}</Typography>
                     </Box>
                     
                     <Grid container spacing={2}>
                       <Grid size={6}>
-                        <Typography variant="body2" color="text.secondary">{t('Start Price')}</Typography>
-                        <Typography variant="h6" color="text.primary">
+                        <Typography variant="body2" sx={{
+                          color: "text.secondary"
+                        }}>{t('Start Price')}</Typography>
+                        <Typography variant="h6" sx={{
+                          color: "text.primary"
+                        }}>
                           ${selectedProduct.startPrice.toFixed(2)}
                         </Typography>
                       </Grid>
                       <Grid size={6}>
-                        <Typography variant="body2" color="text.secondary">{t('Current Price')}</Typography>
-                        <Typography variant="h6" color="success.main">
+                        <Typography variant="body2" sx={{
+                          color: "text.secondary"
+                        }}>{t('Current Price')}</Typography>
+                        <Typography variant="h6" sx={{
+                          color: "success.main"
+                        }}>
                           ${selectedProduct.currentPrice.toFixed(2)}
                         </Typography>
                       </Grid>
@@ -759,21 +869,33 @@ const ProductManagementPage = () => {
                     
                     {selectedProduct.buyNowPrice && selectedProduct.buyNowPrice > 0 && (
                       <Box>
-                        <Typography variant="body2" color="text.secondary">{t('Buy Now Price')}</Typography>
-                        <Typography variant="h6" color="primary.main">
+                        <Typography variant="body2" sx={{
+                          color: "text.secondary"
+                        }}>{t('Buy Now Price')}</Typography>
+                        <Typography variant="h6" sx={{
+                          color: "primary.main"
+                        }}>
                           ${selectedProduct.buyNowPrice.toFixed(2)}
                         </Typography>
                       </Box>
                     )}
                     
                     <Box>
-                      <Typography variant="body2" color="text.secondary">{t('Seller')}</Typography>
-                      <Stack direction="row" spacing={1} alignItems="center">
+                      <Typography variant="body2" sx={{
+                        color: "text.secondary"
+                      }}>{t('Seller')}</Typography>
+                      <Stack direction="row" spacing={1} sx={{
+                        alignItems: "center"
+                      }}>
                         <Person fontSize="small" />
-                        <Typography variant="body1" fontWeight={600}>
+                        <Typography variant="body1" sx={{
+                          fontWeight: 600
+                        }}>
                           {selectedProduct.seller.name}
                         </Typography>
-                        <Typography variant="caption" color="text.secondary">
+                        <Typography variant="caption" sx={{
+                          color: "text.secondary"
+                        }}>
                           (⭐ {selectedProduct.seller.rating})
                         </Typography>
                       </Stack>
@@ -781,18 +903,26 @@ const ProductManagementPage = () => {
                     
                     <Grid container spacing={2}>
                       <Grid size={6}>
-                        <Typography variant="body2" color="text.secondary">{t('Total Bids')}</Typography>
+                        <Typography variant="body2" sx={{
+                          color: "text.secondary"
+                        }}>{t('Total Bids')}</Typography>
                         <Typography variant="h6">{selectedProduct.bidCount}</Typography>
                       </Grid>
                       <Grid size={6}>
-                        <Typography variant="body2" color="text.secondary">{t('Views')}</Typography>
+                        <Typography variant="body2" sx={{
+                          color: "text.secondary"
+                        }}>{t('Views')}</Typography>
                         <Typography variant="h6">{selectedProduct.views}</Typography>
                       </Grid>
                     </Grid>
                     
                     <Box>
-                      <Typography variant="body2" color="text.secondary">{t('Auction Period')}</Typography>
-                      <Stack direction="row" spacing={1} alignItems="center">
+                      <Typography variant="body2" sx={{
+                        color: "text.secondary"
+                      }}>{t('Auction Period')}</Typography>
+                      <Stack direction="row" spacing={1} sx={{
+                        alignItems: "center"
+                      }}>
                         <Schedule fontSize="small" />
                         <Typography variant="body2">
                           {selectedProduct.startDate} - {selectedProduct.endDate}
@@ -802,9 +932,20 @@ const ProductManagementPage = () => {
                     
                     {selectedProduct.winner && (
                       <Box sx={{ p: 2, bgcolor: alpha(theme.palette.success.main, 0.1), borderRadius: 2 }}>
-                        <Stack direction="row" spacing={1} alignItems="center" mb={1}>
+                        <Stack
+                          direction="row"
+                          spacing={1}
+                          sx={{
+                            alignItems: "center",
+                            mb: 1
+                          }}>
                           <EmojiEvents color="success" />
-                          <Typography variant="subtitle1" fontWeight={700} color="success.main">
+                          <Typography
+                            variant="subtitle1"
+                            sx={{
+                              fontWeight: 700,
+                              color: "success.main"
+                            }}>
                             {t('Auction Winner')}
                           </Typography>
                         </Stack>
@@ -814,14 +955,18 @@ const ProductManagementPage = () => {
                         <Typography variant="body2">
                           <strong>{t('Final Price:')}</strong> ${selectedProduct.winner.finalPrice.toFixed(2)}
                         </Typography>
-                        <Typography variant="body2" color="text.secondary">
+                        <Typography variant="body2" sx={{
+                          color: "text.secondary"
+                        }}>
                           {t('Email:')} {selectedProduct.winner.email}
                         </Typography>
                       </Box>
                     )}
                     
                     <Box>
-                      <Typography variant="body2" color="text.secondary" gutterBottom>
+                      <Typography variant="body2" gutterBottom sx={{
+                        color: "text.secondary"
+                      }}>
                         {t('Description')}
                       </Typography>
                       <Typography variant="body2">
@@ -846,7 +991,9 @@ const ProductManagementPage = () => {
           fullWidth
         >
           <DialogTitle>
-            <Stack direction="row" spacing={1} alignItems="center">
+            <Stack direction="row" spacing={1} sx={{
+              alignItems: "center"
+            }}>
               <Warning color="error" />
               <Typography variant="h6">{t('Confirm Remove Product')}</Typography>
             </Stack>
@@ -855,7 +1002,12 @@ const ProductManagementPage = () => {
             <Typography>
               {t('Are you sure you want to remove "')}<strong>{selectedProduct?.name}</strong>{t('" from the platform?')}
             </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+            <Typography
+              variant="body2"
+              sx={{
+                color: "text.secondary",
+                mt: 1
+              }}>
               {t('This action will take down the product listing. This cannot be undone.')}
             </Typography>
             <TextField

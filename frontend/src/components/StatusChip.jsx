@@ -3,7 +3,7 @@ import {
   AccessTime,
   Cancel,
   CheckCircle,
-  ErrorOutline,
+  ErrorOutlineOutlined,
   Inventory,
   LocalShipping,
   Payment,
@@ -31,7 +31,7 @@ const STATUSES = {
   },
   payment: {
     completed: { label: 'Paid', color: 'success', icon: <CheckCircle /> },
-    failed: { label: 'Failed', color: 'error', icon: <ErrorOutline /> },
+    failed: { label: 'Failed', color: 'error', icon: <ErrorOutlineOutlined /> },
     pending: { label: 'Pending', color: 'warning', icon: <AccessTime /> },
   },
 };

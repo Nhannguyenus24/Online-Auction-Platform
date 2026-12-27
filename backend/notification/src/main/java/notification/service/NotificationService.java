@@ -2,7 +2,7 @@ package notification.service;
 
 import com.auction.entities.database.Notification;
 import com.auction.constants.ServiceConstants;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import notification.repository.NotificationRepository;
 
 import org.springframework.stereotype.Service;

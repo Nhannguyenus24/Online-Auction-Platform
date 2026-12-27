@@ -57,7 +57,9 @@ const SearchForm = ({ initial, onApply }) => {
         if (!invalidRange) onApply(draft);
       }}
     >
-      <Grid container spacing={2} alignItems="flex-start">
+      <Grid container spacing={2} sx={{
+        alignItems: "flex-start"
+      }}>
         <Grid size={{ xs: 12, md: 5 }}>
           <TextField
             fullWidth
@@ -180,7 +182,9 @@ const SearchResultsPage = () => {
             <Link component={RouterLink} to="/" color="inherit" underline="hover">
               {t('Home')}
             </Link>
-            <Typography color="text.primary">{t('Search')}</Typography>
+            <Typography sx={{
+              color: "text.primary"
+            }}>{t('Search')}</Typography>
           </Breadcrumbs>
 
           <Paper variant="outlined" sx={{ p: 2, mb: 3 }}>
@@ -194,19 +198,31 @@ const SearchResultsPage = () => {
           <Stack
             direction={{ xs: 'column', md: 'row' }}
             spacing={2}
-            justifyContent="space-between"
-            alignItems={{ md: 'center' }}
-            sx={{ mb: 3 }}
-          >
+            sx={{
+              justifyContent: "space-between",
+              alignItems: { md: 'center' },
+              mb: 3
+            }}>
             <Box>
-              <Typography variant="h5" component="h1" fontWeight="bold">
+              <Typography variant="h5" component="h1" sx={{
+                fontWeight: "bold"
+              }}>
                 {heading}
               </Typography>
-              <Typography variant="body2" color="text.secondary" role="status">
+              <Typography variant="body2" role="status" sx={{
+                color: "text.secondary"
+              }}>
                 {loading ? t('Loading...') : t('{n} products found', { n: result.total })}
               </Typography>
             </Box>
-            <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap" useFlexGap>
+            <Stack
+              direction="row"
+              spacing={1.5}
+              useFlexGap
+              sx={{
+                alignItems: "center",
+                flexWrap: "wrap"
+              }}>
               {hasFilters && <Button onClick={() => setSearchParams({})}>{t('Clear filters')}</Button>}
               <FormControl size="small" sx={{ minWidth: 130 }}>
                 <InputLabel id="search-status">{t('Status')}</InputLabel>

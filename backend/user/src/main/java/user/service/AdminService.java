@@ -6,6 +6,7 @@ import org.springframework.data.r2dbc.core.R2dbcEntityTemplate;
 import org.springframework.data.relational.core.query.Criteria;
 import org.springframework.data.relational.core.query.Query;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.auction.proto.admin.user.*;
 import com.auction.utils.TimeUtils;
@@ -222,11 +223,15 @@ public class AdminService {
     /**
      * Approve or reject an upgrade request
      */
+    @Transactional
     public Mono<ApproveUpgradeRequestResponse> approveUpgradeRequest(ApproveUpgradeRequestRequest request) {
         log.info("Processing upgrade request {} - action: {} by admin {}", 
                 request.getRequestId(), request.getAction(), request.getAdminId());
 
         String action = request.getAction().toLowerCase();
+        if (!action.equals("approve") && !action.equals("reject")) {
+            return Mono.error(new IllegalArgumentException("Unknown action"));
+        }
         String status = action.equals("approve") ? "approved" : "rejected";
         boolean isApproved = action.equals("approve");
 
@@ -234,6 +239,9 @@ public class AdminService {
 
         return template.selectOne(query, com.auction.entities.database.UpgradeRequest.class)
                 .flatMap(upgradeReq -> {
+                    if (!"pending".equals(upgradeReq.getStatus())) {
+                        return Mono.error(new IllegalStateException("This request has already been answered"));
+                    }
                     upgradeReq.setStatus(status);
                     upgradeReq.setAdminId(request.getAdminId());
                     upgradeReq.setReviewedAt(TimeUtils.now());
@@ -265,14 +273,7 @@ public class AdminService {
                 .switchIfEmpty(Mono.just(ApproveUpgradeRequestResponse.newBuilder()
                         .setSuccess(false)
                         .setMessage("Upgrade request not found")
-                        .build()))
-                .onErrorResume(error -> {
-                    log.error("Error approving upgrade request", error);
-                    return Mono.just(ApproveUpgradeRequestResponse.newBuilder()
-                            .setSuccess(false)
-                            .setMessage("Error: " + error.getMessage())
-                            .build());
-                });
+                        .build()));
     }
 
     /**

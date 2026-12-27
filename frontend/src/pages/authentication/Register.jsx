@@ -387,9 +387,11 @@ const Register = () => {
           />
           <Typography
             variant="caption"
-            color="text.secondary"
-            sx={{ fontSize: "0.65rem", lineHeight: 1.2 }}
-          >
+            sx={{
+              color: "text.secondary",
+              fontSize: "0.65rem",
+              lineHeight: 1.2
+            }}>
             {t('Use at least 8 characters with letters and numbers.')}
           </Typography>
         </Stack>
@@ -480,7 +482,9 @@ const Register = () => {
           <Typography variant="h6" sx={{ fontWeight: 600 }}>
             {t('Verify Your Email')}
           </Typography>
-          <Typography variant="caption" color="text.secondary">
+          <Typography variant="caption" sx={{
+            color: "text.secondary"
+          }}>
             {t('Enter the 6-digit OTP sent to your email')}
           </Typography>
         </DialogTitle>
@@ -491,19 +495,21 @@ const Register = () => {
               placeholder="000000"
               value={otp}
               onChange={handleOTPChange}
-              inputProps={{
-                maxLength: 6,
-                style: { textAlign: "center", fontSize: "24px", letterSpacing: "8px" },
-              }}
               error={Boolean(otpError)}
               helperText={t(otpError)}
               disabled={otpSubmitting || timeLeft <= 0}
+              slotProps={{
+                htmlInput: {
+                  maxLength: 6,
+                  style: { textAlign: "center", fontSize: "24px", letterSpacing: "8px" },
+                }
+              }}
             />
 
             <Box
               sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}
             >
-              <Typography variant="body2" color={timeLeft <= 60 ? "error" : "text.secondary"}>
+              <Typography variant="body2" sx={{ color: timeLeft <= 60 ? "error.main" : "text.secondary" }}>
                 {t('Time remaining:')} <strong>{formatTime(timeLeft)}</strong>
               </Typography>
               {timeLeft <= 0 && (
