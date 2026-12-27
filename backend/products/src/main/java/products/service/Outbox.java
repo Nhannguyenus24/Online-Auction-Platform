@@ -9,8 +9,8 @@ import org.springframework.stereotype.Component;
 import com.auction.entities.msg.EventType;
 import com.auction.entities.msg.RabbitMessage;
 import com.auction.rabbitmq.config.RabbitTopology;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 import products.repository.OutboxRepository;
 import reactor.core.publisher.Mono;
@@ -48,7 +48,7 @@ public class Outbox {
     private Mono<Void> add(String eventId, String routingKey, Object message) {
         try {
             return repository.insert(eventId, routingKey, json.writeValueAsString(message));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return Mono.error(e);
         }
     }

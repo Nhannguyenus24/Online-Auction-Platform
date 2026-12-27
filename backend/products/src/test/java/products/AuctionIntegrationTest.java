@@ -7,7 +7,7 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.testcontainers.containers.MySQLContainer;
+import org.testcontainers.mysql.MySQLContainer;
 
 import com.auction.rabbitmq.services.ReactiveRabbitProducer;
 import com.auction.utils.TimeUtils;
@@ -31,7 +31,7 @@ public abstract class AuctionIntegrationTest {
     protected static final int FIRST_BIDDER = 2, BIDDERS = 20;
 
     // One container for all test classes; Testcontainers removes it at the end of the run
-    protected static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.0");
+    protected static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.0");
 
     static {
         MYSQL.start();

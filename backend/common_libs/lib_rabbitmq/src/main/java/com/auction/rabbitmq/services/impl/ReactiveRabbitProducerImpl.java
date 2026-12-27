@@ -10,7 +10,7 @@ import org.springframework.stereotype.Service;
 
 import com.auction.rabbitmq.config.RabbitTopology;
 import com.auction.rabbitmq.services.ReactiveRabbitProducer;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.rabbitmq.client.AMQP;
 
 import reactor.core.publisher.Mono;

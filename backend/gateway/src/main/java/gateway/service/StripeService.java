@@ -9,9 +9,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.stripe.Stripe;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.stripe.exception.SignatureVerificationException;
 import com.stripe.exception.StripeException;
 import com.stripe.model.PaymentIntent;
@@ -119,10 +119,10 @@ public class StripeService {
         try {
             // Read as plain JSON: the SDK only maps events of its own API version
             JsonNode event = JSON.readTree(payload);
-            return "payment_intent.succeeded".equals(event.path("type").asText())
-                ? Optional.of(event.at("/data/object/id").asText())
+            return "payment_intent.succeeded".equals(event.path("type").asString(""))
+                ? Optional.of(event.at("/data/object/id").asString(""))
                 : Optional.empty();
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalArgumentException("Stripe sent invalid JSON", e);
         }
     }

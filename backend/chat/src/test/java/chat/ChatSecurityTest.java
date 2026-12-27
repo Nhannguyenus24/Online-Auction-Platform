@@ -17,20 +17,18 @@ import chat.repository.MessageRepository;
 import com.auction.utils.JwtUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
-import org.springframework.messaging.converter.MappingJackson2MessageConverter;
+import org.springframework.messaging.converter.JacksonJsonMessageConverter;
 import org.springframework.messaging.simp.stomp.StompFrameHandler;
 import org.springframework.messaging.simp.stomp.StompHeaders;
 import org.springframework.messaging.simp.stomp.StompSession;
 import org.springframework.messaging.simp.stomp.StompSessionHandlerAdapter;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.socket.WebSocketHttpHeaders;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 import org.springframework.web.socket.messaging.WebSocketStompClient;
@@ -48,16 +46,15 @@ import java.util.concurrent.TimeUnit;
 	"jwt.secret=" + ChatSecurityTest.SECRET,
 	"spring.rabbitmq.listener.simple.auto-startup=false",
 	"management.endpoint.health.validate-group-membership=false",
-	"spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration,"
-		+ "org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration,"
-		+ "org.springframework.boot.autoconfigure.data.jpa.JpaRepositoriesAutoConfiguration"
+	"spring.autoconfigure.exclude=org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration,"
+		+ "org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration,"
+		+ "org.springframework.boot.data.jpa.autoconfigure.DataJpaRepositoriesAutoConfiguration"
 })
 class ChatSecurityTest {
 	static final String SECRET = "test-secret-key-minimum-32-characters-long";
 	private static final int SELLER = 2, BIDDER = 3, STRANGER = 4;
 
 	@LocalServerPort int port;
-	@Autowired TestRestTemplate rest;
 	@MockitoBean ConversationRepository conversations;
 	@MockitoBean MessageRepository messages;
 	@MockitoBean PlatformTransactionManager transactionManager;
@@ -87,7 +84,8 @@ class ChatSecurityTest {
 		if (authorization != null) {
 			headers.set(HttpHeaders.AUTHORIZATION, authorization);
 		}
-		return rest.exchange(path, method, new HttpEntity<>(headers), String.class).getStatusCode().value();
+		return RestClient.create("http://localhost:" + port).method(method).uri(path)
+			.headers(all -> all.addAll(headers)).exchange((request, response) -> response.getStatusCode().value());
 	}
 
 	@Test
@@ -115,7 +113,7 @@ class ChatSecurityTest {
 	/** Connects like the frontend, minus the SockJS framing. */
 	private StompSession connect(String authorization) throws Exception {
 		WebSocketStompClient client = new WebSocketStompClient(new StandardWebSocketClient());
-		client.setMessageConverter(new MappingJackson2MessageConverter());
+		client.setMessageConverter(new JacksonJsonMessageConverter());
 		WebSocketHttpHeaders handshake = new WebSocketHttpHeaders();
 		handshake.setOrigin("http://localhost:5173");
 		StompHeaders headers = new StompHeaders();

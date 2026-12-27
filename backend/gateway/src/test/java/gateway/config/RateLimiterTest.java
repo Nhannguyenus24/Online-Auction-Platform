@@ -19,7 +19,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.testcontainers.containers.GenericContainer;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 
 class RateLimiterTest {
     private static final Instant MINUTE = Instant.parse("2025-01-01T00:00:00Z");

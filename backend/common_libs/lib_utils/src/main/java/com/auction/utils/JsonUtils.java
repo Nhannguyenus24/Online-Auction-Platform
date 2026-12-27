@@ -1,15 +1,14 @@
 package com.auction.utils;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 import com.google.protobuf.util.JsonFormat;
 import com.google.protobuf.Message;
 import java.io.File;
-import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
 import java.util.Map;
@@ -18,11 +17,10 @@ public class JsonUtils {
 
     private JsonUtils() {}
 
-    private static final ObjectMapper MAPPER = new ObjectMapper()
-        .registerModule(new JavaTimeModule())
-        .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
-        .configure(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS, false)
-        .configure(SerializationFeature.FAIL_ON_EMPTY_BEANS, false);
+    private static final ObjectMapper MAPPER = JsonMapper.builder()
+        .disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES)
+        .disable(SerializationFeature.FAIL_ON_EMPTY_BEANS)
+        .build();
 
     /**
      * Convert object to JSON string
@@ -46,7 +44,7 @@ public class JsonUtils {
         // Object → Jackson
         try {
             return MAPPER.writeValueAsString(obj);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new RuntimeException("Failed to serialize object to JSON", e);
         }
     }
@@ -58,7 +56,7 @@ public class JsonUtils {
     public static String toPrettyJson(Object obj) {
         try {
             return MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(obj);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new RuntimeException("Failed to serialize object to pretty JSON", e);
         }
     }
@@ -72,7 +70,7 @@ public class JsonUtils {
         }
         try {
             return MAPPER.readValue(json, clazz);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new RuntimeException("Failed to deserialize JSON to " + clazz.getName(), e);
         }
     }
@@ -87,7 +85,7 @@ public class JsonUtils {
         }
         try {
             return MAPPER.readValue(json, typeReference);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new RuntimeException("Failed to deserialize JSON", e);
         }
     }
@@ -98,7 +96,7 @@ public class JsonUtils {
     public static <T> T fromJsonFile(File file, Class<T> clazz) {
         try {
             return MAPPER.readValue(file, clazz);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new RuntimeException("Failed to read JSON from file: " + file.getPath(), e);
         }
     }
@@ -109,7 +107,7 @@ public class JsonUtils {
     public static <T> T fromJsonStream(InputStream inputStream, Class<T> clazz) {
         try {
             return MAPPER.readValue(inputStream, clazz);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new RuntimeException("Failed to read JSON from stream", e);
         }
     }
@@ -124,7 +122,7 @@ public class JsonUtils {
         try {
             return MAPPER.readValue(json, 
                 MAPPER.getTypeFactory().constructCollectionType(List.class, clazz));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new RuntimeException("Failed to deserialize JSON to List", e);
         }
     }
@@ -138,7 +136,7 @@ public class JsonUtils {
         }
         try {
             return MAPPER.readValue(json, new TypeReference<Map<String, Object>>() {});
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new RuntimeException("Failed to deserialize JSON to Map", e);
         }
     }
@@ -149,7 +147,7 @@ public class JsonUtils {
     public static JsonNode toJsonNode(String json) {
         try {
             return MAPPER.readTree(json);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new RuntimeException("Failed to parse JSON to JsonNode", e);
         }
     }
@@ -185,7 +183,7 @@ public class JsonUtils {
         try {
             MAPPER.readTree(json);
             return true;
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return false;
         }
     }
@@ -199,7 +197,7 @@ public class JsonUtils {
             JsonNode node2 = MAPPER.readTree(json2);
             JsonNode merged = merge(node1, node2);
             return MAPPER.writeValueAsString(merged);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new RuntimeException("Failed to merge JSON objects", e);
         }
     }
@@ -211,10 +209,10 @@ public class JsonUtils {
         if (mainNode == null || !mainNode.isObject()) {
             return updateNode;
         }
-        updateNode.fields().forEachRemaining(entry -> {
+        updateNode.properties().forEach(entry -> {
             String fieldName = entry.getKey();
             JsonNode value = entry.getValue();
-            ((com.fasterxml.jackson.databind.node.ObjectNode) mainNode).set(fieldName, value);
+            ((tools.jackson.databind.node.ObjectNode) mainNode).set(fieldName, value);
         });
         return mainNode;
     }

@@ -15,6 +15,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
+import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
@@ -106,7 +107,9 @@ public class CaptchaVerifier {
         form.add("secret", secretKey);
         form.add("response", token);
         try {
-            Answer answer = http.post().uri(VERIFY_URL).body(form).retrieve().body(Answer.class);
+            // Without the type Spring sends multipart, which Google does not read
+            Answer answer = http.post().uri(VERIFY_URL).contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .body(form).retrieve().body(Answer.class);
             if (answer != null && !answer.success()) {
                 // "invalid-input-secret" here means that RECAPTCHA_SECRET_KEY is wrong
                 log.warn("reCAPTCHA refused: {}", answer.errorCodes());
